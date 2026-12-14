@@ -145,17 +145,28 @@ function DamageThresholds({ thresholds, onChange }: {
   return <div className="damage-thresholds">
     <p className="damage-hint">Add your current level to your damage thresholds.</p>
     <div className="damage-flow">
-      {levels.map((level, index) => <div className="damage-step-group" key={level.key}>
-        <div className="damage-step">
-          <div className="damage-banner"><strong>{level.title}</strong></div>
-          <span className="damage-instruction">{level.instruction}</span>
-          <input aria-label={`${level.key} damage threshold`} inputMode="numeric"
-            value={thresholds[level.key]} onChange={(event) => onChange(level.key, event.target.value)} />
-        </div>
-        {index < 2 && <svg className="damage-arrow" viewBox="0 0 26 42" aria-hidden="true">
-          <path d="M1 21h13V8l11 13-11 13V21" />
-        </svg>}
-      </div>)}
+      {levels.map((level, index) => (
+        <React.Fragment key={level.key}>
+          <div className="damage-step">
+            <div className="damage-banner"><strong>{level.title}</strong></div>
+            <span className="damage-instruction">{level.instruction}</span>
+          </div>
+          {index < 2 && (
+            <div className="damage-transition">
+              <svg className="damage-arrow" viewBox="0 0 26 42" aria-hidden="true">
+                <path d="M1 21h13V8l11 13-11 13V21" />
+              </svg>
+              <label className="damage-value">
+                <span>{index === 0 ? 'Major' : 'Severe'}</span>
+                <input type="text" inputMode="numeric"
+                  aria-label={`${index === 0 ? 'Major' : 'Severe'} damage threshold`}
+                  value={thresholds[index === 0 ? 'major' : 'severe']}
+                  onChange={(event) => onChange(index === 0 ? 'major' : 'severe', event.target.value)} />
+              </label>
+            </div>
+          )}
+        </React.Fragment>
+      ))}
     </div>
   </div>;
 }

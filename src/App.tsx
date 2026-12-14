@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 type Trait = 'Agility' | 'Strength' | 'Finesse' | 'Instinct' | 'Presence' | 'Knowledge';
 type Weapon = { name: string; traitRange: string; damage: string; feature: string; primary: boolean; secondary: boolean };
@@ -105,7 +105,7 @@ function Track({ label, values, onChange, shape = 'square' }: {
         aria-label={`${label} ${i + 1}`} onClick={() => toggle(i)} />)}</div></div>;
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ title, children }: { title: string; children: ReactNode }) {
   return <section className="panel"><h2>{title}</h2>{children}</section>;
 }
 
@@ -298,8 +298,38 @@ export default function App() {
 function isCharacter(value: unknown): value is Character {
   if (!value || typeof value !== 'object') return false;
   const item = value as Partial<Character>;
+  const record = (candidate: unknown): candidate is Record<string, unknown> =>
+    !!candidate && typeof candidate === 'object' && !Array.isArray(candidate);
+  const weapon = (candidate: unknown): candidate is Weapon =>
+    record(candidate) && typeof candidate.name === 'string' &&
+    typeof candidate.traitRange === 'string' && typeof candidate.damage === 'string' &&
+    typeof candidate.feature === 'string' && typeof candidate.primary === 'boolean' &&
+    typeof candidate.secondary === 'boolean';
+  const traitNames: Trait[] = ['Agility', 'Strength', 'Finesse', 'Instinct', 'Presence', 'Knowledge'];
   return typeof item.id === 'string' && typeof item.name === 'string' &&
-    !!item.traits && !!item.thresholds && Array.isArray(item.hp) &&
-    Array.isArray(item.stress) && Array.isArray(item.hope) &&
-    Array.isArray(item.experiences) && Array.isArray(item.inventory);
+    typeof item.pronouns === 'string' && typeof item.heritage === 'string' &&
+    typeof item.classSubclass === 'string' && typeof item.level === 'string' &&
+    typeof item.evasion === 'string' && typeof item.armorValue === 'string' &&
+    record(item.traits) && traitNames.every((trait) => typeof item.traits?.[trait] === 'string') &&
+    Array.isArray(item.armorMarks) && item.armorMarks.every((mark) => typeof mark === 'boolean') &&
+    Array.isArray(item.proficiency) && item.proficiency.every((mark) => typeof mark === 'boolean') &&
+    record(item.thresholds) && typeof item.thresholds.minor === 'string' &&
+    typeof item.thresholds.major === 'string' && typeof item.thresholds.severe === 'string' &&
+    Array.isArray(item.hp) && item.hp.every((mark) => typeof mark === 'boolean') &&
+    Array.isArray(item.stress) && item.stress.every((mark) => typeof mark === 'boolean') &&
+    Array.isArray(item.hope) && item.hope.every((mark) => typeof mark === 'boolean') &&
+    typeof item.hopeFeature === 'string' &&
+    Array.isArray(item.experiences) && item.experiences.every((entry) =>
+      record(entry) && typeof entry.name === 'string' && typeof entry.modifier === 'string') &&
+    record(item.gold) && Array.isArray(item.gold.handfuls) &&
+    item.gold.handfuls.every((mark) => typeof mark === 'boolean') &&
+    Array.isArray(item.gold.bags) && item.gold.bags.every((mark) => typeof mark === 'boolean') &&
+    typeof item.gold.chest === 'boolean' && typeof item.classFeature === 'string' &&
+    weapon(item.primaryWeapon) && weapon(item.secondaryWeapon) &&
+    record(item.armor) && typeof item.armor.name === 'string' &&
+    typeof item.armor.thresholds === 'string' && typeof item.armor.score === 'string' &&
+    typeof item.armor.feature === 'string' &&
+    Array.isArray(item.inventory) && item.inventory.every((entry) => typeof entry === 'string') &&
+    Array.isArray(item.inventoryWeapons) && item.inventoryWeapons.length === 2 &&
+    item.inventoryWeapons.every(weapon);
 }

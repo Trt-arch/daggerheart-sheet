@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 type Trait = 'Agility' | 'Strength' | 'Finesse' | 'Instinct' | 'Presence' | 'Knowledge';
 type Weapon = { name: string; traitRange: string; damage: string; feature: string; primary: boolean; secondary: boolean };
@@ -146,7 +146,7 @@ function DamageThresholds({ thresholds, onChange }: {
     <p className="damage-hint">Add your current level to your damage thresholds.</p>
     <div className="damage-flow">
       {levels.map((level, index) => (
-        <React.Fragment key={level.key}>
+        <Fragment key={level.key}>
           <div className="damage-step">
             <div className="damage-banner"><strong>{level.title}</strong></div>
             <span className="damage-instruction">{level.instruction}</span>
@@ -165,7 +165,7 @@ function DamageThresholds({ thresholds, onChange }: {
               </label>
             </div>
           )}
-        </React.Fragment>
+        </Fragment>
       ))}
     </div>
   </div>;

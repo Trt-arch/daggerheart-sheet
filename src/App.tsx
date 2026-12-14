@@ -155,7 +155,7 @@ function DamageThresholds({ thresholds, onChange }: {
         {index < 2 && <svg className="damage-arrow" viewBox="0 0 26 42" aria-hidden="true">
           <path d="M1 21h13V8l11 13-11 13V21" />
         </svg>}
-      </div>)}}
+      </div>)}
     </div>
   </div>;
 }

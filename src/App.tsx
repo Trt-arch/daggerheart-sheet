@@ -32,7 +32,7 @@ function newCharacter(name = 'Unnamed character'): Character {
     id: crypto.randomUUID(), name, pronouns: '', heritage: '', classSubclass: '',
     level: '', evasion: '', armorValue: '',
     traits: { Agility: '', Strength: '', Finesse: '', Instinct: '', Presence: '', Knowledge: '' },
-    armorMarks: Array(9).fill(false), proficiency: Array(6).fill(false),
+    armorMarks: Array(12).fill(false), proficiency: Array(6).fill(false),
     thresholds: { minor: '', major: '', severe: '' },
     hp: Array(12).fill(false), stress: Array(12).fill(false), hope: Array(6).fill(false),
     hopeFeature: '', experiences: Array.from({ length: 5 }, () => ({ name: '', modifier: '' })),
@@ -54,7 +54,10 @@ function loadStore(): Store {
     if (!raw) return freshStore();
     const parsed = JSON.parse(raw) as Partial<Store>;
     if (parsed.version !== 1 || !Array.isArray(parsed.characters) || !parsed.characters.length) return freshStore();
-    const characters = parsed.characters.filter(isCharacter);
+    const characters = parsed.characters.filter(isCharacter).map((item) => ({
+      ...item,
+      armorMarks: Array.from({ length: 12 }, (_, index) => item.armorMarks[index] ?? false),
+    }));
     if (!characters.length) return freshStore();
     const activeId = characters.some((item) => item.id === parsed.activeId) ? parsed.activeId! : characters[0].id;
     return { version: 1, activeId, characters };
@@ -94,11 +97,67 @@ function Track({ label, values, onChange, shape = 'square' }: {
   label: string; values: boolean[]; onChange: (values: boolean[]) => void; shape?: string;
 }) {
   const toggle = (index: number) => onChange(values.map((value, i) => i === index ? !value : value));
-  return <div className="track-wrap"><div className="track-title"><span>{label}</span>
-    <small>{values.filter(Boolean).length}/{values.length}</small></div>
+  return <div className={`track-wrap ${shape === 'shield' ? 'track-wrap-shields' : ''}`}>
+    <div className="track-title"><span>{label}</span>
+      <small>{values.filter(Boolean).length}/{values.length}</small></div>
     <div className={`track track-${shape}`}>{values.map((marked, i) =>
       <button key={i} type="button" className={marked ? 'marked' : ''} aria-pressed={marked}
-        aria-label={`${label} ${i + 1}`} onClick={() => toggle(i)} />)}</div></div>;
+        aria-label={`${label} ${i + 1}`} onClick={() => toggle(i)}>
+        {shape === 'shield' && <svg viewBox="0 0 24 28" aria-hidden="true">
+          <path className="shield-shape" d="M12 1.5 21.5 5v8.2c0 6-4.1 10.4-9.5 13.3C6.6 23.6 2.5 19.2 2.5 13.2V5L12 1.5Z" />
+          <path className="shield-detail" d="M12 5v16.7M5.4 8.2 12 10.5l6.6-2.3" />
+        </svg>}
+      </button>)}</div>
+  </div>;
+}
+
+function StatWidget({ label, value, onChange, kind }: {
+  label: string; value: string; onChange: (value: string) => void; kind: 'evasion' | 'armor';
+}) {
+  return <div className={`stat-widget stat-${kind}`}>
+    <div className="stat-art">
+      <svg viewBox="0 0 100 94" role="img" aria-label={kind === 'evasion' ? 'Evasion symbol' : 'Armor shield'}>
+        {kind === 'evasion' ? <>
+          <path d="M50 5C26 5 9 23 9 46v24l9 10v8h64v-8l9-10V46C91 23 74 5 50 5Z" />
+          <path d="M50 13C31 13 17 28 17 47v21l8 8h50l8-8V47C83 28 69 13 50 13Z" />
+          <path d="M24 30c7-9 16-13 26-13s19 4 26 13" />
+        </> : <>
+          <path d="M50 4 91 20 84 62c-5 17-17 26-34 31C33 88 21 79 16 62L9 20 50 4Z" />
+          <path d="M50 13 82 25 76 60c-4 12-13 20-26 26-13-6-22-14-26-26l-6-35 32-12Z" />
+          <path d="M50 17v64M23 33l27 9 27-9" />
+        </>}
+      </svg>
+      <input aria-label={label} value={value} onChange={(event) => onChange(event.target.value)} />
+    </div>
+    <span className="stat-ribbon">{label}</span>
+  </div>;
+}
+
+function DamageThresholds({ thresholds, onChange }: {
+  thresholds: Character['thresholds'];
+  onChange: (key: keyof Character['thresholds'], value: string) => void;
+}) {
+  const levels = [
+    { key: 'minor' as const, title: <>MINOR<br />DAMAGE</>, instruction: 'Mark 1 HP' },
+    { key: 'major' as const, title: <>MAJOR<br />DAMAGE</>, instruction: 'Mark 2 HP' },
+    { key: 'severe' as const, title: <>SEVERE<br />DAMAGE</>, instruction: 'Mark 3 HP' },
+  ];
+  return <div className="damage-thresholds">
+    <p className="damage-hint">Add your current level to your damage thresholds.</p>
+    <div className="damage-flow">
+      {levels.map((level, index) => <div className="damage-step-group" key={level.key}>
+        <div className="damage-step">
+          <div className="damage-banner"><strong>{level.title}</strong></div>
+          <span className="damage-instruction">{level.instruction}</span>
+          <input aria-label={`${level.key} damage threshold`} inputMode="numeric"
+            value={thresholds[level.key]} onChange={(event) => onChange(level.key, event.target.value)} />
+        </div>
+        {index < 2 && <svg className="damage-arrow" viewBox="0 0 26 42" aria-hidden="true">
+          <path d="M1 21h13V8l11 13-11 13V21" />
+        </svg>}
+      </div>)}}
+    </div>
+  </div>;
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -228,8 +287,8 @@ export default function App() {
       <div className="columns">
         <div className={`column ${tab === 'gear' ? 'mobile-hide' : ''}`}>
           <div className="defenses">
-            <Field label="Evasion" value={character.evasion} onChange={(v) => update({ evasion: v })} />
-            <Field label="Armor" value={character.armorValue} onChange={(v) => update({ armorValue: v })} />
+            <StatWidget label="Evasion" value={character.evasion} onChange={(v) => update({ evasion: v })} kind="evasion" />
+            <StatWidget label="Armor" value={character.armorValue} onChange={(v) => update({ armorValue: v })} kind="armor" />
             <Track label="Armor marks" values={character.armorMarks} onChange={(v) => update({ armorMarks: v })} shape="shield" />
           </div>
           <Section title="Traits"><div className="traits">
@@ -238,11 +297,8 @@ export default function App() {
               <small>{MOVES[trait]}</small></div>)}
           </div></Section>
           <Section title="Damage & health">
-            <div className="thresholds">
-              <Field label="Minor · 1 HP" value={character.thresholds.minor} onChange={(v) => update({ thresholds: { ...character.thresholds, minor: v } })} />
-              <Field label="Major · 2 HP" value={character.thresholds.major} onChange={(v) => update({ thresholds: { ...character.thresholds, major: v } })} />
-              <Field label="Severe · 3 HP" value={character.thresholds.severe} onChange={(v) => update({ thresholds: { ...character.thresholds, severe: v } })} />
-            </div>
+            <DamageThresholds thresholds={character.thresholds}
+              onChange={(key, value) => update({ thresholds: { ...character.thresholds, [key]: value } })} />
             <Track label="Hit points" values={character.hp} onChange={(v) => update({ hp: v })} />
             <Track label="Stress" values={character.stress} onChange={(v) => update({ stress: v })} />
           </Section>

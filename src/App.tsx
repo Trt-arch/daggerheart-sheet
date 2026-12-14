@@ -112,7 +112,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 function WeaponEditor({ title, weapon, onChange, showFlags = false }: {
   title: string; weapon: Weapon; onChange: (weapon: Weapon) => void; showFlags?: boolean;
 }) {
-  const edit = (key: keyof Weapon, value: string | boolean) => onChange({ ...weapon, [key]: value });
+  const edit = (key: keyof Weapon, value: string | boolean) => onChange({ ...weapon, [key]: value } as Weapon);
   return <div className="weapon-block"><div className="weapon-heading"><h3>{title}</h3>{showFlags && <div className="weapon-flags"><label><input type="checkbox" checked={weapon.primary} onChange={(e) => edit('primary', e.target.checked)} /> Primary</label><label><input type="checkbox" checked={weapon.secondary} onChange={(e) => edit('secondary', e.target.checked)} /> Secondary</label></div>}</div>
     <div className="weapon-fields">
       <Field label="Name" value={weapon.name} onChange={(v) => edit('name', v)} />

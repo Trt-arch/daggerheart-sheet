@@ -54,11 +54,7 @@ function loadStore(): Store {
     if (!raw) return freshStore();
     const parsed = JSON.parse(raw) as Partial<Store>;
     if (parsed.version !== 1 || !Array.isArray(parsed.characters) || !parsed.characters.length) return freshStore();
-    const characters = parsed.characters.filter((item): item is Character =>
-      !!item && typeof item === 'object' && typeof item.id === 'string' &&
-      typeof item.name === 'string' && !!item.traits && !!item.thresholds &&
-      Array.isArray(item.hp) && Array.isArray(item.stress) && Array.isArray(item.hope)
-    );
+    const characters = parsed.characters.filter(isCharacter);
     if (!characters.length) return freshStore();
     const activeId = characters.some((item) => item.id === parsed.activeId) ? parsed.activeId! : characters[0].id;
     return { version: 1, activeId, characters };

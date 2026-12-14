@@ -117,3 +117,20 @@ footer { display: flex; justify-content: space-between; gap: 12px; padding: 12px
   .field input, .field textarea, .trait input { color: black; background: white; }
   .panel h2, .panel h3, .field > span { color: black; }
 }
+
+/* Faithful sheet-specific controls */
+.weapon-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.weapon-heading h3 { margin: 4px 0 8px; }
+.weapon-flags { display: flex; align-items: center; gap: 10px; }
+.weapon-flags label { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 9px; font-weight: 700; text-transform: uppercase; }
+.weapon-flags input, .chest-mark input { accent-color: var(--gold); }
+.gold-tracks { display: grid; grid-template-columns: 1fr 1fr 58px; gap: 10px; align-items: center; }
+.gold-tracks .track-wrap { margin: 4px 0; }
+.track-bag button { width: 17px; height: 22px; flex-basis: 17px; border-radius: 0; clip-path: polygon(50% 0, 75% 13%, 92% 8%, 100% 25%, 87% 100%, 13% 100%, 0 25%, 8% 8%, 25% 13%); }
+.track-bag button.marked { background: linear-gradient(145deg,#e1c894,#9b7f51); }
+.chest-mark { display: grid; justify-items: center; gap: 7px; color: var(--muted); font-size: 9px; font-weight: 750; letter-spacing: .1em; text-transform: uppercase; }
+.chest-mark input { width: 23px; height: 23px; }
+@media (max-width: 760px) {
+  .gold-tracks { grid-template-columns: 1fr; gap: 2px; }
+  .weapon-heading { align-items: flex-start; flex-direction: column; }
+}

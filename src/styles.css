@@ -134,3 +134,86 @@ footer { display: flex; justify-content: space-between; gap: 12px; padding: 12px
   .gold-tracks { grid-template-columns: 1fr; gap: 2px; }
   .weapon-heading { align-items: flex-start; flex-direction: column; }
 }
+
+
+/* PDF-inspired defense emblems */
+.defenses {
+  grid-template-columns: 78px 78px minmax(72px, 1fr);
+  gap: 12px;
+  align-items: center;
+  padding: 5px 2px 7px;
+}
+.stat-widget { min-width: 0; display: grid; justify-items: center; gap: 0; }
+.stat-art { position: relative; width: 78px; height: 78px; }
+.stat-art svg { display: block; width: 100%; height: 100%; fill: none; stroke: #c7cbd1; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.stat-art input {
+  position: absolute; top: 49%; left: 50%; transform: translate(-50%, -50%);
+  width: 38px; min-height: 29px; padding: 2px; border: 0; border-radius: 5px;
+  color: #f0ede7; background: #242831; text-align: center; font-size: 17px; font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.stat-armor .stat-art input { top: 48%; }
+.stat-ribbon {
+  position: relative; z-index: 1; min-width: 78px; margin-top: -4px; padding: 4px 8px;
+  color: #fff; background: #555b62; text-align: center; text-transform: uppercase;
+  font-size: 9px; line-height: 1; letter-spacing: .12em; font-weight: 850;
+  clip-path: polygon(0 0, 100% 0, 94% 50%, 100% 100%, 0 100%, 6% 50%);
+}
+.track-wrap-shields { min-width: 0; gap: 5px; align-content: center; }
+.track-wrap-shields .track-title { justify-content: center; }
+.track-wrap-shields .track-title span { font-size: 8px; letter-spacing: .08em; }
+.track-wrap-shields .track-title small { font-size: 9px; }
+.track-shield {
+  display: grid;
+  grid-template-columns: repeat(3, 22px);
+  grid-template-rows: repeat(4, 25px);
+  justify-content: center;
+  gap: 2px 4px;
+}
+.track-shield button {
+  display: grid; place-items: center; width: 22px; height: 25px; min-height: 0;
+  flex: initial; padding: 1px; border: 0; border-radius: 3px; background: transparent;
+  clip-path: none;
+}
+.track-shield button:hover { background: #ffffff12; }
+.track-shield button svg { display: block; width: 21px; height: 25px; overflow: visible; }
+.track-shield .shield-shape { fill: #191d23; stroke: #aeb4bd; stroke-width: 1.55; }
+.track-shield .shield-detail { fill: none; stroke: #69717c; stroke-width: .9; opacity: .8; }
+.track-shield button.marked .shield-shape { fill: #d3b47b; stroke: #f0d6a0; }
+.track-shield button.marked .shield-detail { stroke: #695332; opacity: 1; }
+
+/* Damage thresholds follow the connected banner treatment in the reference sheet. */
+.damage-thresholds { margin: 2px 0 13px; }
+.damage-hint { margin: 0 0 8px; color: var(--muted); text-align: center; font-size: 9px; }
+.damage-flow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+.damage-step-group { position: relative; min-width: 0; }
+.damage-banner {
+  display: grid; place-items: center; min-height: 42px; padding: 4px 11px;
+  color: #fff; background: #555b62; text-align: center;
+  clip-path: polygon(0 0, 91% 0, 100% 50%, 91% 100%, 0 100%, 7% 50%);
+}
+.damage-banner strong { font-size: 10px; line-height: 1.05; font-weight: 900; letter-spacing: .035em; }
+.damage-instruction { display: block; margin: 4px 0 3px; color: #d2d3d5; text-align: center; font-size: 9px; }
+.damage-step > input {
+  display: block; width: 100%; min-height: 27px; padding: 3px 7px; border: 1px solid #555d68;
+  border-radius: 5px; color: #eeeae1; background: #1b1f26; text-align: center;
+  font-size: 12px; font-weight: 750; font-variant-numeric: tabular-nums;
+}
+.damage-arrow {
+  position: absolute; z-index: 3; top: 2px; right: -17px; width: 25px; height: 39px;
+  overflow: visible; fill: none; stroke: #e5e7e9; stroke-width: 3.2; stroke-linecap: square; stroke-linejoin: miter;
+  filter: drop-shadow(0 0 1px #454950);
+}
+@media (max-width: 760px) {
+  .defenses { grid-template-columns: 70px 70px minmax(66px, 1fr); gap: 7px; }
+  .stat-art { width: 68px; height: 70px; }
+  .stat-ribbon { min-width: 68px; font-size: 8px; }
+  .track-wrap-shields .track-title span { font-size: 7px; }
+  .track-shield { grid-template-columns: repeat(3, 19px); grid-template-rows: repeat(4, 22px); gap: 2px; }
+  .track-shield button, .track-shield button svg { width: 19px; height: 22px; }
+  .damage-flow { gap: 5px; }
+  .damage-banner { min-height: 38px; padding: 3px 8px; }
+  .damage-banner strong { font-size: 8px; }
+  .damage-instruction { font-size: 8px; }
+  .damage-arrow { right: -12px; width: 19px; height: 35px; stroke-width: 2.7; }
+}

@@ -237,7 +237,11 @@ export default function App() {
         if (Array.isArray(items)) incoming = items.filter(isCharacter);
       } else if (isCharacter(data)) incoming = [data];
       if (!incoming.length) throw new Error('No valid Daggerheart character found in this JSON.');
-      const copies = incoming.map((item) => ({ ...item, id: crypto.randomUUID() }));
+      const copies = incoming.map((item) => ({
+        ...item,
+        id: crypto.randomUUID(),
+        armorMarks: Array.from({ length: 12 }, (_, index) => item.armorMarks[index] ?? false),
+      }));
       setStore((current) => ({ ...current, activeId: copies[0].id, characters: [...current.characters, ...copies] }));
       window.alert(`Imported ${copies.length} character(s).`);
     } catch (error) { window.alert(error instanceof Error ? error.message : 'Import failed.'); }

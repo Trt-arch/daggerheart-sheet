@@ -1,15 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 type Trait = 'Agility' | 'Strength' | 'Finesse' | 'Instinct' | 'Presence' | 'Knowledge';
-type Weapon = { name: string; traitRange: string; damage: string; feature: string };
+type Weapon = { name: string; traitRange: string; damage: string; feature: string; primary: boolean; secondary: boolean };
 type Character = {
-  id: string; name: string; pronouns: string; heritage: string; className: string;
-  subclass: string; level: string; evasion: string; armorValue: string;
+  id: string; name: string; pronouns: string; heritage: string; classSubclass: string; level: string; evasion: string; armorValue: string;
   traits: Record<Trait, string>; armorMarks: boolean[]; proficiency: boolean[];
   thresholds: { minor: string; major: string; severe: string };
   hp: boolean[]; stress: boolean[]; hope: boolean[]; hopeFeature: string;
   experiences: { name: string; modifier: string }[];
-  gold: { handfuls: string; bags: string; chest: string };
+  gold: { handfuls: boolean[]; bags: boolean[]; chest: boolean };
   classFeature: string; primaryWeapon: Weapon; secondaryWeapon: Weapon;
   armor: { name: string; thresholds: string; score: string; feature: string };
   inventory: string[]; inventoryWeapons: Weapon[];
@@ -26,21 +25,21 @@ const MOVES: Record<Trait, string> = {
   Presence: 'Charm · Perform · Deceive',
   Knowledge: 'Recall · Analyze · Comprehend',
 };
-const emptyWeapon = (): Weapon => ({ name: '', traitRange: '', damage: '', feature: '' });
+const emptyWeapon = (): Weapon => ({ name: '', traitRange: '', damage: '', feature: '', primary: false, secondary: false });
 
 function newCharacter(name = 'Unnamed character'): Character {
   return {
-    id: crypto.randomUUID(), name, pronouns: '', heritage: '', className: '', subclass: '',
+    id: crypto.randomUUID(), name, pronouns: '', heritage: '', classSubclass: '',
     level: '', evasion: '', armorValue: '',
     traits: { Agility: '', Strength: '', Finesse: '', Instinct: '', Presence: '', Knowledge: '' },
-    armorMarks: Array(6).fill(false), proficiency: Array(6).fill(false),
+    armorMarks: Array(9).fill(false), proficiency: Array(6).fill(false),
     thresholds: { minor: '', major: '', severe: '' },
     hp: Array(12).fill(false), stress: Array(12).fill(false), hope: Array(6).fill(false),
     hopeFeature: '', experiences: Array.from({ length: 5 }, () => ({ name: '', modifier: '' })),
-    gold: { handfuls: '0', bags: '0', chest: '0' }, classFeature: '',
+    gold: { handfuls: Array(9).fill(false), bags: Array(9).fill(false), chest: false }, classFeature: '',
     primaryWeapon: emptyWeapon(), secondaryWeapon: emptyWeapon(),
     armor: { name: '', thresholds: '', score: '', feature: '' },
-    inventory: Array(6).fill(''), inventoryWeapons: [emptyWeapon(), emptyWeapon()],
+    inventory: Array(5).fill(''), inventoryWeapons: [emptyWeapon(), emptyWeapon()],
   };
 }
 
@@ -110,11 +109,11 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   return <section className="panel"><h2>{title}</h2>{children}</section>;
 }
 
-function WeaponEditor({ title, weapon, onChange }: {
-  title: string; weapon: Weapon; onChange: (weapon: Weapon) => void;
+function WeaponEditor({ title, weapon, onChange, showFlags = false }: {
+  title: string; weapon: Weapon; onChange: (weapon: Weapon) => void; showFlags?: boolean;
 }) {
-  const edit = (key: keyof Weapon, value: string) => onChange({ ...weapon, [key]: value });
-  return <div className="weapon-block"><h3>{title}</h3>
+  const edit = (key: keyof Weapon, value: string | boolean) => onChange({ ...weapon, [key]: value });
+  return <div className="weapon-block"><div className="weapon-heading"><h3>{title}</h3>{showFlags && <div className="weapon-flags"><label><input type="checkbox" checked={weapon.primary} onChange={(e) => edit('primary', e.target.checked)} /> Primary</label><label><input type="checkbox" checked={weapon.secondary} onChange={(e) => edit('secondary', e.target.checked)} /> Secondary</label></div>}</div>
     <div className="weapon-fields">
       <Field label="Name" value={weapon.name} onChange={(v) => edit('name', v)} />
       <Field label="Trait & range" value={weapon.traitRange} onChange={(v) => edit('traitRange', v)} />
@@ -225,8 +224,7 @@ export default function App() {
           <Field label="Name" value={character.name} onChange={(v) => update({ name: v })} />
           <Field label="Pronouns" value={character.pronouns} onChange={(v) => update({ pronouns: v })} />
           <Field label="Heritage" value={character.heritage} onChange={(v) => update({ heritage: v })} />
-          <Field label="Class" value={character.className} onChange={(v) => update({ className: v })} />
-          <Field label="Subclass" value={character.subclass} onChange={(v) => update({ subclass: v })} />
+          <Field label="Class & subclass" value={character.classSubclass} onChange={(v) => update({ classSubclass: v })} />
         </div>
         <Field label="Level" value={character.level} type="number" onChange={(v) => update({ level: v })} className="level" />
       </div>
@@ -243,7 +241,7 @@ export default function App() {
               <span>{trait}</span><input aria-label={trait} value={character.traits[trait]} onChange={(e) => updateTrait(trait, e.target.value)} />
               <small>{MOVES[trait]}</small></div>)}
           </div></Section>
-          <Section title="Damage thresholds">
+          <Section title="Damage & health">
             <div className="thresholds">
               <Field label="Minor · 1 HP" value={character.thresholds.minor} onChange={(v) => update({ thresholds: { ...character.thresholds, minor: v } })} />
               <Field label="Major · 2 HP" value={character.thresholds.major} onChange={(v) => update({ thresholds: { ...character.thresholds, major: v } })} />
@@ -259,10 +257,10 @@ export default function App() {
               <Field label={`Experience ${i + 1}`} value={item.name} onChange={(v) => update({ experiences: character.experiences.map((x, n) => n === i ? { ...x, name: v } : x) })} />
               <Field label="Modifier" value={item.modifier} onChange={(v) => update({ experiences: character.experiences.map((x, n) => n === i ? { ...x, modifier: v } : x) })} />
             </div>)}</div></Section>
-          <Section title="Gold"><div className="gold-grid">
-            <Field label="Handfuls" type="number" value={character.gold.handfuls} onChange={(v) => update({ gold: { ...character.gold, handfuls: v } })} />
-            <Field label="Bags" type="number" value={character.gold.bags} onChange={(v) => update({ gold: { ...character.gold, bags: v } })} />
-            <Field label="Chest" type="number" value={character.gold.chest} onChange={(v) => update({ gold: { ...character.gold, chest: v } })} />
+          <Section title="Gold"><div className="gold-tracks">
+            <Track label="Handfuls" values={character.gold.handfuls} onChange={(v) => update({ gold: { ...character.gold, handfuls: v } })} shape="circle" />
+            <Track label="Bags" values={character.gold.bags} onChange={(v) => update({ gold: { ...character.gold, bags: v } })} shape="bag" />
+            <label className="chest-mark"><span>Chest</span><input type="checkbox" checked={character.gold.chest} onChange={(e) => update({ gold: { ...character.gold, chest: e.target.checked } })} /></label>
           </div></Section>
           <Section title="Class feature"><Notes label="Class feature notes" value={character.classFeature} onChange={(v) => update({ classFeature: v })} rows={6} /></Section>
         </div>
@@ -286,7 +284,7 @@ export default function App() {
               onChange={(v) => update({ inventory: character.inventory.map((x, n) => n === i ? v : x) })} />)}
           </div></Section>
           <Section title="Inventory weapons">
-            {character.inventoryWeapons.map((weapon, i) => <WeaponEditor key={i} title={`Inventory weapon ${i + 1}`} weapon={weapon}
+            {character.inventoryWeapons.map((weapon, i) => <WeaponEditor key={i} title={`Inventory weapon ${i + 1}`} weapon={weapon} showFlags
               onChange={(v) => update({ inventoryWeapons: character.inventoryWeapons.map((x, n) => n === i ? v : x) })} />)}
           </Section>
         </div>

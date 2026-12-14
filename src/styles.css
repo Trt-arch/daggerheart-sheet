@@ -194,7 +194,7 @@ footer { display: flex; justify-content: space-between; gap: 12px; padding: 12px
 }
 .damage-banner strong { font-size: 10px; line-height: 1.05; font-weight: 900; letter-spacing: .035em; }
 .damage-instruction { display: block; margin: 4px 0 3px; color: #d2d3d5; text-align: center; font-size: 9px; }
-.damage-step-group > input {
+.damage-step > input {
   display: block; width: 100%; min-height: 27px; padding: 3px 7px; border: 1px solid #555d68;
   border-radius: 5px; color: #eeeae1; background: #1b1f26; text-align: center;
   font-size: 12px; font-weight: 750; font-variant-numeric: tabular-nums;

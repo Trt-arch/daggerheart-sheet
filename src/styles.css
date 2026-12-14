@@ -182,11 +182,16 @@ footer { display: flex; justify-content: space-between; gap: 12px; padding: 12px
 .track-shield button.marked .shield-shape { fill: #d3b47b; stroke: #f0d6a0; }
 .track-shield button.marked .shield-detail { stroke: #695332; opacity: 1; }
 
-/* Damage thresholds follow the connected banner treatment in the reference sheet. */
+/* Damage thresholds: three connected stages and two numeric transition fields. */
 .damage-thresholds { margin: 2px 0 13px; }
 .damage-hint { margin: 0 0 8px; color: var(--muted); text-align: center; font-size: 9px; }
-.damage-flow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
-.damage-step-group { position: relative; min-width: 0; }
+.damage-flow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 48px minmax(0, 1fr) 48px minmax(0, 1fr);
+  align-items: start;
+  gap: 3px;
+}
+.damage-step { min-width: 0; }
 .damage-banner {
   display: grid; place-items: center; min-height: 42px; padding: 4px 11px;
   color: #fff; background: #555b62; text-align: center;
@@ -194,15 +199,28 @@ footer { display: flex; justify-content: space-between; gap: 12px; padding: 12px
 }
 .damage-banner strong { font-size: 10px; line-height: 1.05; font-weight: 900; letter-spacing: .035em; }
 .damage-instruction { display: block; margin: 4px 0 3px; color: #d2d3d5; text-align: center; font-size: 9px; }
-.damage-step > input {
-  display: block; width: 100%; min-height: 27px; padding: 3px 7px; border: 1px solid #555d68;
-  border-radius: 5px; color: #eeeae1; background: #1b1f26; text-align: center;
-  font-size: 12px; font-weight: 750; font-variant-numeric: tabular-nums;
+.damage-transition {
+  display: grid;
+  grid-template-rows: 42px auto;
+  justify-items: center;
+  gap: 4px;
+  min-width: 0;
 }
 .damage-arrow {
-  position: absolute; z-index: 3; top: 2px; right: -17px; width: 25px; height: 39px;
+  display: block; align-self: center; width: 34px; height: 39px;
   overflow: visible; fill: none; stroke: #e5e7e9; stroke-width: 3.2; stroke-linecap: square; stroke-linejoin: miter;
   filter: drop-shadow(0 0 1px #454950);
+}
+.damage-value { display: grid; justify-items: center; gap: 2px; width: 54px; }
+.damage-value > span {
+  color: var(--muted); font-size: 7px; line-height: 1.1; font-weight: 750;
+  letter-spacing: .08em; text-transform: uppercase;
+}
+.damage-value input {
+  display: block; width: 100%; min-height: 27px; padding: 3px 4px;
+  border: 1px solid #777f8b; border-radius: 4px; color: #f0ede7;
+  background: #1b1f26; text-align: center; font-size: 12px;
+  font-weight: 750; font-variant-numeric: tabular-nums;
 }
 @media (max-width: 760px) {
   .defenses { grid-template-columns: 70px 70px minmax(66px, 1fr); gap: 7px; }
@@ -211,9 +229,12 @@ footer { display: flex; justify-content: space-between; gap: 12px; padding: 12px
   .track-wrap-shields .track-title span { font-size: 7px; }
   .track-shield { grid-template-columns: repeat(3, 19px); grid-template-rows: repeat(4, 22px); gap: 2px; }
   .track-shield button, .track-shield button svg { width: 19px; height: 22px; }
-  .damage-flow { gap: 5px; }
-  .damage-banner { min-height: 38px; padding: 3px 8px; }
-  .damage-banner strong { font-size: 8px; }
-  .damage-instruction { font-size: 8px; }
-  .damage-arrow { right: -12px; width: 19px; height: 35px; stroke-width: 2.7; }
+  .damage-flow { grid-template-columns: minmax(0, 1fr) 43px minmax(0, 1fr) 43px minmax(0, 1fr); gap: 2px; }
+  .damage-banner { min-height: 38px; padding: 3px 7px; }
+  .damage-banner strong { font-size: 7.5px; }
+  .damage-instruction { font-size: 7px; }
+  .damage-transition { grid-template-rows: 38px auto; gap: 4px; }
+  .damage-arrow { width: 29px; height: 35px; stroke-width: 2.7; }
+  .damage-value { width: 48px; }
+  .damage-value input { min-height: 26px; font-size: 11px; }
 }

@@ -1,0 +1,307 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+
+type Trait = 'Agility' | 'Strength' | 'Finesse' | 'Instinct' | 'Presence' | 'Knowledge';
+type Weapon = { name: string; traitRange: string; damage: string; feature: string };
+type Character = {
+  id: string; name: string; pronouns: string; heritage: string; className: string;
+  subclass: string; level: string; evasion: string; armorValue: string;
+  traits: Record<Trait, string>; armorMarks: boolean[]; proficiency: boolean[];
+  thresholds: { minor: string; major: string; severe: string };
+  hp: boolean[]; stress: boolean[]; hope: boolean[]; hopeFeature: string;
+  experiences: { name: string; modifier: string }[];
+  gold: { handfuls: string; bags: string; chest: string };
+  classFeature: string; primaryWeapon: Weapon; secondaryWeapon: Weapon;
+  armor: { name: string; thresholds: string; score: string; feature: string };
+  inventory: string[]; inventoryWeapons: Weapon[];
+};
+type Store = { version: 1; activeId: string; characters: Character[] };
+
+const KEY = 'daggerheart-sheet:v1';
+const TRAITS: Trait[] = ['Agility', 'Strength', 'Finesse', 'Instinct', 'Presence', 'Knowledge'];
+const MOVES: Record<Trait, string> = {
+  Agility: 'Sprint · Leap · Maneuver',
+  Strength: 'Lift · Smash · Grapple',
+  Finesse: 'Control · Hide · Tinker',
+  Instinct: 'Perceive · Sense · Navigate',
+  Presence: 'Charm · Perform · Deceive',
+  Knowledge: 'Recall · Analyze · Comprehend',
+};
+const emptyWeapon = (): Weapon => ({ name: '', traitRange: '', damage: '', feature: '' });
+
+function newCharacter(name = 'Unnamed character'): Character {
+  return {
+    id: crypto.randomUUID(), name, pronouns: '', heritage: '', className: '', subclass: '',
+    level: '', evasion: '', armorValue: '',
+    traits: { Agility: '', Strength: '', Finesse: '', Instinct: '', Presence: '', Knowledge: '' },
+    armorMarks: Array(6).fill(false), proficiency: Array(6).fill(false),
+    thresholds: { minor: '', major: '', severe: '' },
+    hp: Array(12).fill(false), stress: Array(12).fill(false), hope: Array(6).fill(false),
+    hopeFeature: '', experiences: Array.from({ length: 5 }, () => ({ name: '', modifier: '' })),
+    gold: { handfuls: '0', bags: '0', chest: '0' }, classFeature: '',
+    primaryWeapon: emptyWeapon(), secondaryWeapon: emptyWeapon(),
+    armor: { name: '', thresholds: '', score: '', feature: '' },
+    inventory: Array(6).fill(''), inventoryWeapons: [emptyWeapon(), emptyWeapon()],
+  };
+}
+
+function freshStore(): Store {
+  const character = newCharacter();
+  return { version: 1, activeId: character.id, characters: [character] };
+}
+
+function loadStore(): Store {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return freshStore();
+    const parsed = JSON.parse(raw) as Partial<Store>;
+    if (parsed.version !== 1 || !Array.isArray(parsed.characters) || !parsed.characters.length) return freshStore();
+    const characters = parsed.characters.filter((item): item is Character =>
+      !!item && typeof item === 'object' && typeof item.id === 'string' &&
+      typeof item.name === 'string' && !!item.traits && !!item.thresholds &&
+      Array.isArray(item.hp) && Array.isArray(item.stress) && Array.isArray(item.hope)
+    );
+    if (!characters.length) return freshStore();
+    const activeId = characters.some((item) => item.id === parsed.activeId) ? parsed.activeId! : characters[0].id;
+    return { version: 1, activeId, characters };
+  } catch (error) {
+    console.warn('Saved character data could not be read.', error);
+    return freshStore();
+  }
+}
+
+function downloadJson(filename: string, data: unknown) {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url; anchor.download = filename; anchor.click();
+  URL.revokeObjectURL(url);
+}
+
+function safeFilename(value: string) {
+  return value.toLowerCase().trim().replace(/[^a-z0-9-_]+/g, '-').replace(/^-|-$/g, '') || 'character';
+}
+
+function Field({ label, value, onChange, type = 'text', className = '' }: {
+  label: string; value: string; onChange: (value: string) => void; type?: string; className?: string;
+}) {
+  return <label className={`field ${className}`}><span>{label}</span>
+    <input type={type} value={value} onChange={(event) => onChange(event.target.value)} /></label>;
+}
+
+function Notes({ label, value, onChange, rows = 3 }: {
+  label: string; value: string; onChange: (value: string) => void; rows?: number;
+}) {
+  return <label className="field notes"><span>{label}</span>
+    <textarea rows={rows} value={value} onChange={(event) => onChange(event.target.value)} /></label>;
+}
+
+function Track({ label, values, onChange, shape = 'square' }: {
+  label: string; values: boolean[]; onChange: (values: boolean[]) => void; shape?: string;
+}) {
+  const toggle = (index: number) => onChange(values.map((value, i) => i === index ? !value : value));
+  return <div className="track-wrap"><div className="track-title"><span>{label}</span>
+    <small>{values.filter(Boolean).length}/{values.length}</small></div>
+    <div className={`track track-${shape}`}>{values.map((marked, i) =>
+      <button key={i} type="button" className={marked ? 'marked' : ''} aria-pressed={marked}
+        aria-label={`${label} ${i + 1}`} onClick={() => toggle(i)} />)}</div></div>;
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return <section className="panel"><h2>{title}</h2>{children}</section>;
+}
+
+function WeaponEditor({ title, weapon, onChange }: {
+  title: string; weapon: Weapon; onChange: (weapon: Weapon) => void;
+}) {
+  const edit = (key: keyof Weapon, value: string) => onChange({ ...weapon, [key]: value });
+  return <div className="weapon-block"><h3>{title}</h3>
+    <div className="weapon-fields">
+      <Field label="Name" value={weapon.name} onChange={(v) => edit('name', v)} />
+      <Field label="Trait & range" value={weapon.traitRange} onChange={(v) => edit('traitRange', v)} />
+      <Field label="Damage dice & type" value={weapon.damage} onChange={(v) => edit('damage', v)} />
+    </div>
+    <Field label="Feature" value={weapon.feature} onChange={(v) => edit('feature', v)} />
+  </div>;
+}
+
+export default function App() {
+  const [store, setStore] = useState<Store>(() => loadStore());
+  const [saveState, setSaveState] = useState<'saved' | 'saving' | 'error'>('saved');
+  const [tab, setTab] = useState<'core' | 'gear'>('core');
+  const fileRef = useRef<HTMLInputElement>(null);
+  const character = useMemo(() => store.characters.find((item) => item.id === store.activeId) ?? store.characters[0], [store]);
+
+  useEffect(() => {
+    setSaveState('saving');
+    const timer = window.setTimeout(() => {
+      try { localStorage.setItem(KEY, JSON.stringify(store)); setSaveState('saved'); }
+      catch (error) { console.error(error); setSaveState('error'); }
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [store]);
+
+  useEffect(() => {
+    if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
+    const register = () => navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`)
+      .catch((error) => console.warn('Offline worker registration failed.', error));
+    window.addEventListener('load', register);
+    return () => window.removeEventListener('load', register);
+  }, []);
+
+  if (!character) return <main className="app">No character loaded.</main>;
+  const update = (patch: Partial<Character>) => setStore((current) => ({
+    ...current, characters: current.characters.map((item) => item.id === current.activeId ? { ...item, ...patch } : item),
+  }));
+  const updateTrait = (trait: Trait, value: string) => update({ traits: { ...character.traits, [trait]: value } });
+  const updateWeapon = (key: 'primaryWeapon' | 'secondaryWeapon', value: Weapon) =>
+    update(key === 'primaryWeapon' ? { primaryWeapon: value } : { secondaryWeapon: value });
+
+  const addCharacter = () => {
+    const next = newCharacter(`Character ${store.characters.length + 1}`);
+    setStore((current) => ({ ...current, activeId: next.id, characters: [...current.characters, next] }));
+  };
+  const duplicateCharacter = () => {
+    const copy = structuredClone(character); copy.id = crypto.randomUUID(); copy.name += ' copy';
+    setStore((current) => ({ ...current, activeId: copy.id, characters: [...current.characters, copy] }));
+  };
+  const deleteCharacter = () => {
+    if (store.characters.length === 1) { window.alert('Keep at least one character.'); return; }
+    if (!window.confirm(`Delete ${character.name} from this browser?`)) return;
+    const remaining = store.characters.filter((item) => item.id !== character.id);
+    setStore({ ...store, characters: remaining, activeId: remaining[0].id });
+  };
+  const importFile = async (file?: File) => {
+    if (!file) return;
+    try {
+      const data: unknown = JSON.parse(await file.text());
+      let incoming: Character[] = [];
+      if (data && typeof data === 'object' && 'character' in data) {
+        const item = (data as { character?: unknown }).character;
+        if (isCharacter(item)) incoming = [item];
+      } else if (data && typeof data === 'object' && 'characters' in data) {
+        const items = (data as { characters?: unknown }).characters;
+        if (Array.isArray(items)) incoming = items.filter(isCharacter);
+      } else if (isCharacter(data)) incoming = [data];
+      if (!incoming.length) throw new Error('No valid Daggerheart character found in this JSON.');
+      const copies = incoming.map((item) => ({ ...item, id: crypto.randomUUID() }));
+      setStore((current) => ({ ...current, activeId: copies[0].id, characters: [...current.characters, ...copies] }));
+      window.alert(`Imported ${copies.length} character(s).`);
+    } catch (error) { window.alert(error instanceof Error ? error.message : 'Import failed.'); }
+    finally { if (fileRef.current) fileRef.current.value = ''; }
+  };
+
+  return <main className="app">
+    <header className="topbar">
+      <div className="brand"><div className="brand-icon">D</div><div><small>LOCAL CHARACTER VAULT</small>
+        <h1>Daggerheart <span>Sheet</span></h1></div></div>
+      <div className="actions">
+        <span className={`save-state ${saveState}`}><i />{saveState === 'saved' ? 'Saved locally' : saveState === 'saving' ? 'Saving…' : 'Save failed'}</span>
+        <button onClick={() => downloadJson(`${safeFilename(character.name)}.json`, { format: 'daggerheart-character', version: 1, character })}>Export character</button>
+        <button onClick={() => downloadJson('daggerheart-library.json', store)}>Export library</button>
+        <button className="primary" onClick={() => fileRef.current?.click()}>Import JSON</button>
+        <input ref={fileRef} hidden type="file" accept=".json,application/json" onChange={(e) => void importFile(e.target.files?.[0])} />
+      </div>
+    </header>
+
+    <div className="character-bar">
+      <label className="picker"><span>CURRENT CHARACTER</span>
+        <select value={character.id} onChange={(e) => setStore({ ...store, activeId: e.target.value })}>
+          {store.characters.map((item) => <option value={item.id} key={item.id}>{item.name || 'Unnamed character'}</option>)}
+        </select>
+      </label>
+      <div className="actions">
+        <button className="primary" onClick={addCharacter}>＋ New character</button>
+        <button onClick={duplicateCharacter}>Duplicate</button>
+        <button className="danger" onClick={deleteCharacter}>Delete</button>
+      </div>
+    </div>
+
+    <nav className="mobile-tabs"><button className={tab === 'core' ? 'active' : ''} onClick={() => setTab('core')}>Core sheet</button>
+      <button className={tab === 'gear' ? 'active' : ''} onClick={() => setTab('gear')}>Equipment</button></nav>
+
+    <div className="sheet">
+      <div className="identity">
+        <div className="identity-grid">
+          <Field label="Name" value={character.name} onChange={(v) => update({ name: v })} />
+          <Field label="Pronouns" value={character.pronouns} onChange={(v) => update({ pronouns: v })} />
+          <Field label="Heritage" value={character.heritage} onChange={(v) => update({ heritage: v })} />
+          <Field label="Class" value={character.className} onChange={(v) => update({ className: v })} />
+          <Field label="Subclass" value={character.subclass} onChange={(v) => update({ subclass: v })} />
+        </div>
+        <Field label="Level" value={character.level} type="number" onChange={(v) => update({ level: v })} className="level" />
+      </div>
+
+      <div className="columns">
+        <div className={`column ${tab === 'gear' ? 'mobile-hide' : ''}`}>
+          <div className="defenses">
+            <Field label="Evasion" value={character.evasion} onChange={(v) => update({ evasion: v })} />
+            <Field label="Armor" value={character.armorValue} onChange={(v) => update({ armorValue: v })} />
+            <Track label="Armor marks" values={character.armorMarks} onChange={(v) => update({ armorMarks: v })} shape="shield" />
+          </div>
+          <Section title="Traits"><div className="traits">
+            {TRAITS.map((trait) => <div className="trait" key={trait}>
+              <span>{trait}</span><input aria-label={trait} value={character.traits[trait]} onChange={(e) => updateTrait(trait, e.target.value)} />
+              <small>{MOVES[trait]}</small></div>)}
+          </div></Section>
+          <Section title="Damage thresholds">
+            <div className="thresholds">
+              <Field label="Minor · 1 HP" value={character.thresholds.minor} onChange={(v) => update({ thresholds: { ...character.thresholds, minor: v } })} />
+              <Field label="Major · 2 HP" value={character.thresholds.major} onChange={(v) => update({ thresholds: { ...character.thresholds, major: v } })} />
+              <Field label="Severe · 3 HP" value={character.thresholds.severe} onChange={(v) => update({ thresholds: { ...character.thresholds, severe: v } })} />
+            </div>
+            <Track label="Hit points" values={character.hp} onChange={(v) => update({ hp: v })} />
+            <Track label="Stress" values={character.stress} onChange={(v) => update({ stress: v })} />
+          </Section>
+          <Section title="Hope"><Track label="Hope" values={character.hope} onChange={(v) => update({ hope: v })} shape="diamond" />
+            <Notes label="Hope feature" value={character.hopeFeature} onChange={(v) => update({ hopeFeature: v })} rows={2} /></Section>
+          <Section title="Experience"><div className="experience-list">
+            {character.experiences.map((item, i) => <div className="experience-row" key={i}>
+              <Field label={`Experience ${i + 1}`} value={item.name} onChange={(v) => update({ experiences: character.experiences.map((x, n) => n === i ? { ...x, name: v } : x) })} />
+              <Field label="Modifier" value={item.modifier} onChange={(v) => update({ experiences: character.experiences.map((x, n) => n === i ? { ...x, modifier: v } : x) })} />
+            </div>)}</div></Section>
+          <Section title="Gold"><div className="gold-grid">
+            <Field label="Handfuls" type="number" value={character.gold.handfuls} onChange={(v) => update({ gold: { ...character.gold, handfuls: v } })} />
+            <Field label="Bags" type="number" value={character.gold.bags} onChange={(v) => update({ gold: { ...character.gold, bags: v } })} />
+            <Field label="Chest" type="number" value={character.gold.chest} onChange={(v) => update({ gold: { ...character.gold, chest: v } })} />
+          </div></Section>
+          <Section title="Class feature"><Notes label="Class feature notes" value={character.classFeature} onChange={(v) => update({ classFeature: v })} rows={6} /></Section>
+        </div>
+
+        <div className={`column ${tab === 'core' ? 'mobile-hide' : ''}`}>
+          <Section title="Active weapons">
+            <Track label="Weapon proficiency" values={character.proficiency} onChange={(v) => update({ proficiency: v })} shape="circle" />
+            <WeaponEditor title="Primary weapon" weapon={character.primaryWeapon} onChange={(v) => updateWeapon('primaryWeapon', v)} />
+            <WeaponEditor title="Secondary weapon" weapon={character.secondaryWeapon} onChange={(v) => updateWeapon('secondaryWeapon', v)} />
+          </Section>
+          <Section title="Active armor">
+            <div className="armor-fields">
+              <Field label="Name" value={character.armor.name} onChange={(v) => update({ armor: { ...character.armor, name: v } })} />
+              <Field label="Base thresholds" value={character.armor.thresholds} onChange={(v) => update({ armor: { ...character.armor, thresholds: v } })} />
+              <Field label="Base score" value={character.armor.score} onChange={(v) => update({ armor: { ...character.armor, score: v } })} />
+            </div>
+            <Field label="Feature" value={character.armor.feature} onChange={(v) => update({ armor: { ...character.armor, feature: v } })} />
+          </Section>
+          <Section title="Inventory"><div className="inventory-list">
+            {character.inventory.map((item, i) => <Field key={i} label={`Item ${i + 1}`} value={item}
+              onChange={(v) => update({ inventory: character.inventory.map((x, n) => n === i ? v : x) })} />)}
+          </div></Section>
+          <Section title="Inventory weapons">
+            {character.inventoryWeapons.map((weapon, i) => <WeaponEditor key={i} title={`Inventory weapon ${i + 1}`} weapon={weapon}
+              onChange={(v) => update({ inventoryWeapons: character.inventoryWeapons.map((x, n) => n === i ? v : x) })} />)}
+          </Section>
+        </div>
+      </div>
+    </div>
+    <footer><span>Unofficial fan-made character sheet · Not affiliated with Darrington Press or Critical Role.</span>
+      <span>Character data stays in this browser unless exported.</span></footer>
+  </main>;
+}
+
+function isCharacter(value: unknown): value is Character {
+  if (!value || typeof value !== 'object') return false;
+  const item = value as Partial<Character>;
+  return typeof item.id === 'string' && typeof item.name === 'string' &&
+    !!item.traits && !!item.thresholds && Array.isArray(item.hp) &&
+    Array.isArray(item.stress) && Array.isArray(item.hope) &&
+    Array.isArray(item.experiences) && Array.isArray(item.inventory);
+}

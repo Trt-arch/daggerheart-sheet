@@ -46,9 +46,7 @@ function D12({ value, kind, rolling, crit, spin }: { value: number; kind: 'hope'
       <svg viewBox="0 0 100 100" aria-hidden="true">
         <defs>
           <radialGradient id={'g-' + kind} cx="35%" cy="30%" r="80%">
-            {kind === 'hope'
-              ? <><stop offset="0" stopColor="#3f78e8" /><stop offset=".6" stopColor="#1b3f9c" /><stop offset="1" stopColor="#0b1f5a" /></>
-              : <><stop offset="0" stopColor="#3a3b44" /><stop offset=".55" stopColor="#14141a" /><stop offset="1" stopColor="#050507" /></>}
+            <stop className={`stop-${kind}-0`} offset="0" /><stop className={`stop-${kind}-1`} offset=".58" /><stop className={`stop-${kind}-2`} offset="1" />
           </radialGradient>
         </defs>
         <polygon className="die-body" points={join(outer)} fill={`url(#g-${kind})`} />

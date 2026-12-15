@@ -17,6 +17,7 @@ import './confirmButton.css';
 import './readability.css';
 import './goldRows.css';
 import './designPass.css';
+import './themes.css';
 import { emptyLevelUpProgress, normalizeLevelUpProgress, type LevelUpProgress } from './levelUp';
 
 type Trait = 'Agility' | 'Strength' | 'Finesse' | 'Instinct' | 'Presence' | 'Knowledge';
@@ -752,6 +753,14 @@ export default function App() {
   const vitalsAnchorRef = useRef<HTMLDivElement>(null);
   const [vitalsInView, setVitalsInView] = useState(true);
   const [scrolledDown, setScrolledDown] = useState(false);
+  const PALETTES = [['classic', 'Classic'], ['sun', 'Sun warrior'], ['druid', 'Druid'], ['artificer', 'Artificer']] as const;
+  const [palette, setPalette] = useState<string>(() => {
+    try { const saved = localStorage.getItem('daggerheart-sheet:palette'); return PALETTES.some(([id]) => id === saved) ? saved! : 'classic'; } catch { return 'classic'; }
+  });
+  useEffect(() => {
+    if (palette === 'classic') delete document.documentElement.dataset.palette; else document.documentElement.dataset.palette = palette;
+    try { localStorage.setItem('daggerheart-sheet:palette', palette); } catch { /* storage unavailable */ }
+  }, [palette]);
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     try { return localStorage.getItem('daggerheart-sheet:theme') === 'light' ? 'light' : 'dark'; } catch { return 'dark'; }
   });
@@ -1120,6 +1129,9 @@ export default function App() {
             </ConfirmButton>
           </div>}
         </div>
+        <select className="theme-select" aria-label="Colour theme" title="Colour theme (also recolours the dice)" value={palette} onChange={(event) => setPalette(event.target.value)}>
+          {PALETTES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+        </select>
         <button type="button" className="theme-toggle" aria-pressed={theme === 'light'} onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
           title={theme === 'light' ? 'Switch to the dark theme' : 'Switch to the light theme'} aria-label="Toggle light theme">
           {theme === 'light'

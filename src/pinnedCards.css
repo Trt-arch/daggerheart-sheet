@@ -1,8 +1,8 @@
 /* Pin button on inventory cards. */
 .inventory-card-action.pin.active {
-  border-color: #c6a873;
-  color: #fff0d5;
-  background: #3a3326;
+  border-color: var(--ac3,#c6a873);
+  color: var(--ac-pale,#fff0d5);
+  background: var(--ac-bg,#3a3326);
 }
 .inventory-card-action.pin.active svg { fill: currentColor; fill-opacity: .25; }
 

@@ -12,7 +12,7 @@
   height: 50px;
   min-height: 50px;
   padding: 4px 2px;
-  border: 1px solid #756344;
+  border: 1px solid var(--ac-dim,#756344);
   border-radius: 7px;
   color: #f2dfb7;
   background: linear-gradient(145deg, #292720, #1c1f25);
@@ -80,7 +80,7 @@
   cursor: pointer;
 }
 .lu-boxes input:hover:not(:disabled) { border-color: var(--gold-bright); }
-.lu-boxes input:checked { border-color: #c6a873; background: linear-gradient(145deg, #e1c894, #b99660); }
+.lu-boxes input:checked { border-color: var(--ac3,#c6a873); background: linear-gradient(145deg, var(--ac-hi,#e1c894), #b99660); }
 .lu-boxes input:checked::after {
   content: '';
   width: 6px;

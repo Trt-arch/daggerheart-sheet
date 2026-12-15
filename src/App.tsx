@@ -1014,22 +1014,6 @@ export default function App() {
               <input className="exp-mod" aria-label={`Experience ${i + 1} modifier`} placeholder="+0" value={item.modifier}
                 onChange={(e) => update({ experiences: character.experiences.map((x, n) => n === i ? { ...x, modifier: e.target.value } : x) })} />
             </div>)}</div></Section>
-        </div>
-
-        <div className={`column ${tab === 'core' ? 'mobile-hide' : ''}`}>
-          <Section title="Active weapons">
-            <Track label="Weapon proficiency" values={character.proficiency} onChange={(v) => update({ proficiency: v })} shape="circle" />
-            <WeaponEditor title="Primary weapon" weapon={character.primaryWeapon} onChange={(v) => updateWeapon('primaryWeapon', v)} />
-            <WeaponEditor title="Secondary weapon" weapon={character.secondaryWeapon} onChange={(v) => updateWeapon('secondaryWeapon', v)} />
-          </Section>
-          <Section title="Active armor">
-            <div className="armor-fields">
-              <Field label="Name" value={character.armor.name} onChange={(v) => update({ armor: { ...character.armor, name: v } })} />
-              <Field label="Base thresholds" value={character.armor.thresholds} onChange={(v) => update({ armor: { ...character.armor, thresholds: v } })} />
-              <Field label="Base score" value={character.armor.score} onChange={(v) => update({ armor: { ...character.armor, score: v } })} />
-            </div>
-            <Field label="Feature" value={character.armor.feature} onChange={(v) => update({ armor: { ...character.armor, feature: v } })} />
-          </Section>
           <Section title="Gold">
             <div className="gold-tracks gold-layout">
               <span className="gold-row-label gold-row-1">Handfuls</span>
@@ -1049,6 +1033,22 @@ export default function App() {
             </div>
           </Section>
           <Section title="Class feature"><Notes label="Class feature notes" value={character.classFeature} onChange={(v) => update({ classFeature: v })} rows={5} /></Section>
+        </div>
+
+        <div className={`column ${tab === 'core' ? 'mobile-hide' : ''}`}>
+          <Section title="Active weapons">
+            <Track label="Weapon proficiency" values={character.proficiency} onChange={(v) => update({ proficiency: v })} shape="circle" />
+            <WeaponEditor title="Primary weapon" weapon={character.primaryWeapon} onChange={(v) => updateWeapon('primaryWeapon', v)} />
+            <WeaponEditor title="Secondary weapon" weapon={character.secondaryWeapon} onChange={(v) => updateWeapon('secondaryWeapon', v)} />
+          </Section>
+          <Section title="Active armor">
+            <div className="armor-fields">
+              <Field label="Name" value={character.armor.name} onChange={(v) => update({ armor: { ...character.armor, name: v } })} />
+              <Field label="Base thresholds" value={character.armor.thresholds} onChange={(v) => update({ armor: { ...character.armor, thresholds: v } })} />
+              <Field label="Base score" value={character.armor.score} onChange={(v) => update({ armor: { ...character.armor, score: v } })} />
+            </div>
+            <Field label="Feature" value={character.armor.feature} onChange={(v) => update({ armor: { ...character.armor, feature: v } })} />
+          </Section>
         </div>
       </div>
     </div>

@@ -101,3 +101,13 @@ html[data-theme="light"] .inventory-scrim { background: rgba(0, 0, 0, .35); }
   min-height: 58px; max-width: 100%; font: inherit; font-size: 14px; resize: both; overflow: auto; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere;
 }
 .drawer-tool.active { color: #fff3d6; border-color: #e2c78f; background: linear-gradient(180deg, #4d4128, #342d1d); }
+
+/* Spellcast trait star beside the trait name */
+.trait-star {
+  display: inline-grid; place-items: center; width: 1.5em; height: 1.5em; min-height: 0; margin-left: .3em; padding: 0; vertical-align: -.35em;
+  color: #8d8a80; border: 0; background: transparent; opacity: .55;
+}
+.trait-star svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+.trait-star:hover { color: #f3d99a; opacity: 1; background: transparent; }
+.trait-star.on { color: #f3d99a; opacity: 1; filter: drop-shadow(0 0 4px #e2c78f88); }
+.trait-star.on svg { fill: #e2c78f; }

@@ -66,7 +66,7 @@ type InventoryCard = {
 };
 type Character = {
   id: string; name: string; pronouns: string; heritage: string; classSubclass: string; level: string; evasion: string; armorValue: string;
-  traits: Record<Trait, string>; traitMarks: Record<Trait, boolean>; armorMarks: boolean[]; proficiency: boolean[];
+  traits: Record<Trait, string>; traitMarks: Record<Trait, boolean>; /** The trait Spellcast Rolls use, chosen with the star on the sheet. */ spellcastTrait: Trait | ''; armorMarks: boolean[]; proficiency: boolean[];
   thresholds: { minor: string; major: string; severe: string };
   hp: boolean[]; hpSolid: boolean[]; hpSlots: number; stress: boolean[]; stressSolid: boolean[]; hope: boolean[]; hopeFeature: string;
   experiences: { name: string; modifier: string }[];
@@ -309,6 +309,7 @@ function newCharacter(name = 'Unnamed character'): Character {
     level: '', evasion: '', armorValue: '',
     traits: { Agility: '', Strength: '', Finesse: '', Instinct: '', Presence: '', Knowledge: '' },
     traitMarks: { Agility: false, Strength: false, Finesse: false, Instinct: false, Presence: false, Knowledge: false },
+    spellcastTrait: '',
     armorMarks: Array(12).fill(false), proficiency: Array(6).fill(false),
     thresholds: { minor: '', major: '', severe: '' },
     hp: Array(12).fill(false), hpSolid: Array(12).fill(false), hpSlots: 12,
@@ -336,6 +337,7 @@ function loadStore(): Store {
       ...item,
       inventoryCards: migrateInventoryCards(item),
       traitMarks: Object.fromEntries(TRAITS.map((trait) => [trait, item.traitMarks?.[trait] ?? false])) as Record<Trait, boolean>,
+      spellcastTrait: TRAITS.includes(item.spellcastTrait as Trait) ? item.spellcastTrait : '',
       armorMarks: Array.from({ length: 12 }, (_, index) => item.armorMarks[index] ?? false),
       hp: Array.from({ length: 12 }, (_, index) => item.hp[index] ?? false),
       hpSolid: Array.from({ length: 12 }, (_, index) => item.hpSolid?.[index] ?? false),
@@ -971,6 +973,7 @@ export default function App() {
       pinnedOrder: Array.isArray(item.pinnedOrder) ? item.pinnedOrder.filter((id): id is string => typeof id === 'string') : [],
       pinnedGrouped: item.pinnedGrouped === true,
         traitMarks: Object.fromEntries(TRAITS.map((trait) => [trait, item.traitMarks?.[trait] ?? false])) as Record<Trait, boolean>,
+        spellcastTrait: TRAITS.includes(item.spellcastTrait as Trait) ? item.spellcastTrait : '',
         gold: {
           ...item.gold,
           handfuls: Array.from({ length: 10 }, (_, index) => item.gold.handfuls[index] ?? false),
@@ -1086,7 +1089,12 @@ export default function App() {
           <div className="traits">
             {TRAITS.map((trait) => <div className="trait" key={trait}>
               <div className="trait-banner">
-                <span>{trait.toUpperCase()}</span>
+                <span>{trait.toUpperCase()}
+                  <button type="button" className={'trait-star' + (character.spellcastTrait === trait ? ' on' : '')} aria-pressed={character.spellcastTrait === trait}
+                    aria-label={`Use ${trait} as your Spellcast trait`} title={character.spellcastTrait === trait ? 'Your Spellcast trait' : 'Set as your Spellcast trait'}
+                    onClick={() => update({ spellcastTrait: character.spellcastTrait === trait ? '' : trait })}>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.2 2.6 5.6 6.1.7-4.5 4.2 1.2 6.1L12 16.7l-5.4 3.1 1.2-6.1-4.5-4.2 6.1-.7z" /></svg>
+                  </button></span>
                 <button
                   type="button"
                   className={`trait-check ${character.traitMarks[trait] ? 'checked' : ''}`}
@@ -1218,6 +1226,7 @@ export default function App() {
         { label: 'Primary', name: character.primaryWeapon.name, damage: character.primaryWeapon.damage },
         { label: 'Secondary', name: character.secondaryWeapon.name, damage: character.secondaryWeapon.damage },
       ]}
+      spellcastTrait={character.spellcastTrait}
       resources={{
         hope: character.hope.filter(Boolean).length,
         stressFree: character.stress.length - character.stress.filter(Boolean).length,

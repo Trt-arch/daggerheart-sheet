@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import './diceRoller.css';
-import { playRoll, setSoundEnabled, soundEnabled } from './diceSound';
+import { MATERIALS, getMaterial, playRoll, setMaterial, setSoundEnabled, soundEnabled } from './diceSound';
 import type { AbilityRequest } from './abilities';
 
 type Trait = 'Agility' | 'Strength' | 'Finesse' | 'Instinct' | 'Presence' | 'Knowledge';
@@ -11,6 +11,7 @@ export type RollerProps = {
   experiences: { name: string; modifier: string }[];
   proficiency: number;
   hopeCount: number;
+  spellcastTrait: Trait | '';
   /** Free boxes left on the sheet, so costs that cannot be paid are blocked. */
   resources: { hope: number; stressFree: number; hpFree: number };
   ability: AbilityRequest | null;
@@ -64,12 +65,12 @@ function parseDamage(text: string): { sides: number; flat: number; note: string 
 }
 
 export default function DiceRoller(props: RollerProps) {
-  const { traits, experiences, proficiency, hopeCount, resources, ability, onClearAbility, weapons, onClose } = props;
+  const { traits, experiences, proficiency, hopeCount, spellcastTrait, resources, ability, onClearAbility, weapons, onClose } = props;
   const latest = useRef(props);
   latest.current = props;
   const [sound, setSound] = useState(soundEnabled);
+  const [material, setMaterialState] = useState(getMaterial);
   const [costOn, setCostOn] = useState<boolean[]>([]);
-  const [difficulty, setDifficulty] = useState('');
   const [usedNote, setUsedNote] = useState('');
   const [tab, setTab] = useState<'duality' | 'damage'>('duality');
   const [trait, setTrait] = useState<Trait | ''>('');
@@ -99,16 +100,11 @@ export default function DiceRoller(props: RollerProps) {
     if (!ability) { setUsedNote(''); return; }
     setTab('duality'); setResult(null); setDamage(null); setUsedNote('');
     setCostOn(ability.costs.map((cost) => cost.leading));
-    setDifficulty(ability.difficulty ? String(ability.difficulty) : '');
-    if (ability.spellcast) {
-      try { const saved = localStorage.getItem('daggerheart-sheet:spellcast'); if (saved && (TRAITS as string[]).includes(saved)) setTrait(saved as Trait); } catch { /* ignore */ }
-    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [abilityKey]);
-  const chooseTrait = (next: Trait | '') => {
-    setTrait(next);
-    if (ability?.spellcast && next) { try { localStorage.setItem('daggerheart-sheet:spellcast', next); } catch { /* ignore */ } }
-  };
+  const chooseTrait = (next: Trait | '') => setTrait(next);
+  /** Spellcast abilities always roll with the trait starred on the sheet. */
+  const castTrait: Trait | '' = ability?.spellcast ? spellcastTrait : trait;
   const need = (kind: 'hope' | 'stress' | 'hp') => (ability?.costs ?? []).reduce((sum, cost, i) => sum + (costOn[i] && cost.kind === kind ? cost.n : 0), 0);
   const hopeNeeded = need('hope') + (useExp ? 1 : 0);
   const cantPay = !!ability && (hopeNeeded > resources.hope || need('stress') > resources.stressFree || need('hp') > resources.hpFree);
@@ -117,7 +113,7 @@ export default function DiceRoller(props: RollerProps) {
     window.clearTimeout(timer.current); window.clearInterval(ticker.current);
     setRolling(true); setSpin((s) => s + 1);
     ticker.current = window.setInterval(frame, 70);
-    timer.current = window.setTimeout(() => { window.clearInterval(ticker.current); setRolling(false); done(); }, reduced ? 250 : 950);
+    timer.current = window.setTimeout(() => { window.clearInterval(ticker.current); setRolling(false); done(); }, reduced ? 250 : 1100);
   };
 
   const rollDuality = () => {
@@ -125,7 +121,7 @@ export default function DiceRoller(props: RollerProps) {
     const hope = roll(12), fear = roll(12);
     const extra = mode === 'normal' ? null : roll(6);
     const mods: { label: string; value: number }[] = [];
-    if (trait) mods.push({ label: trait, value: num(traits[trait]) });
+    if (castTrait) mods.push({ label: castTrait, value: num(traits[castTrait]) });
     const exp = useExp ? experiences[expIndex] : undefined;
     if (exp) mods.push({ label: exp.name || 'Experience', value: num(exp.modifier) });
     if (num(manual)) mods.push({ label: 'Modifier', value: num(manual) });
@@ -136,15 +132,15 @@ export default function DiceRoller(props: RollerProps) {
     const next: Duality = {
       id: Date.now(), hope, fear, extra, mods, total, crit, outcome,
       hopeGain: outcome === 'fear' ? 0 : 1, hopeSpent: exp ? 1 : 0, stressChange: crit ? 1 : 0,
-      title: [trait || 'Duality roll', mode !== 'normal' ? mode : ''].filter(Boolean).join(' · '),
+      title: [castTrait || 'Duality roll', mode !== 'normal' ? mode : ''].filter(Boolean).join(' · '),
     };
-    const target = ability?.spellcast ? num(difficulty) : 0;
+    const target = ability?.spellcast ? (ability.difficulty ?? 0) : 0;
     if (target > 0) { next.difficulty = target; next.success = crit || total >= target; }
     if (ability) {
-      next.title = ability.name + (trait ? ' · ' + trait : '');
+      next.title = ability.name + (castTrait ? ' · ' + castTrait : '');
       if (need('hope') || need('stress') || need('hp')) props.onApply({ hope: -need('hope'), stress: need('stress'), hp: need('hp') });
     }
-    playRoll(reduced ? 250 : 950, 2);
+    playRoll(reduced ? 250 : 1100, 2);
     setUseExp(false);
     setResult(null);
     animate(() => setShown({ hope: roll(12), fear: roll(12), extra: roll(6) }), () => {
@@ -166,7 +162,7 @@ export default function DiceRoller(props: RollerProps) {
     const crit = critDamage ? parsed.sides : 0;
     const total = dice.reduce((a, b) => a + b, 0) + parsed.flat + crit;
     setDamage(null);
-    playRoll(reduced ? 250 : 950, count);
+    playRoll(reduced ? 250 : 1100, count);
     animate(() => setDamage({ dice: dice.map(() => roll(parsed.sides)), sides: parsed.sides, flat: parsed.flat, crit, total: 0, note: parsed.note }), () => {
       setDamage({ dice, sides: parsed.sides, flat: parsed.flat, crit, total, note: parsed.note });
       setHistory((h) => [`${weapon.name || weapon.label} damage: ${total}${parsed.note ? ' ' + parsed.note : ''}`, ...h].slice(0, 3));
@@ -189,7 +185,7 @@ export default function DiceRoller(props: RollerProps) {
     const crit = result?.crit ? spec.sides : 0;
     const total = dice.reduce((a, b) => a + b, 0) + spec.flat + crit;
     setDamage(null);
-    playRoll(reduced ? 250 : 950, count);
+    playRoll(reduced ? 250 : 1100, count);
     animate(() => setDamage({ dice: dice.map(() => roll(spec.sides)), sides: spec.sides, flat: spec.flat, crit, total: 0, note: spec.note }), () => {
       setDamage({ dice, sides: spec.sides, flat: spec.flat, crit, total, note: spec.note });
       setHistory((h) => [`${ability?.name} damage: ${total}${spec.note ? ' ' + spec.note : ''}`, ...h].slice(0, 3));
@@ -210,10 +206,14 @@ export default function DiceRoller(props: RollerProps) {
     <aside className="roller" role="dialog" aria-label="Dice roller">
       <header>
         <div className="roller-tabs" role="tablist">
-          <button type="button" role="tab" aria-selected={tab === 'duality'} className={tab === 'duality' ? 'on' : ''} onClick={() => setTab('duality')}>Duality roll</button>
+          <button type="button" role="tab" aria-selected={tab === 'duality'} className={tab === 'duality' ? 'on' : ''} onClick={() => setTab('duality')}>Duality</button>
           <button type="button" role="tab" aria-selected={tab === 'damage'} className={tab === 'damage' ? 'on' : ''} onClick={() => setTab('damage')}>Damage</button>
         </div>
         <div className="roller-head-actions">
+          {sound && <select className="roller-material" aria-label="Dice sound" value={material} title="What the dice sound like"
+            onChange={(event) => { setMaterialState(event.target.value); setMaterial(event.target.value); playRoll(900, 1); }}>
+            {Object.entries(MATERIALS).map(([key, value]) => <option key={key} value={key}>{value.label}</option>)}
+          </select>}
           <button type="button" className={'roller-sound' + (sound ? ' on' : '')} aria-pressed={sound} aria-label={sound ? 'Mute dice sounds' : 'Turn dice sounds on'} title={sound ? 'Sound on' : 'Sound off'}
             onClick={() => { const next = !sound; setSound(next); setSoundEnabled(next); }}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />{!sound && <path d="M3 3l18 18" />}</svg>
@@ -241,9 +241,9 @@ export default function DiceRoller(props: RollerProps) {
                 <small>{have < cost.n ? ' · not enough' : ''}</small></label>;
             })}
           </div>}
-          {ability.spellcast && <label className="roller-diff"><span className="roller-label">Difficulty</span>
-            <input type="number" value={difficulty} placeholder="target's" onChange={(event) => setDifficulty(event.target.value)} /></label>}
-          {ability.spellcast && !trait && <p className="roller-note">Pick your Spellcast trait below.</p>}
+          {ability.spellcast && (spellcastTrait
+            ? <p className="roller-cast-trait">Spellcast trait <b>★ {spellcastTrait} {signed(num(traits[spellcastTrait]))}</b>{ability.difficulty ? <> · Difficulty <b>{ability.difficulty}</b></> : <> · against the target</>}</p>
+            : <p className="roller-note">Pick your Spellcast trait: click the ★ next to a trait name on the sheet.</p>)}
         </div>}
         <div className="roller-stage" aria-live="polite">
           <div className="die-wrap"><D12 kind="hope" value={rolling ? shown.hope : result?.hope ?? 0} rolling={rolling} crit={!!result?.crit} spin={spin} /><span className="die-label hope">Hope</span></div>
@@ -271,14 +271,14 @@ export default function DiceRoller(props: RollerProps) {
           <div className="roller-breakdown">{damage.dice.join(' + ')}{damage.flat ? ` + ${damage.flat}` : ''}{damage.crit ? ` + ${damage.crit} crit` : ''}</div></div>}
         {usedNote && <p className="roller-applied">{usedNote}</p>}
 
-        <div className="roller-group">
+        {!(ability?.spellcast) && <div className="roller-group">
           <span className="roller-label">Trait</span>
           <div className="roller-chips">
             <button type="button" className={trait === '' ? 'on' : ''} onClick={() => chooseTrait('')}>None</button>
             {TRAITS.map((name) => <button type="button" key={name} className={trait === name ? 'on' : ''} onClick={() => chooseTrait(name)}>
-              {name.slice(0, 3)} <b>{signed(num(traits[name]))}</b></button>)}
+              {name.slice(0, 3)}{spellcastTrait === name ? ' ★' : ''} <b>{signed(num(traits[name]))}</b></button>)}
           </div>
-        </div>
+        </div>}
         {liveExperiences.length > 0 && <div className="roller-group">
           <label className={'roller-check roller-exp' + (hopeCount < 1 ? ' disabled' : '')}>
             <input type="checkbox" checked={useExp && hopeCount > 0} disabled={hopeCount < 1} onChange={(event) => setUseExp(event.target.checked)} />
@@ -303,7 +303,7 @@ export default function DiceRoller(props: RollerProps) {
         </div>
         {ability && !ability.spellcast
           ? <button type="button" className="roller-go" onClick={useAbilityOnly} disabled={cantPay}>{cantPay ? 'Cannot pay the cost' : 'Use ' + ability.name}</button>
-          : <button type="button" className="roller-go" onClick={rollDuality} disabled={rolling || cantPay || (!!ability && !trait)}>
+          : <button type="button" className="roller-go" onClick={rollDuality} disabled={rolling || cantPay || (!!ability && !castTrait)}>
             {rolling ? 'Rolling…' : cantPay ? 'Cannot pay the cost' : ability ? 'Cast: pay and roll' : 'Roll the dice'}</button>}
       </> : <>
         <div className="roller-group">

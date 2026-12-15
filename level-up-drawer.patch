@@ -1,0 +1,1144 @@
+From af041a3152cf79cbd53442d7eb8dab60ccd07604 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 15 Dec 2026 04:14:44 +0000
+Subject: [PATCH] Level up: side drawer like the inventory, clearer Level up
+ button
+
+- Open level-up in the same right-hand drawer as the inventory, with Tier 2/3/4 tabs (opens on the tab for the current level)
+- Every printed box is its own checkbox; Proficiency/Multiclass boxes are drawn joined
+- Replace the cramped + button with a labeled Level up button beside the Level field
+- Remove the old unused level-up CSS
+---
+ src/App.tsx           |  12 +-
+ src/LevelUpDrawer.tsx |  96 ++++++++
+ src/LevelUpModal.tsx  |  77 ------
+ src/levelUp.ts        |   6 +-
+ src/levelUpDrawer.css | 112 +++++++++
+ src/levelUpModal.css  | 169 -------------
+ src/styles.css        | 550 +-----------------------------------------
+ 7 files changed, 221 insertions(+), 801 deletions(-)
+ create mode 100644 src/LevelUpDrawer.tsx
+ delete mode 100644 src/LevelUpModal.tsx
+ create mode 100644 src/levelUpDrawer.css
+ delete mode 100644 src/levelUpModal.css
+
+diff --git a/src/App.tsx b/src/App.tsx
+index 3ea02c9..002503d 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -1,5 +1,5 @@
+ import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+-import LevelUpModal from './LevelUpModal';
++import LevelUpDrawer from './LevelUpDrawer';
+ import { emptyLevelUpProgress, normalizeLevelUpProgress, type LevelUpProgress } from './levelUp';
+ 
+ type Trait = 'Agility' | 'Strength' | 'Finesse' | 'Instinct' | 'Presence' | 'Knowledge';
+@@ -726,9 +726,12 @@ export default function App() {
+           <Field label="Heritage" value={character.heritage} onChange={(v) => update({ heritage: v })} />
+           <Field label="Class & subclass" value={character.classSubclass} onChange={(v) => update({ classSubclass: v })} />
+         </div>
+-        <div className="level-field-with-action">
++        <div className="level-box">
+           <Field label="Level" value={character.level} type="number" onChange={(v) => update({ level: v })} className="level" />
+-          <button type="button" className="level-up-launch" onClick={() => setLevelUpOpen(true)} aria-label="Open level-up options" title="Level up">+</button>
++          <button type="button" className="levelup-trigger" onClick={() => setLevelUpOpen(true)} aria-label="Open level-up options" title="Level up">
++            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" /></svg>
++            <span>Level up</span>
++          </button>
+         </div>
+       </div>
+ 
+@@ -848,7 +851,8 @@ export default function App() {
+       </div>
+     </div>
+ 
+-    {levelUpOpen && <LevelUpModal progress={character.levelUp} onChange={(levelUp) => update({ levelUp })} onClose={() => setLevelUpOpen(false)} />}
++    {levelUpOpen && <LevelUpDrawer characterName={character.name} level={character.level} progress={character.levelUp}
++      onChange={(levelUp) => update({ levelUp })} onClose={() => setLevelUpOpen(false)} />}
+ 
+     <footer className="app-footer">
+       <span>Unofficial fan-made character sheet · Not affiliated with Darrington Press or Critical Role.</span>
+diff --git a/src/LevelUpDrawer.tsx b/src/LevelUpDrawer.tsx
+new file mode 100644
+index 0000000..3e93069
+--- /dev/null
++++ b/src/LevelUpDrawer.tsx
+@@ -0,0 +1,96 @@
++import { useEffect, useRef, useState } from 'react';
++import {
++  LEVEL_UP_FOOTER, LEVEL_UP_TIERS, isCrossedOut, toggleBox,
++  type LevelUpProgress, type LevelUpTierKey,
++} from './levelUp';
++import './levelUpDrawer.css';
++
++type Props = {
++  characterName: string;
++  level: string;
++  progress: LevelUpProgress;
++  onChange: (next: LevelUpProgress) => void;
++  onClose: () => void;
++};
++
++const tierForLevel = (level: string): LevelUpTierKey => {
++  const value = Number.parseInt(level, 10);
++  return value >= 8 ? 'tier4' : value >= 5 ? 'tier3' : 'tier2';
++};
++
++export default function LevelUpDrawer({ characterName, level, progress, onChange, onClose }: Props) {
++  const [activeTier, setActiveTier] = useState<LevelUpTierKey>(() => tierForLevel(level));
++  const closeRef = useRef<HTMLButtonElement>(null);
++  const tier = LEVEL_UP_TIERS.find((item) => item.key === activeTier) ?? LEVEL_UP_TIERS[0];
++  const ticked = (key: LevelUpTierKey) => Object.values(progress[key].checks).reduce((sum, count) => sum + count, 0);
++
++  useEffect(() => {
++    const previousFocus = document.activeElement as HTMLElement | null;
++    closeRef.current?.focus();
++    const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
++    window.addEventListener('keydown', onKeyDown);
++    return () => {
++      window.removeEventListener('keydown', onKeyDown);
++      previousFocus?.focus?.();
++    };
++  }, [onClose]);
++
++  return (
++    <div className="inventory-scrim" onMouseDown={onClose}>
++      <aside className="inventory-drawer lu-drawer" role="dialog" aria-modal="true" aria-label="Level up"
++        onMouseDown={(event) => event.stopPropagation()}>
++        <header className="inventory-drawer-header">
++          <div>
++            <small>CHARACTER PROGRESSION</small>
++            <h2>Level Up</h2>
++            <p>{characterName || 'Unnamed character'} · Level {level || '—'}</p>
++          </div>
++          <button type="button" ref={closeRef} className="inventory-close" aria-label="Close level up" onClick={onClose}>×</button>
++        </header>
++
++        <div className="inventory-drawer-tools">
++          <nav className="inventory-view-tabs" role="group" aria-label="Level-up tiers">
++            {LEVEL_UP_TIERS.map((item) => (
++              <button key={item.key} type="button" className={item.key === activeTier ? 'active' : ''}
++                aria-pressed={item.key === activeTier} onClick={() => setActiveTier(item.key)}>
++                {item.label} <small>{ticked(item.key)}</small>
++              </button>
++            ))}
++          </nav>
++        </div>
++
++        <section className="lu-tier" aria-label={`${tier.label}, ${tier.levels}`}>
++          <h3 className="lu-levels">{tier.levels}</h3>
++          <p className="lu-header-text">{tier.header}</p>
++          <p className="lu-choose">{tier.chooseText}</p>
++
++          <ul className="lu-options">
++            {tier.options.map((option) => {
++              const count = progress[tier.key].checks[option.id] ?? 0;
++              const crossed = isCrossedOut(progress, tier.key, option.id);
++              return (
++                <li className={`lu-option${crossed ? ' crossed' : ''}`} key={option.id}>
++                  <span className={`lu-boxes${option.paired ? ' paired' : ''}`}>
++                    {Array.from({ length: option.boxes }, (_, index) => (
++                      <input
++                        key={index}
++                        type="checkbox"
++                        checked={index < count}
++                        disabled={crossed && count === 0}
++                        aria-label={`${option.text}${option.boxes > 1 ? ` (box ${index + 1} of ${option.boxes})` : ''}`}
++                        onChange={() => onChange(toggleBox(progress, tier.key, option, index))}
++                      />
++                    ))}
++                  </span>
++                  <span className="lu-text">{option.text}</span>
++                </li>
++              );
++            })}
++          </ul>
++
++          <p className="lu-footer">{LEVEL_UP_FOOTER}</p>
++        </section>
++      </aside>
++    </div>
++  );
++}
+diff --git a/src/LevelUpModal.tsx b/src/LevelUpModal.tsx
+deleted file mode 100644
+index 475ddc6..0000000
+--- a/src/LevelUpModal.tsx
++++ /dev/null
+@@ -1,77 +0,0 @@
+-import { useEffect, useRef } from 'react';
+-import {
+-  LEVEL_UP_FOOTER, LEVEL_UP_TIERS, isCrossedOut, toggleBox,
+-  type LevelUpProgress,
+-} from './levelUp';
+-import './levelUpModal.css';
+-
+-type Props = {
+-  progress: LevelUpProgress;
+-  onChange: (next: LevelUpProgress) => void;
+-  onClose: () => void;
+-};
+-
+-export default function LevelUpModal({ progress, onChange, onClose }: Props) {
+-  const closeRef = useRef<HTMLButtonElement>(null);
+-
+-  useEffect(() => {
+-    const previousFocus = document.activeElement as HTMLElement | null;
+-    const previousOverflow = document.body.style.overflow;
+-    document.body.style.overflow = 'hidden';
+-    closeRef.current?.focus();
+-    const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
+-    window.addEventListener('keydown', onKeyDown);
+-    return () => {
+-      window.removeEventListener('keydown', onKeyDown);
+-      document.body.style.overflow = previousOverflow;
+-      previousFocus?.focus?.();
+-    };
+-  }, [onClose]);
+-
+-  return (
+-    <div className="lu-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+-      <div className="lu-dialog" role="dialog" aria-modal="true" aria-labelledby="lu-title">
+-        <header className="lu-topbar">
+-          <h2 id="lu-title">Level Up</h2>
+-          <button type="button" ref={closeRef} className="lu-close" onClick={onClose} aria-label="Close level up">×</button>
+-        </header>
+-
+-        <div className="lu-grid">
+-          {LEVEL_UP_TIERS.map((tier) => (
+-            <section className="lu-tier" key={tier.key} aria-label={`${tier.label}, ${tier.levels}`}>
+-              <h3 className="lu-ribbon"><strong>{tier.label}:</strong> {tier.levels}</h3>
+-              <p className="lu-header-text">{tier.header}</p>
+-              <p className="lu-choose">{tier.chooseText}</p>
+-
+-              <ul className="lu-options">
+-                {tier.options.map((option) => {
+-                  const count = progress[tier.key].checks[option.id] ?? 0;
+-                  const crossed = isCrossedOut(progress, tier.key, option.id);
+-                  return (
+-                    <li className={`lu-option${crossed ? ' crossed' : ''}`} key={option.id}>
+-                      <span className={`lu-boxes${option.paired ? ' paired' : ''}`}>
+-                        {Array.from({ length: option.boxes }, (_, index) => (
+-                          <input
+-                            key={index}
+-                            type="checkbox"
+-                            checked={index < count}
+-                            disabled={crossed && count === 0}
+-                            aria-label={`${option.text}${option.boxes > 1 ? ` (box ${index + 1} of ${option.boxes})` : ''}`}
+-                            onChange={() => onChange(toggleBox(progress, tier.key, option, index))}
+-                          />
+-                        ))}
+-                      </span>
+-                      <span className="lu-text">{option.text}</span>
+-                    </li>
+-                  );
+-                })}
+-              </ul>
+-
+-              <p className="lu-footer">{LEVEL_UP_FOOTER}</p>
+-            </section>
+-          ))}
+-        </div>
+-      </div>
+-    </div>
+-  );
+-}
+diff --git a/src/levelUp.ts b/src/levelUp.ts
+index b9c3646..4c512a6 100644
+--- a/src/levelUp.ts
++++ b/src/levelUp.ts
+@@ -8,7 +8,7 @@ export type LevelUpOption = {
+   text: string;
+   /** How many boxes the option has on the printed sheet. */
+   boxes: number;
+-  /** Boxes are joined (the option costs both picks): they are ticked together. */
++  /** Boxes are drawn joined (the option costs both picks), like on the printed sheet. */
+   paired?: boolean;
+ };
+ 
+@@ -85,7 +85,7 @@ export function normalizeLevelUpProgress(value: unknown): LevelUpProgress {
+         const option = OPTION_BY_ID.get(id);
+         if (!option || typeof count !== 'number' || !Number.isFinite(count)) continue;
+         const clamped = Math.max(0, Math.min(option.boxes, Math.floor(count)));
+-        if (clamped > 0) checks[id] = option.paired ? option.boxes : clamped;
++        if (clamped > 0) checks[id] = clamped;
+       }
+     } else if (Array.isArray(tier.selectedOptions)) {
+       for (const id of tier.selectedOptions) {
+@@ -118,7 +118,7 @@ export function isCrossedOut(progress: LevelUpProgress, tier: LevelUpTierKey, op
+ /** Click on box `index` (0-based) of an option: ticks up to it, or unticks from it. */
+ export function toggleBox(progress: LevelUpProgress, tier: LevelUpTierKey, option: LevelUpOption, index: number): LevelUpProgress {
+   const current = progress[tier].checks[option.id] ?? 0;
+-  const next = option.paired ? (current > 0 ? 0 : option.boxes) : (current > index ? index : index + 1);
++  const next = current > index ? index : index + 1;
+   const checks = { ...progress[tier].checks };
+   if (next > 0) checks[option.id] = next; else delete checks[option.id];
+   return { ...progress, [tier]: { checks } };
+diff --git a/src/levelUpDrawer.css b/src/levelUpDrawer.css
+new file mode 100644
+index 0000000..61e292a
+--- /dev/null
++++ b/src/levelUpDrawer.css
+@@ -0,0 +1,112 @@
++/* "Level up" button next to the Level field. */
++.level-box { display: flex; align-items: flex-end; gap: 6px; min-width: 0; }
++.level-box > .field { flex: 1 1 auto; min-width: 0; }
++.levelup-trigger {
++  display: inline-flex;
++  flex: 0 0 54px;
++  flex-direction: column;
++  align-items: center;
++  justify-content: center;
++  gap: 4px;
++  width: 54px;
++  height: 50px;
++  min-height: 50px;
++  padding: 4px 2px;
++  border: 1px solid #756344;
++  border-radius: 7px;
++  color: #f2dfb7;
++  background: linear-gradient(145deg, #292720, #1c1f25);
++  font-size: 8px;
++  font-weight: 850;
++  letter-spacing: .07em;
++  line-height: 1;
++  text-transform: uppercase;
++  white-space: nowrap;
++}
++.levelup-trigger:hover { border-color: var(--gold-bright); background: #302b20; }
++.levelup-trigger svg {
++  width: 17px;
++  height: 17px;
++  fill: none;
++  stroke: currentColor;
++  stroke-width: 2;
++  stroke-linecap: round;
++  stroke-linejoin: round;
++}
++
++/* Side drawer (shares the inventory drawer's frame). */
++.inventory-drawer.lu-drawer { width: min(560px, 94vw); }
++.lu-drawer .inventory-drawer-tools { padding: 14px 0 6px; border-bottom: 0; }
++.lu-tier { display: flex; flex-direction: column; gap: 12px; padding-bottom: 8px; }
++.lu-levels {
++  margin: 0;
++  color: var(--gold-bright);
++  font-size: 11px;
++  letter-spacing: .16em;
++}
++.lu-header-text {
++  margin: 0;
++  padding: 11px 14px;
++  color: #f1ece0;
++  font-size: 12.5px;
++  font-style: italic;
++  font-weight: 750;
++  line-height: 1.45;
++  border: 1px solid #454c57;
++  border-radius: 8px;
++  background: #20252d;
++}
++.lu-choose { margin: 0; color: var(--muted); font-size: 11.5px; line-height: 1.4; }
++.lu-options { display: grid; gap: 13px; margin: 0; padding: 0; list-style: none; }
++.lu-option {
++  display: grid;
++  grid-template-columns: 86px minmax(0, 1fr);
++  align-items: start;
++  gap: 12px;
++}
++/* Box column fits three boxes; fewer boxes sit against the text, like the printed sheet. */
++.lu-boxes { display: flex; justify-content: flex-end; gap: 4px; }
++.lu-boxes input {
++  appearance: none;
++  display: grid;
++  flex: 0 0 24px;
++  place-items: center;
++  width: 24px;
++  height: 24px;
++  margin: 0;
++  border: 2px solid #8f98a5;
++  border-radius: 4px;
++  background: #1b1f26;
++  cursor: pointer;
++}
++.lu-boxes input:hover:not(:disabled) { border-color: var(--gold-bright); }
++.lu-boxes input:checked { border-color: #c6a873; background: linear-gradient(145deg, #e1c894, #b99660); }
++.lu-boxes input:checked::after {
++  content: '';
++  width: 6px;
++  height: 11px;
++  margin-top: -2px;
++  border: solid #1b1710;
++  border-width: 0 2.5px 2.5px 0;
++  transform: rotate(45deg);
++}
++.lu-boxes input:disabled { cursor: not-allowed; opacity: .4; }
++/* Proficiency / Multiclass: two boxes joined into one block. */
++.lu-boxes.paired { gap: 0; }
++.lu-boxes.paired input { border-radius: 0; }
++.lu-boxes.paired input:first-child { border-radius: 4px 0 0 4px; border-right-width: 1px; }
++.lu-boxes.paired input:last-child { border-radius: 0 4px 4px 0; border-left-width: 1px; }
++.lu-text { padding-top: 2px; color: #e6e2d8; font-size: 12.5px; line-height: 1.45; }
++.lu-option.crossed .lu-text { color: var(--faint); text-decoration: line-through; }
++.lu-footer {
++  margin: 6px 0 0;
++  padding-top: 14px;
++  color: var(--muted);
++  border-top: 1px solid #3b424d;
++  font-size: 11px;
++  line-height: 1.5;
++}
++@media (max-width: 760px) {
++  .levelup-trigger { flex-basis: 50px; width: 50px; }
++  .lu-option { grid-template-columns: 80px minmax(0, 1fr); gap: 10px; }
++}
+diff --git a/src/levelUpModal.css b/src/levelUpModal.css
+deleted file mode 100644
+index 96483e1..0000000
+--- a/src/levelUpModal.css
++++ /dev/null
+@@ -1,169 +0,0 @@
+-/* Level Up popup: the printed sheet's three tier columns, in the app's dark/gold theme. */
+-.lu-backdrop {
+-  position: fixed;
+-  inset: 0;
+-  z-index: 1100;
+-  display: grid;
+-  place-items: center;
+-  padding: 20px;
+-  overflow-y: auto;
+-  background: rgba(6, 7, 10, .76);
+-  backdrop-filter: blur(3px);
+-}
+-.lu-dialog {
+-  width: min(1180px, 100%);
+-  max-height: calc(100vh - 40px);
+-  overflow-y: auto;
+-  padding: 14px 16px 18px;
+-  border: 1px solid #4a515c;
+-  border-radius: 12px;
+-  background: radial-gradient(ellipse at 50% 0%, rgba(193, 159, 102, .10), transparent 55%), #14171c;
+-  box-shadow: 0 24px 70px #000a;
+-}
+-.lu-topbar {
+-  display: flex;
+-  align-items: center;
+-  justify-content: space-between;
+-  margin-bottom: 12px;
+-}
+-.lu-topbar h2 {
+-  margin: 0;
+-  color: var(--gold-bright, #e2c893);
+-  font-size: 17px;
+-  letter-spacing: .12em;
+-  text-transform: uppercase;
+-}
+-.lu-close {
+-  width: 34px;
+-  min-height: 34px;
+-  padding: 0;
+-  font-size: 22px;
+-  line-height: 1;
+-  border-radius: 7px;
+-}
+-.lu-grid {
+-  display: grid;
+-  grid-template-columns: repeat(3, minmax(0, 1fr));
+-  gap: 10px;
+-}
+-.lu-tier {
+-  display: flex;
+-  flex-direction: column;
+-  padding: 0 0 12px;
+-  border: 1px solid #5c636e;
+-  border-radius: 8px;
+-  background: linear-gradient(160deg, #252b34, #171b22 76%);
+-}
+-.lu-ribbon {
+-  margin: -1px -1px 0;
+-  padding: 6px 10px;
+-  color: #1b1710;
+-  text-align: center;
+-  font-size: 13px;
+-  font-weight: 500;
+-  letter-spacing: .03em;
+-  border-radius: 8px 8px 0 0;
+-  background: linear-gradient(#e1c894, #c6a873);
+-}
+-.lu-ribbon strong { font-weight: 850; }
+-.lu-header-text {
+-  margin: 0;
+-  padding: 10px 14px;
+-  color: #f1ece0;
+-  text-align: center;
+-  font-size: 12px;
+-  font-style: italic;
+-  font-weight: 750;
+-  line-height: 1.4;
+-  border-bottom: 1px solid #3b424d;
+-  background: #20252d;
+-}
+-.lu-choose {
+-  margin: 12px 14px 10px;
+-  color: var(--muted, #a0a5ad);
+-  text-align: center;
+-  font-size: 11px;
+-  line-height: 1.4;
+-}
+-.lu-options {
+-  display: grid;
+-  gap: 9px;
+-  margin: 0;
+-  padding: 0 12px;
+-  list-style: none;
+-}
+-.lu-option {
+-  display: grid;
+-  grid-template-columns: 62px minmax(0, 1fr);
+-  align-items: start;
+-  gap: 8px;
+-}
+-/* The box column is as wide as three boxes, boxes sit against the text like on the PDF. */
+-.lu-boxes {
+-  display: flex;
+-  justify-content: flex-end;
+-  gap: 3px;
+-  padding-top: 1px;
+-}
+-.lu-boxes.paired {
+-  gap: 0;
+-  padding: 0;
+-}
+-.lu-boxes input {
+-  appearance: none;
+-  flex: 0 0 18px;
+-  width: 18px;
+-  height: 18px;
+-  margin: 0;
+-  border: 1.5px solid #9aa2ad;
+-  border-radius: 3px;
+-  background: #1b1f26;
+-  cursor: pointer;
+-  display: grid;
+-  place-items: center;
+-}
+-.lu-boxes input:hover:not(:disabled) { border-color: var(--gold-bright, #e2c893); }
+-.lu-boxes input:checked {
+-  border-color: #c6a873;
+-  background: linear-gradient(145deg, #e1c894, #b99660);
+-}
+-.lu-boxes input:checked::after {
+-  content: '';
+-  width: 5px;
+-  height: 9px;
+-  margin-top: -2px;
+-  border: solid #1b1710;
+-  border-width: 0 2px 2px 0;
+-  transform: rotate(45deg);
+-}
+-.lu-boxes input:disabled { cursor: not-allowed; opacity: .4; }
+-.lu-boxes.paired input { border-width: 2px; border-radius: 0; }
+-.lu-boxes.paired input:first-child { border-radius: 3px 0 0 3px; border-right-width: 1px; }
+-.lu-boxes.paired input:last-child { border-radius: 0 3px 3px 0; border-left-width: 1px; }
+-.lu-text {
+-  color: #e6e2d8;
+-  font-size: 11.5px;
+-  line-height: 1.4;
+-}
+-.lu-option.crossed .lu-text {
+-  color: var(--faint, #747b86);
+-  text-decoration: line-through;
+-}
+-.lu-footer {
+-  margin: auto 14px 0;
+-  padding-top: 14px;
+-  color: var(--muted, #a0a5ad);
+-  text-align: center;
+-  font-size: 10.5px;
+-  line-height: 1.45;
+-}
+-.lu-options + .lu-footer { margin-top: 16px; }
+-
+-@media (max-width: 980px) {
+-  .lu-grid { grid-template-columns: 1fr; }
+-  .lu-backdrop { padding: 10px; }
+-  .lu-dialog { max-height: calc(100vh - 20px); }
+-}
+-@media print {
+-  .lu-backdrop { display: none; }
+-}
+diff --git a/src/styles.css b/src/styles.css
+index bef7893..285daf7 100644
+--- a/src/styles.css
++++ b/src/styles.css
+@@ -34,7 +34,7 @@ button.danger { color: #dc9696; border-color: #634047; background: #251b20; }
+ .picker span, .field > span, .track-title > span { color: var(--muted); font-size: 9px; line-height: 1.3; text-transform: uppercase; letter-spacing: .1em; font-weight: 750; }
+ .picker select { width: 100%; padding: 8px 10px; color: #eee; border: 1px solid var(--line); border-radius: 6px; background: var(--soft); }
+ .sheet { padding: 12px; border: 1px solid #3a3e45; border-radius: 11px; background: #14171c; box-shadow: 0 18px 55px #0005; }
+-.identity { display: grid; grid-template-columns: 1fr 95px; gap: 10px; padding: 4px 4px 14px; border-bottom: 1px solid var(--line); }
++.identity { display: grid; grid-template-columns: 1fr 132px; gap: 10px; padding: 4px 4px 14px; border-bottom: 1px solid var(--line); }
+ .identity-grid { display: grid; grid-template-columns: 1.25fr 1fr 1.1fr 1fr 1fr; gap: 8px; }
+ .field { min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+ .field input, .field textarea { width: 100%; min-width: 0; padding: 8px 9px; color: #ece9e2; border: 1px solid #3b424d; border-radius: 6px; background: #1b1f26; }
+@@ -94,7 +94,7 @@ footer { display: flex; justify-content: space-between; gap: 12px; padding: 12px
+   .mobile-tabs button { border: 0; background: transparent; color: var(--muted); }
+   .mobile-tabs button.active { color: #201b13; background: var(--gold-bright); }
+   .sheet { padding: 8px; }
+-  .identity { grid-template-columns: 1fr 65px; gap: 7px; padding: 3px 1px 10px; }
++  .identity { grid-template-columns: 1fr 118px; gap: 7px; padding: 3px 1px 10px; }
+   .identity-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px; }
+   .identity-grid .field:nth-child(3) { grid-column: span 2; }
+   .columns { display: block; padding-top: 9px; }
+@@ -2741,549 +2741,3 @@ input[type="number"]::-webkit-outer-spin-button {
+     max-height: 300px;
+   }
+ }
+-
+-
+-/* Level Up page: three progression tiers based on the supplied reference layout. */
+-.level-up-page {
+-  width: 100%;
+-  margin-top: 15px;
+-  padding: 15px;
+-  border: 1px solid #3a414b;
+-  border-radius: 11px;
+-  background:
+-    radial-gradient(ellipse at 50% 0%, rgba(193,159,102,.10), transparent 52%),
+-    #14171c;
+-  box-shadow: 0 18px 55px #0005;
+-}
+-.level-up-page-header {
+-  display: flex;
+-  align-items: flex-end;
+-  justify-content: space-between;
+-  gap: 16px;
+-  padding: 3px 3px 14px;
+-  border-bottom: 1px solid #3c424c;
+-  margin-bottom: 14px;
+-}
+-.level-up-page-header > div:first-child > span {
+-  color: #cdb27e;
+-  font-size: 9px;
+-  font-weight: 900;
+-  letter-spacing: .19em;
+-}
+-.level-up-page-header h2 {
+-  margin: 5px 0 4px;
+-  color: #f0dfbd;
+-  font-family: Georgia, "Times New Roman", serif;
+-  font-size: 25px;
+-  letter-spacing: .025em;
+-}
+-.level-up-page-header p {
+-  max-width: 660px;
+-  margin: 0;
+-  color: #aeb7c3;
+-  font-size: 10px;
+-  line-height: 1.5;
+-}
+-.level-up-current-level {
+-  display: flex;
+-  align-items: center;
+-  gap: 9px;
+-  padding: 7px 10px;
+-  border: 1px solid #4b5360;
+-  border-radius: 7px;
+-  color: #aab3bf;
+-  background: #1b2028;
+-  font-size: 8px;
+-  font-weight: 850;
+-  letter-spacing: .1em;
+-  white-space: nowrap;
+-}
+-.level-up-current-level strong {
+-  color: #f2d8a5;
+-  font-size: 16px;
+-  letter-spacing: 0;
+-}
+-.level-up-tier-grid {
+-  display: grid;
+-  grid-template-columns: repeat(3, minmax(0, 1fr));
+-  align-items: stretch;
+-  gap: 12px;
+-}
+-.level-up-tier {
+-  display: flex;
+-  min-width: 0;
+-  flex-direction: column;
+-  overflow: hidden;
+-  border: 1px solid #59616d;
+-  border-radius: 8px;
+-  background: linear-gradient(160deg, #222832, #171b22 74%);
+-  box-shadow: inset 0 0 0 3px rgba(255,255,255,.014), 0 8px 20px rgba(0,0,0,.22);
+-}
+-.level-up-tier-header {
+-  position: relative;
+-  padding: 0 12px 12px;
+-  text-align: center;
+-  background: linear-gradient(180deg, #333b46, #232a33);
+-  border-bottom: 1px solid #647080;
+-}
+-.level-up-tier-ribbon {
+-  display: flex;
+-  align-items: center;
+-  justify-content: center;
+-  gap: 8px;
+-  min-height: 36px;
+-  margin: 0 -1px 10px;
+-  padding: 6px 12px;
+-  border: 1px solid #8c929a;
+-  border-radius: 0 0 8px 8px;
+-  color: #292d33;
+-  background: linear-gradient(180deg, #f1eee6, #c9cbd0);
+-  box-shadow: 0 3px 10px rgba(0,0,0,.26);
+-  clip-path: polygon(0 0,100% 0,96% 50%,100% 100%,0 100%,4% 50%);
+-}
+-.level-up-tier-ribbon strong {
+-  font-size: 11px;
+-  font-weight: 950;
+-  white-space: nowrap;
+-}
+-.level-up-tier-ribbon span {
+-  color: #343a43;
+-  font-size: 10px;
+-  font-weight: 750;
+-  white-space: nowrap;
+-}
+-.level-up-tier-header > p {
+-  max-width: 290px;
+-  margin: 0 auto;
+-  color: #f0eee9;
+-  font-family: Georgia, "Times New Roman", serif;
+-  font-size: 10px;
+-  font-style: italic;
+-  font-weight: 700;
+-  line-height: 1.45;
+-}
+-.level-up-tier-body {
+-  display: flex;
+-  flex: 1;
+-  flex-direction: column;
+-  gap: 11px;
+-  padding: 11px 10px 12px;
+-}
+-.level-up-benefits {
+-  display: grid;
+-  gap: 8px;
+-  padding: 9px;
+-  border: 1px solid #48515e;
+-  border-radius: 7px;
+-  background: rgba(10,13,18,.27);
+-}
+-.level-up-experience {
+-  display: grid;
+-  gap: 5px;
+-}
+-.level-up-experience > span {
+-  color: #e1c58f;
+-  font-size: 8px;
+-  font-weight: 900;
+-  letter-spacing: .09em;
+-}
+-.level-up-experience input,
+-.level-up-option-details input,
+-.level-up-option-details select {
+-  width: 100%;
+-  min-width: 0;
+-  min-height: 31px;
+-  padding: 6px 8px;
+-  border: 1px solid #4a5563;
+-  border-radius: 5px;
+-  color: #e8e6df;
+-  background: #11161d;
+-  font-size: 10px;
+-}
+-.level-up-experience input:focus,
+-.level-up-option-details input:focus,
+-.level-up-option-details select:focus {
+-  border-color: #b59a6d;
+-  outline: none;
+-}
+-.level-up-benefit-check {
+-  display: flex;
+-  align-items: center;
+-  gap: 8px;
+-  padding: 3px 1px;
+-  cursor: pointer;
+-}
+-.level-up-benefit-check input {
+-  width: 15px;
+-  height: 15px;
+-  flex: 0 0 15px;
+-  accent-color: #d4b47b;
+-}
+-.level-up-benefit-check > span {
+-  display: grid;
+-  gap: 2px;
+-}
+-.level-up-benefit-check strong,
+-.level-up-clear-traits strong {
+-  color: #e5e0d4;
+-  font-size: 9px;
+-}
+-.level-up-benefit-check small,
+-.level-up-clear-traits small {
+-  color: #929daa;
+-  font-size: 8px;
+-  line-height: 1.35;
+-}
+-.level-up-clear-traits {
+-  display: flex;
+-  align-items: center;
+-  justify-content: space-between;
+-  gap: 8px;
+-  padding-top: 7px;
+-  border-top: 1px solid #39414c;
+-}
+-.level-up-clear-traits > div {
+-  display: grid;
+-  gap: 3px;
+-}
+-.level-up-clear-traits button {
+-  min-height: 27px;
+-  padding: 5px 8px;
+-  border-color: #705b3b;
+-  color: #e6d0a8;
+-  background: #2d281f;
+-  font-size: 8px;
+-  font-weight: 850;
+-  white-space: nowrap;
+-}
+-.level-up-clear-traits button:disabled {
+-  border-color: #3d5844;
+-  color: #aac4af;
+-  background: #1b2a21;
+-  cursor: default;
+-  opacity: .95;
+-}
+-.level-up-choice-heading {
+-  display: flex;
+-  align-items: center;
+-  justify-content: space-between;
+-  gap: 8px;
+-  color: #e4ded2;
+-  font-size: 9px;
+-  font-weight: 800;
+-  line-height: 1.4;
+-}
+-.level-up-choice-heading strong {
+-  flex: 0 0 auto;
+-  min-width: 34px;
+-  padding: 4px 6px;
+-  border: 1px solid #806b48;
+-  border-radius: 5px;
+-  color: #e8d0a3;
+-  background: #30291f;
+-  font-size: 9px;
+-  font-variant-numeric: tabular-nums;
+-  text-align: center;
+-}
+-.level-up-options {
+-  display: grid;
+-  gap: 6px;
+-}
+-.level-up-option {
+-  min-width: 0;
+-  padding: 7px;
+-  border: 1px solid #3d4652;
+-  border-radius: 6px;
+-  background: rgba(255,255,255,.018);
+-  transition: border-color .14s ease, background .14s ease;
+-}
+-.level-up-option.selected {
+-  border-color: #9b8053;
+-  background: rgba(174,139,83,.11);
+-}
+-.level-up-option.crossed-out {
+-  border-style: dashed;
+-  border-color: #474b52;
+-  background: rgba(6,8,11,.2);
+-  opacity: .52;
+-}
+-.level-up-option.crossed-out .level-up-option-text strong {
+-  text-decoration: line-through;
+-  text-decoration-thickness: 1px;
+-}
+-.level-up-option.limit-reached:not(.selected) {
+-  opacity: .55;
+-}
+-.level-up-option-main {
+-  display: flex;
+-  align-items: flex-start;
+-  gap: 8px;
+-  cursor: pointer;
+-}
+-.level-up-option-main input {
+-  width: 15px;
+-  height: 15px;
+-  flex: 0 0 15px;
+-  margin: 1px 0 0;
+-  accent-color: #d7b77d;
+-}
+-.level-up-option-main input:disabled {
+-  cursor: not-allowed;
+-}
+-.level-up-option-text {
+-  display: grid;
+-  gap: 3px;
+-  min-width: 0;
+-}
+-.level-up-option-text strong {
+-  color: #d8dce2;
+-  font-family: Georgia, "Times New Roman", serif;
+-  font-size: 9px;
+-  font-weight: 600;
+-  line-height: 1.4;
+-}
+-.level-up-option.selected .level-up-option-text strong {
+-  color: #f0ddb8;
+-}
+-.level-up-option-text small {
+-  color: #9aa6b4;
+-  font-size: 8px;
+-  line-height: 1.35;
+-}
+-.level-up-option-details {
+-  display: grid;
+-  grid-template-columns: repeat(2, minmax(0, 1fr));
+-  gap: 6px;
+-  margin: 8px 0 1px 23px;
+-}
+-.level-up-option-details label {
+-  display: grid;
+-  gap: 4px;
+-  min-width: 0;
+-}
+-.level-up-option-details label > span {
+-  color: #bdc7d2;
+-  font-size: 8px;
+-  font-weight: 800;
+-}
+-.level-up-crossed-note {
+-  display: block;
+-  margin: 6px 0 0 23px;
+-  color: #a49a91;
+-  font-size: 8px;
+-  font-style: italic;
+-}
+-.level-up-tier-footer {
+-  margin: auto 0 0;
+-  padding: 10px 5px 0;
+-  border-top: 1px solid #424a55;
+-  color: #aeb7c2;
+-  font-family: Georgia, "Times New Roman", serif;
+-  font-size: 9px;
+-  line-height: 1.5;
+-  text-align: center;
+-}
+-.level-up-page-note {
+-  margin: 12px 2px 0;
+-  color: #8993a0;
+-  font-size: 9px;
+-  line-height: 1.5;
+-}
+-@media (max-width: 1050px) {
+-  .level-up-tier-grid {
+-    grid-template-columns: repeat(2, minmax(0, 1fr));
+-  }
+-  .level-up-tier:last-child {
+-    grid-column: 1 / -1;
+-  }
+-}
+-@media (max-width: 760px) {
+-  .mobile-tabs {
+-    grid-template-columns: repeat(3, minmax(0, 1fr));
+-  }
+-  .mobile-tabs button {
+-    min-width: 0;
+-    padding: 7px 5px;
+-    font-size: 10px;
+-  }
+-  .level-up-page {
+-    margin-top: 0;
+-    padding: 10px;
+-  }
+-  .level-up-page-header {
+-    align-items: flex-start;
+-    flex-direction: column;
+-  }
+-  .level-up-tier-grid {
+-    grid-template-columns: 1fr;
+-  }
+-  .level-up-tier:last-child {
+-    grid-column: auto;
+-  }
+-}
+-@media print {
+-  .mobile-tabs {
+-    display: none !important;
+-  }
+-  .level-up-page {
+-    margin-top: 8px;
+-    border-color: #777;
+-    color: #17191d;
+-    background: #fff;
+-    box-shadow: none;
+-    break-before: page;
+-  }
+-  .level-up-tier {
+-    color: #17191d;
+-    background: #fff;
+-    box-shadow: none;
+-    break-inside: avoid;
+-  }
+-  .level-up-tier-header,
+-  .level-up-tier-body,
+-  .level-up-benefits,
+-  .level-up-option {
+-    color: #17191d;
+-  }
+-}
+-
+-
+-/* Level-up lives behind the compact + control beside the character level. */
+-.level-field-with-action {
+-  display: flex;
+-  align-items: flex-end;
+-  gap: 7px;
+-}
+-.level-field-with-action > .field,
+-.level-field-with-action > label {
+-  flex: 1 1 auto;
+-  min-width: 0;
+-}
+-.level-up-launch {
+-  display: grid;
+-  flex: 0 0 38px;
+-  place-items: center;
+-  width: 38px;
+-  height: 38px;
+-  margin-bottom: 1px;
+-  border: 1px solid #9a8055;
+-  border-radius: 7px;
+-  color: #f0d7a7;
+-  background: linear-gradient(145deg, #393124, #24201a);
+-  box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 4px 12px #0004;
+-  font-size: 25px;
+-  font-weight: 400;
+-  line-height: 1;
+-  cursor: pointer;
+-  transition: border-color .15s ease, background .15s ease, transform .15s ease;
+-}
+-.level-up-launch:hover {
+-  border-color: #d3b57d;
+-  background: linear-gradient(145deg, #51432d, #30281d);
+-  transform: translateY(-1px);
+-}
+-.level-up-launch:focus-visible,
+-.level-up-close:focus-visible {
+-  outline: 2px solid #d7b77d;
+-  outline-offset: 3px;
+-}
+-.level-up-page {
+-  margin-top: 0;
+-}
+-.level-up-header-actions {
+-  display: flex;
+-  align-items: center;
+-  gap: 9px;
+-  flex-wrap: wrap;
+-  justify-content: flex-end;
+-}
+-.level-up-close {
+-  min-height: 34px;
+-  padding: 7px 11px;
+-  border: 1px solid #586271;
+-  border-radius: 6px;
+-  color: #e1e6ec;
+-  background: #242b35;
+-  font-size: 9px;
+-  font-weight: 850;
+-  letter-spacing: .04em;
+-  cursor: pointer;
+-}
+-.level-up-close:hover {
+-  border-color: #b59a6d;
+-  color: #f3dfbb;
+-  background: #302b23;
+-}
+-/* Keep the PDF's three progression columns, dressed in the site's dark/gold palette. */
+-.level-up-tier-grid {
+-  grid-template-columns: repeat(3, minmax(0, 1fr));
+-  gap: 9px;
+-}
+-.level-up-tier:last-child {
+-  grid-column: auto;
+-}
+-.level-up-tier {
+-  border-color: #6c727b;
+-  background: linear-gradient(160deg, #252b34, #171b22 76%);
+-}
+-.level-up-tier-header {
+-  min-height: 120px;
+-  display: flex;
+-  flex-direction: column;
+-  justify-content: flex-start;
+-  padding-bottom: 12px;
+-}
+-.level-up-tier-ribbon {
+-  min-height: 32px;
+-  margin-bottom: 9px;
+-}
+-.level-up-tier-body {
+-  gap: 9px;
+-  padding: 10px 9px 11px;
+-}
+-.level-up-benefits {
+-  gap: 7px;
+-}
+-.level-up-option {
+-  padding: 7px 6px;
+-}
+-.level-up-option-main {
+-  gap: 7px;
+-}
+-.level-up-option-main input {
+-  accent-color: #d5b77e;
+-}
+-.level-up-option-text strong {
+-  font-size: 9px;
+-  line-height: 1.35;
+-}
+-.level-up-option-details input {
+-  min-height: 29px;
+-}
+-@media (max-width: 1050px) {
+-  .level-up-tier-grid {
+-    grid-template-columns: repeat(2, minmax(0, 1fr));
+-  }
+-  .level-up-tier:last-child {
+-    grid-column: 1 / -1;
+-  }
+-}
+-@media (max-width: 760px) {
+-  .level-field-with-action {
+-    align-items: flex-end;
+-  }
+-  .level-up-launch {
+-    flex-basis: 36px;
+-    width: 36px;
+-    height: 36px;
+-  }
+-  .level-up-header-actions {
+-    justify-content: flex-start;
+-  }
+-  .level-up-tier-grid {
+-    grid-template-columns: 1fr;
+-  }
+-  .level-up-tier:last-child {
+-    grid-column: auto;
+-  }
+-}
+-- 
+2.43.0
+

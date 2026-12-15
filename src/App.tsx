@@ -131,10 +131,13 @@ function isInventoryCard(value: unknown): value is InventoryCard {
 }
 
 function transformationFeaturesFromText(value: string): CardFeature[] {
-  const section = value.match(/TRANSFORMATION FEATURES\\*{0,2}\\s*([\\s\\S]*?)(?=\\n\\s*\\*{0,2}TRANSFORMATION QUESTIONS|$)/i)?.[1] ?? '';
-  return [...section.matchAll(/\\*{3}([^*]+):\\*{3}\\s*([\\s\\S]*?)(?=\\n\\s*\\n\\s*\\*{3}[^*]+:\\*{3}|$)/g)]
-    .map((match) => ({ name: match[1].trim(), text: match[2].trim() }))
-    .filter((feature) => feature.name && feature.text);
+  const section = value.split('TRANSFORMATION FEATURES')[1]?.split('TRANSFORMATION QUESTIONS')[0] ?? '';
+  return section.split('\n\n').map((block) => block.trim()).filter(Boolean).flatMap((block) => {
+    if (!block.startsWith('***')) return [];
+    const divider = block.indexOf(':***');
+    if (divider < 0) return [];
+    return [{ name: block.slice(3, divider).trim(), text: block.slice(divider + 4).trim() }];
+  }).filter((feature) => feature.name && feature.text);
 }
 
 function migrateInventoryCards(character: Character): InventoryCard[] {

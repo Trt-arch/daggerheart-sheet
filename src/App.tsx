@@ -372,6 +372,18 @@ function DamageThresholds({ thresholds, onChange }: {
   </div>;
 }
 
+function CardText({ value }: { value: string }) {
+  const parts = value.split(/(\\*\\*[^*]+\\*\\*|_[^_\\n]+_)/g);
+  return <>{parts.map((part, index) => {
+    const markdownBold = part.startsWith('**') && part.endsWith('**');
+    const labelBold = part.startsWith('_') && part.endsWith('_');
+    if (markdownBold || labelBold) {
+      return <strong key={index}>{markdownBold ? part.slice(2, -2) : part.slice(1, -1)}</strong>;
+    }
+    return part;
+  })}</>;
+}
+
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return <section className="panel"><h2>{title}</h2>{children}</section>;
 }
@@ -488,6 +500,20 @@ export default function App() {
   const addBaseCardToInventory = (entry: BaseCardEntry) => {
     if (character.inventoryCards.some((card) => card.catalogId === entry.id)) return;
     update({ inventoryCards: [...character.inventoryCards, inventoryCardFromBase(entry)] });
+  };
+  const addCustomItem = () => {
+    const card = createInventoryCard('item', {
+      name: '',
+      subtitle: '',
+      description: '',
+      feature: '',
+      quantity: '',
+      location: 'inventory',
+    });
+    update({ inventoryCards: [...character.inventoryCards, card] });
+    setInventoryFilter('item');
+    setInventoryView('inventory');
+    setEditingCardId(card.id);
   };
   const updateInventoryCard = (id: string, patch: Partial<InventoryCard>) =>
     update({ inventoryCards: character.inventoryCards.map((card) => card.id === id ? { ...card, ...patch } : card) });
@@ -774,6 +800,11 @@ export default function App() {
               onClick={() => { setInventoryView('catalog'); setEditingCardId(null); }}>
               Card database
             </button>
+            <button type="button" className="inventory-add-custom-item"
+              onClick={addCustomItem} title="Create a blank custom item card">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+              Custom item
+            </button>
             <button type="button" className={inventoryView === 'vault' ? 'active' : ''}
               onClick={() => { setInventoryView('vault'); setEditingCardId(null); }}>
               Vault <small>{inventoryCounts.vault}</small>
@@ -846,16 +877,16 @@ export default function App() {
                     </div>
                     <h4>{entry.name}</h4>
                     {metadata && <div className="base-card-meta">{metadata}</div>}
-                    {entry.description && <p className="base-card-description">{entry.description}</p>}
+                    {entry.description && <p className="base-card-description"><CardText value={entry.description} /></p>}
                     {entry.features?.map((feature, index) => <div className="base-card-feature" key={index}>
                       {feature.name && <strong>{feature.name}</strong>}
-                      {feature.text && <p>{feature.text}</p>}
+                      {feature.text && <p><CardText value={feature.text} /></p>}
                     </div>)}
                     {entry.sections?.map((section) => <div className="base-card-tier" key={section.tier}>
                       <h5>{section.tier}</h5>
                       {section.features.map((feature, index) => <div className="base-card-feature" key={index}>
                         {feature.name && <strong>{feature.name}</strong>}
-                        {feature.text && <p>{feature.text}</p>}
+                        {feature.text && <p><CardText value={feature.text} /></p>}
                       </div>)}
                     </div>)}
                     {entry.source && <div className="base-card-source">{entry.source.book}</div>}
@@ -911,24 +942,20 @@ export default function App() {
                           <button type="button" className="inventory-card-action edit" aria-label={'Edit ' + card.name} title="Edit card"
                             onClick={() => setEditingCardId(editingCardId === card.id ? null : card.id)}>
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16.8-.9 4.1 4.1-.9L19.4 7.8a2.5 2.5 0 0 0-3.5-3.5L4 16.8Z" /><path d="m14.8 5.4 3.6 3.6M4 17l3.5 3.5" /></svg>
-                            <span>Edit</span>
                           </button>
                           <button type="button" className="inventory-card-action vault" aria-label={'Move ' + card.name + ' to vault'} title="Move to vault"
                             onClick={() => moveInventoryCard(card.id, 'vault')}>
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v4H3zM5 8v12h14V8M9 12h6" /></svg>
-                            <span>Vault</span>
                           </button>
                           <button type="button" className="inventory-card-action delete" aria-label={'Move ' + card.name + ' to trash'} title="Move to trash"
                             onClick={() => moveInventoryCard(card.id, 'trash')}>
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3" /></svg>
-                            <span>Delete</span>
                           </button>
                         </>}
                         {location === 'vault' && <>
                           <button type="button" className="inventory-card-action restore" aria-label={'Move ' + card.name + ' to inventory'} title="Move to inventory"
                             onClick={() => moveInventoryCard(card.id, 'inventory')}>
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5" /></svg>
-                            <span>Inventory</span>
                           </button>
                           <button type="button" className="inventory-card-action delete" aria-label={'Move ' + card.name + ' to trash'} title="Move to trash"
                             onClick={() => moveInventoryCard(card.id, 'trash')}>
@@ -940,12 +967,10 @@ export default function App() {
                           <button type="button" className="inventory-card-action restore" aria-label={'Restore ' + card.name} title="Restore card"
                             onClick={() => restoreInventoryCard(card.id)}>
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5" /></svg>
-                            <span>Restore</span>
                           </button>
                           <button type="button" className="inventory-card-action delete-permanent" aria-label={'Permanently delete ' + card.name} title="Delete permanently"
                             onClick={() => permanentlyDeleteInventoryCard(card.id)}>
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3" /></svg>
-                            <span>Delete permanently</span>
                           </button>
                         </>}
                       </div>
@@ -996,7 +1021,7 @@ export default function App() {
                         <h3 className="inventory-card-catalog-title">{card.name}</h3>
                         {card.subtitle && <div className="base-card-meta">{card.subtitle}</div>}
                         {card.catalogDetails?.map((detail, index) => <div className="base-card-detail" key={detail.label + '-' + index}><strong>{detail.label}:</strong> {detail.value}</div>)}
-                        {card.description && <p className="base-card-description">{card.description}</p>}
+                        {card.description && <p className="base-card-description"><CardText value={card.description} /></p>}
                         {card.catalogMeta?.personalities?.length ? <div className="base-card-tags">{card.catalogMeta.personalities.map((tag) => <span key={tag}>{tag}</span>)}</div> : null}
                         {card.catalogFeatures?.map((feature, index) => <div className="base-card-feature" key={index}>
                           {feature.name && <strong>{feature.name}</strong>}{feature.text && <p>{feature.text}</p>}
@@ -1014,7 +1039,7 @@ export default function App() {
                             {(card.kind === 'item' || card.kind === 'consumable') && 'Quantity: ' + card.quantity}
                           </div>
                         )}
-                        {card.feature && <div className="base-card-feature"><p>{card.feature}</p></div>}
+                        {card.feature && <div className="base-card-feature"><p><CardText value={card.feature} /></p></div>}
                         {card.kind === 'weapon' && card.equipped && <div className="base-card-footnote">Equipped</div>}
                         {card.catalogSource && <div className="base-card-source">{card.catalogSource.book}</div>}
                       </div>

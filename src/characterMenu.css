@@ -1,0 +1,32 @@
+/* Character menu in the top bar (New / Duplicate / Delete), reusing the custom-card menu look. */
+.character-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.character-menu-trigger svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.character-menu-trigger .custom-card-chevron { width: 13px; height: 13px; opacity: .8; }
+.character-menu-wrap .custom-card-menu { right: 0; left: auto; width: 210px; }
+.character-menu-wrap .custom-card-menu-symbol svg,
+.jr-section-menu .custom-card-menu-symbol svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.custom-card-menu > button.danger { color: #e3a3a3; }
+.custom-card-menu > button.danger:hover:not(:disabled),
+.custom-card-menu > button.danger:focus-visible { color: #ffd9d9; background: #3a2328; }
+.custom-card-menu > button:disabled { opacity: .45; cursor: not-allowed; }
+.custom-card-menu-symbol.danger { color: #e3a3a3; border-color: #7a4a50; background: #2e1d21; }

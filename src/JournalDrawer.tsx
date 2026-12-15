@@ -1,0 +1,355 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  JOURNAL_LIMITS, SECTION_COLORS, countWords, createPage, createSection, htmlToText, sanitizeHtml,
+  type Journal, type JournalPage, type JournalSection,
+} from './journal';
+import './journalDrawer.css';
+
+type Props = {
+  characterName: string;
+  journal: Journal;
+  onChange: (next: Journal) => void;
+  onClose: () => void;
+};
+
+const shortDate = (time: number) => new Date(time).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+const longStamp = (time: number) => {
+  const date = new Date(time);
+  return `${date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}, ${date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}`;
+};
+
+export default function JournalDrawer({ characterName, journal, onChange, onClose }: Props) {
+  const [search, setSearch] = useState('');
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [freshPageId, setFreshPageId] = useState<string | null>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const toolsRef = useRef<HTMLDivElement>(null);
+  const cancelRename = useRef(false);
+
+  const section = journal.sections.find((item) => item.id === journal.activeSectionId) ?? journal.sections[0];
+  const page = section.pages.find((item) => item.id === journal.activePageId) ?? section.pages[0] ?? null;
+  const totalPages = journal.sections.reduce((total, item) => total + item.pages.length, 0);
+
+  // Latest values for the long-lived key listener below, so it never re-subscribes (and never steals focus).
+  const latest = useRef({ onClose, menuOpen, renamingId });
+  latest.current = { onClose, menuOpen, renamingId };
+
+  useEffect(() => {
+    const previousFocus = document.activeElement as HTMLElement | null;
+    closeRef.current?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (latest.current.renamingId) return;
+      if (latest.current.menuOpen) setMenuOpen(false);
+      else latest.current.onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      previousFocus?.focus?.();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (!toolsRef.current?.contains(event.target as Node)) setMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    return () => document.removeEventListener('mousedown', onPointerDown);
+  }, [menuOpen]);
+
+  const query = search.trim().toLowerCase();
+  const results = useMemo(() => {
+    if (!query) return [];
+    return journal.sections.flatMap((item) => item.pages
+      .filter((entry) => entry.title.toLowerCase().includes(query) || htmlToText(entry.body).toLowerCase().includes(query))
+      .map((entry) => ({ section: item, page: entry })));
+  }, [journal.sections, query]);
+
+  /* ----- changes ----- */
+  const patchSection = (id: string, patch: Partial<JournalSection>) =>
+    onChange({ ...journal, sections: journal.sections.map((item) => (item.id === id ? { ...item, ...patch } : item)) });
+  const select = (sectionId: string, pageId: string | null) =>
+    onChange({ ...journal, activeSectionId: sectionId, activePageId: pageId });
+
+  const addSection = () => {
+    if (journal.sections.length >= JOURNAL_LIMITS.sections) return;
+    const next = createSection(journal.sections.length);
+    onChange({ ...journal, sections: [...journal.sections, next], activeSectionId: next.id, activePageId: null });
+    setSearch('');
+    setRenamingId(next.id);
+  };
+  const finishRename = (target: JournalSection, value: string) => {
+    if (cancelRename.current) { cancelRename.current = false; return; }
+    setRenamingId(null);
+    const name = value.trim().slice(0, JOURNAL_LIMITS.name);
+    if (name && name !== target.name) patchSection(target.id, { name });
+  };
+  const deleteSection = () => {
+    if (journal.sections.length <= 1) return;
+    if (section.pages.length && !window.confirm(`Delete the section “${section.name}” and its ${section.pages.length} page${section.pages.length === 1 ? '' : 's'}? This cannot be undone.`)) return;
+    const index = journal.sections.findIndex((item) => item.id === section.id);
+    const sections = journal.sections.filter((item) => item.id !== section.id);
+    onChange({ sections, activeSectionId: sections[Math.max(0, index - 1)].id, activePageId: null });
+    setMenuOpen(false);
+  };
+
+  const addPage = () => {
+    if (section.pages.length >= JOURNAL_LIMITS.pages) return;
+    const next = createPage();
+    onChange({
+      ...journal,
+      sections: journal.sections.map((item) => (item.id === section.id ? { ...item, pages: [...item.pages, next] } : item)),
+      activePageId: next.id,
+    });
+    setSearch('');
+    setFreshPageId(next.id);
+  };
+  const patchPage = (id: string, patch: Partial<Pick<JournalPage, 'title' | 'body'>>) =>
+    onChange({
+      ...journal,
+      sections: journal.sections.map((item) => (item.id === section.id
+        ? { ...item, pages: item.pages.map((entry) => (entry.id === id ? { ...entry, ...patch, updatedAt: Date.now() } : entry)) }
+        : item)),
+    });
+  const deletePage = (target: JournalPage) => {
+    const label = target.title.trim() || 'Untitled page';
+    if (!window.confirm(`Delete the page “${label}”? This cannot be undone.`)) return;
+    const index = section.pages.findIndex((entry) => entry.id === target.id);
+    const pages = section.pages.filter((entry) => entry.id !== target.id);
+    onChange({
+      ...journal,
+      sections: journal.sections.map((item) => (item.id === section.id ? { ...item, pages } : item)),
+      activePageId: pages[Math.min(index, pages.length - 1)]?.id ?? null,
+    });
+  };
+
+  const listing = query
+    ? results.map(({ section: owner, page: entry }) => ({ owner, entry }))
+    : section.pages.map((entry) => ({ owner: section, entry }));
+
+  return (
+    <div className="inventory-scrim" onMouseDown={onClose}>
+      <aside className="inventory-drawer jr-drawer" role="dialog" aria-modal="true" aria-label="Character journal"
+        onMouseDown={(event) => event.stopPropagation()}>
+        <header className="inventory-drawer-header">
+          <div>
+            <small>CHARACTER JOURNAL</small>
+            <h2>Journal</h2>
+            <p>{characterName || 'Unnamed character'} · {totalPages} {totalPages === 1 ? 'page' : 'pages'} in {journal.sections.length} {journal.sections.length === 1 ? 'section' : 'sections'}</p>
+          </div>
+          <button type="button" ref={closeRef} className="inventory-close" aria-label="Close journal" onClick={onClose}>×</button>
+        </header>
+
+        <div className="jr-tabs-row">
+          <div className="jr-tabs" role="tablist" aria-label="Sections">
+            {journal.sections.map((item) => {
+              const active = item.id === section.id;
+              return (
+                <div key={item.id} className={`jr-tab jr-color-${item.color}${active ? ' active' : ''}`}>
+                  {renamingId === item.id ? (
+                    <input className="jr-tab-input" autoFocus defaultValue={item.name} maxLength={JOURNAL_LIMITS.name}
+                      aria-label="Section name" onFocus={(event) => event.currentTarget.select()}
+                      onBlur={(event) => finishRename(item, event.currentTarget.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') event.currentTarget.blur();
+                        if (event.key === 'Escape') { event.stopPropagation(); cancelRename.current = true; setRenamingId(null); }
+                      }} />
+                  ) : (
+                    <button type="button" role="tab" aria-selected={active} className="jr-tab-label"
+                      onClick={() => { setSearch(''); select(item.id, null); setMenuOpen(false); }}
+                      onDoubleClick={() => { select(item.id, null); setRenamingId(item.id); }}
+                      title="Double-click to rename">
+                      {item.name}<small>{item.pages.length}</small>
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          <div className="jr-tools custom-card-menu-wrap" ref={toolsRef}>
+            <button type="button" className="jr-tool" onClick={addSection} disabled={journal.sections.length >= JOURNAL_LIMITS.sections}
+              title="Add section" aria-label="Add section">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg><span>Section</span>
+            </button>
+            <button type="button" className={`jr-tool${menuOpen ? ' on' : ''}`} aria-haspopup="menu" aria-expanded={menuOpen}
+              onClick={() => setMenuOpen((open) => !open)} title="Section options" aria-label="Section options">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="12" r="1.4" /><circle cx="12" cy="12" r="1.4" /><circle cx="18.5" cy="12" r="1.4" /></svg>
+            </button>
+            {menuOpen && <div className="custom-card-menu jr-section-menu" role="menu" aria-label={`Options for ${section.name}`}>
+              <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); setRenamingId(section.id); }}>
+                <span className="custom-card-menu-symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z" /></svg></span>
+                <span>Rename section</span>
+              </button>
+              <div className="jr-swatches" role="group" aria-label="Section color">
+                {SECTION_COLORS.map((color) => (
+                  <button key={color} type="button" className={`jr-swatch jr-color-${color}${section.color === color ? ' on' : ''}`}
+                    aria-label={color} aria-pressed={section.color === color} title={color}
+                    onClick={() => patchSection(section.id, { color })} />
+                ))}
+              </div>
+              <button type="button" role="menuitem" className="danger" disabled={journal.sections.length <= 1}
+                title={journal.sections.length <= 1 ? 'Keep at least one section' : undefined} onClick={deleteSection}>
+                <span className="custom-card-menu-symbol danger"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3" /></svg></span>
+                <span>Delete section</span>
+              </button>
+            </div>}
+          </div>
+        </div>
+
+        <div className={`jr-main jr-color-${section.color}`}>
+          <aside className="jr-pages" aria-label="Pages">
+            <div className="jr-pages-head">
+              <input type="search" className="jr-search" placeholder="Search all notes…" value={search}
+                aria-label="Search all notes" onChange={(event) => setSearch(event.target.value)} />
+              {!query && <button type="button" className="primary jr-add-page" onClick={addPage}
+                disabled={section.pages.length >= JOURNAL_LIMITS.pages}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>Add page
+              </button>}
+            </div>
+            {query && <p className="jr-result-count">{results.length} {results.length === 1 ? 'match' : 'matches'} across all sections</p>}
+            <ul className="jr-page-list">
+              {listing.map(({ owner, entry }) => {
+                const active = page?.id === entry.id && owner.id === section.id;
+                const preview = htmlToText(entry.body).slice(0, 90);
+                return (
+                  <li key={entry.id}>
+                    <button type="button" className={`jr-page${active ? ' active' : ''}`} aria-current={active ? 'page' : undefined}
+                      onClick={() => select(owner.id, entry.id)}>
+                      <strong>{entry.title.trim() || 'Untitled page'}</strong>
+                      <span className="jr-page-preview">{preview || 'No content yet'}</span>
+                      <small>
+                        {query && <><i className={`jr-dot jr-color-${owner.color}`} />{owner.name} · </>}
+                        {shortDate(entry.updatedAt)}
+                      </small>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            {!listing.length && <p className="jr-list-empty">
+              {query ? 'Nothing matches your search.' : 'No pages in this section yet.'}
+            </p>}
+          </aside>
+
+          <section className="jr-editor" aria-label="Page">
+            {page ? (
+              <PageEditor key={page.id} page={page} fresh={freshPageId === page.id}
+                onTitle={(title) => patchPage(page.id, { title })} onBody={(body) => patchPage(page.id, { body })}
+                onDelete={() => deletePage(page)} />
+            ) : (
+              <div className="jr-editor-empty">
+                <div className="jr-empty-mark">✎</div>
+                <h3>{section.pages.length ? 'Pick a page' : `Start “${section.name}”`}</h3>
+                <p>Sessions, NPCs, clues, loot, a running to-do list: sections keep them apart, pages keep them tidy.</p>
+                {!section.pages.length && <button type="button" className="primary" onClick={addPage}>Add the first page</button>}
+              </div>
+            )}
+          </section>
+        </div>
+      </aside>
+    </div>
+  );
+}
+
+type Formats = { bold: boolean; italic: boolean; underline: boolean; strike: boolean; ul: boolean; ol: boolean; h2: boolean; h3: boolean };
+const NO_FORMATS: Formats = { bold: false, italic: false, underline: false, strike: false, ul: false, ol: false, h2: false, h3: false };
+const bodyIsEmpty = (html: string) => htmlToText(html) === '' && !/<li[\s>]/i.test(html);
+
+function PageEditor({ page, fresh, onTitle, onBody, onDelete }: {
+  page: JournalPage; fresh: boolean; onTitle: (title: string) => void; onBody: (body: string) => void; onDelete: () => void;
+}) {
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const titleRef = useRef<HTMLInputElement>(null);
+  const [empty, setEmpty] = useState(() => bodyIsEmpty(page.body));
+  const [formats, setFormats] = useState<Formats>(NO_FORMATS);
+
+  // The body is uncontrolled (so the caret never jumps): it is filled once per page, then only read from.
+  useLayoutEffect(() => {
+    if (bodyRef.current) bodyRef.current.innerHTML = sanitizeHtml(page.body);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => { if (fresh) titleRef.current?.focus(); }, [fresh]);
+
+  const refreshFormats = () => {
+    const element = bodyRef.current;
+    const selection = window.getSelection();
+    if (!element || !selection?.anchorNode || !element.contains(selection.anchorNode)) return;
+    const state = (command: string) => { try { return document.queryCommandState(command); } catch { return false; } };
+    let block = '';
+    try { block = String(document.queryCommandValue('formatBlock')).toLowerCase(); } catch { /* unsupported */ }
+    setFormats({
+      bold: state('bold'), italic: state('italic'), underline: state('underline'), strike: state('strikeThrough'),
+      ul: state('insertUnorderedList'), ol: state('insertOrderedList'), h2: block === 'h2', h3: block === 'h3',
+    });
+  };
+  useEffect(() => {
+    document.addEventListener('selectionchange', refreshFormats);
+    return () => document.removeEventListener('selectionchange', refreshFormats);
+  }, []);
+
+  const emit = () => {
+    const element = bodyRef.current;
+    if (!element) return;
+    setEmpty(!element.textContent?.trim() && !element.querySelector('li'));
+    onBody(sanitizeHtml(element.innerHTML));
+  };
+  const run = (command: string, value?: string) => {
+    const element = bodyRef.current;
+    if (!element) return;
+    element.focus();
+    document.execCommand(command, false, value);
+    emit();
+    refreshFormats();
+  };
+  const tool = (label: string, command: string, active: boolean, content: React.ReactNode, onClick = () => run(command)) => (
+    <button type="button" className={`jr-fmt${active ? ' on' : ''}`} aria-label={label} title={label} aria-pressed={active}
+      onMouseDown={(event) => event.preventDefault()} onClick={onClick}>{content}</button>
+  );
+
+  const words = countWords(htmlToText(page.body));
+
+  return (
+    <div className="jr-page-editor">
+      <div className="jr-title-row">
+        <input ref={titleRef} className="jr-title" value={page.title} maxLength={JOURNAL_LIMITS.title}
+          placeholder="Untitled page" aria-label="Page title" onChange={(event) => onTitle(event.target.value)}
+          onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); bodyRef.current?.focus(); } }} />
+        <button type="button" className="jr-delete" onClick={onDelete} title="Delete page" aria-label="Delete page">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3" /></svg>
+        </button>
+      </div>
+      <div className="jr-toolbar" role="toolbar" aria-label="Formatting">
+        {tool('Heading', 'formatBlock', formats.h2, <b>H1</b>, () => run('formatBlock', formats.h2 ? 'div' : 'h2'))}
+        {tool('Subheading', 'formatBlock', formats.h3, <b>H2</b>, () => run('formatBlock', formats.h3 ? 'div' : 'h3'))}
+        <span className="jr-sep" />
+        {tool('Bold (Ctrl+B)', 'bold', formats.bold, <b>B</b>)}
+        {tool('Italic (Ctrl+I)', 'italic', formats.italic, <i>I</i>)}
+        {tool('Underline (Ctrl+U)', 'underline', formats.underline, <u>U</u>)}
+        {tool('Strikethrough', 'strikeThrough', formats.strike, <s>S</s>)}
+        <span className="jr-sep" />
+        {tool('Bulleted list', 'insertUnorderedList', formats.ul,
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11" /><circle cx="4.5" cy="6" r="1.2" /><circle cx="4.5" cy="12" r="1.2" /><circle cx="4.5" cy="18" r="1.2" /></svg>)}
+        {tool('Numbered list', 'insertOrderedList', formats.ol,
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6h10M10 12h10M10 18h10M4 5l1.2-.8V9M3.6 14.2c.3-.8 2.4-.9 2.4.4 0 1-2.2 1.9-2.4 2.9H6.4" /></svg>)}
+        {tool('Clear formatting', 'removeFormat', false,
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h10M10 5l-2 14M4 19h8M15 13l5 6M20 13l-5 6" /></svg>,
+          () => { run('removeFormat'); run('formatBlock', 'div'); })}
+      </div>
+      <div className="jr-body-wrap">
+        {empty && <div className="jr-placeholder" aria-hidden="true">Start writing…</div>}
+        <div ref={bodyRef} className="jr-body" contentEditable role="textbox" aria-multiline="true" aria-label="Page content"
+          spellCheck onInput={emit} onKeyUp={refreshFormats} onMouseUp={refreshFormats}
+          onPaste={(event) => {
+            event.preventDefault();
+            const pasted = event.clipboardData.getData('text/plain');
+            if (pasted) document.execCommand('insertText', false, pasted);
+          }}
+          onDrop={(event) => event.preventDefault()} />
+      </div>
+      <footer className="jr-foot">Edited {longStamp(page.updatedAt)} · {words} {words === 1 ? 'word' : 'words'} · Saved in this browser</footer>
+    </div>
+  );
+}

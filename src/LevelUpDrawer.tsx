@@ -24,16 +24,19 @@ export default function LevelUpDrawer({ characterName, level, progress, onChange
   const tier = LEVEL_UP_TIERS.find((item) => item.key === activeTier) ?? LEVEL_UP_TIERS[0];
   const ticked = (key: LevelUpTierKey) => Object.values(progress[key].checks).reduce((sum, count) => sum + count, 0);
 
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   useEffect(() => {
     const previousFocus = document.activeElement as HTMLElement | null;
     closeRef.current?.focus();
-    const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
+    const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') onCloseRef.current(); };
     window.addEventListener('keydown', onKeyDown);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       previousFocus?.focus?.();
     };
-  }, [onClose]);
+  }, []);
 
   return (
     <div className="inventory-scrim" onMouseDown={onClose}>

@@ -1,5 +1,10 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import './styles.css';
+import './characterMenu.css';
 import LevelUpDrawer from './LevelUpDrawer';
+import JournalDrawer from './JournalDrawer';
+import { BagIcon, ChestIcon, CoinsIcon } from './GoldIcons';
+import { emptyJournal, normalizeJournal, type Journal } from './journal';
 import './pinnedCards.css';
 import { emptyLevelUpProgress, normalizeLevelUpProgress, type LevelUpProgress } from './levelUp';
 
@@ -55,7 +60,7 @@ type Character = {
   gold: { handfuls: boolean[]; bags: boolean[]; chest: boolean };
   classFeature: string; primaryWeapon: Weapon; secondaryWeapon: Weapon;
   armor: { name: string; thresholds: string; score: string; feature: string };
-  inventory: string[]; inventoryWeapons: Weapon[]; inventoryCards: InventoryCard[]; levelUp: LevelUpProgress;
+  inventory: string[]; inventoryWeapons: Weapon[]; inventoryCards: InventoryCard[]; levelUp: LevelUpProgress; journal: Journal;
 };
 type Store = { version: 1; activeId: string; characters: Character[] };
 
@@ -231,7 +236,7 @@ function newCharacter(name = 'Unnamed character'): Character {
     gold: { handfuls: Array(10).fill(false), bags: Array(10).fill(false), chest: false }, classFeature: '',
     primaryWeapon: emptyWeapon(), secondaryWeapon: emptyWeapon(),
     armor: { name: '', thresholds: '', score: '', feature: '' },
-    inventory: Array(5).fill(''), inventoryWeapons: [emptyWeapon(), emptyWeapon()], inventoryCards: [], levelUp: emptyLevelUpProgress(),
+    inventory: Array(5).fill(''), inventoryWeapons: [emptyWeapon(), emptyWeapon()], inventoryCards: [], levelUp: emptyLevelUpProgress(), journal: emptyJournal(),
   };
 }
 
@@ -257,6 +262,7 @@ function loadStore(): Store {
       stress: Array.from({ length: 12 }, (_, index) => item.stress[index] ?? false),
       stressSolid: Array.from({ length: 12 }, (_, index) => item.stressSolid?.[index] ?? false),
       levelUp: normalizeLevelUpProgress(item.levelUp),
+      journal: normalizeJournal(item.journal),
       gold: {
         ...item.gold,
         handfuls: Array.from({ length: 10 }, (_, index) => item.gold.handfuls[index] ?? false),
@@ -311,16 +317,8 @@ function Track({ label, values, onChange, shape = 'square' }: {
           <path className="shield-shape" d="M12 1.5 21.5 5v8.2c0 6-4.1 10.4-9.5 13.3C6.6 23.6 2.5 19.2 2.5 13.2V5L12 1.5Z" />
           <path className="shield-detail" d="M12 5v16.7M5.4 8.2 12 10.5l6.6-2.3" />
         </svg>}
-        {shape === 'hand' && <svg viewBox="0 0 32 32" aria-hidden="true">
-          <path d="M8.1 15.2 5.8 12.8a2.1 2.1 0 0 0-3 3l7.7 10.1c.8 1 2 1.6 3.3 1.6h7.1c1.8 0 3.4-1.2 3.9-2.9l3.4-9.8a2 2 0 0 0-3.8-1.3l-1.3 3.2V5.5a2 2 0 0 0-4 0v10.2-12a2 2 0 0 0-4 0v11.8-9.1a2 2 0 0 0-4 0v11l-1-2.2Z" />
-          <circle cx="23.5" cy="6.7" r="5" />
-          <path d="M23.5 3.8v5.8m-2-4.4h3.3" />
-        </svg>}
-        {shape === 'bag' && <svg viewBox="0 0 32 32" aria-hidden="true">
-          <path d="M10 8.5c1.8 2.2 10.2 2.2 12 0l-1.2-4.2H11.2L10 8.5Z" />
-          <path d="M10 8.5c-1.8 3.4-4.2 7-4.2 13.3 0 5.1 4.3 7.7 10.2 7.7s10.2-2.6 10.2-7.7c0-6.3-2.4-9.9-4.2-13.3-2.9 2-9.1 2-12 0Z" />
-          <path d="M11 9.2 16 14l5-4.8M16 14v14" />
-        </svg>}
+        {shape === 'hand' && <CoinsIcon />}
+        {shape === 'bag' && <BagIcon />}
       </button>)}</div>
   </div>;
 }
@@ -503,6 +501,9 @@ export default function App() {
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'error'>('saved');
   const [tab, setTab] = useState<'core' | 'gear'>('core');
   const [levelUpOpen, setLevelUpOpen] = useState(false);
+  const [journalOpen, setJournalOpen] = useState(false);
+  const [characterMenuOpen, setCharacterMenuOpen] = useState(false);
+  const characterMenuRef = useRef<HTMLDivElement>(null);
   const [inventoryOpen, setInventoryOpen] = useState(false);
   const [inventoryView, setInventoryView] = useState<'inventory' | 'catalog' | 'vault' | 'trash'>('inventory');
   const [editingCardId, setEditingCardId] = useState<string | null>(null);
@@ -559,6 +560,20 @@ export default function App() {
   }, [store]);
 
   useEffect(() => {
+    if (!characterMenuOpen) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (!characterMenuRef.current?.contains(event.target as Node)) setCharacterMenuOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') setCharacterMenuOpen(false); };
+    document.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [characterMenuOpen]);
+
+  useEffect(() => {
     if (!inventoryOpen) return;
     const handleKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') setInventoryOpen(false); };
     window.addEventListener('keydown', handleKeyDown);
@@ -590,6 +605,7 @@ export default function App() {
   }, []);
 
   if (!character) return <main className="app">No character loaded.</main>;
+  const journalPageCount = character.journal.sections.reduce((total, section) => total + section.pages.length, 0);
   const update = (patch: Partial<Character>) => setStore((current) => ({
     ...current, characters: current.characters.map((item) => item.id === current.activeId ? { ...item, ...patch } : item),
   }));
@@ -739,6 +755,7 @@ export default function App() {
         stress: Array.from({ length: 12 }, (_, index) => item.stress[index] ?? false),
         stressSolid: Array.from({ length: 12 }, (_, index) => item.stressSolid?.[index] ?? false),
         levelUp: normalizeLevelUpProgress(item.levelUp),
+        journal: normalizeJournal(item.journal),
         traitMarks: Object.fromEntries(TRAITS.map((trait) => [trait, item.traitMarks?.[trait] ?? false])) as Record<Trait, boolean>,
         gold: {
           ...item.gold,
@@ -758,6 +775,30 @@ export default function App() {
         <h1>Daggerheart <span>Sheet</span></h1></div></div>
       <div className="actions">
         <span className={`save-state ${saveState}`}><i />{saveState === 'saved' ? 'Saved locally' : saveState === 'saving' ? 'Saving…' : 'Save failed'}</span>
+        <div className="custom-card-menu-wrap character-menu-wrap" ref={characterMenuRef}>
+          <button type="button" className="character-menu-trigger" aria-haspopup="menu" aria-expanded={characterMenuOpen}
+            onClick={() => setCharacterMenuOpen((open) => !open)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.6" /><path d="M4.8 20c.6-3.8 3.3-6 7.2-6s6.6 2.2 7.2 6" /></svg>
+            Character
+            <svg className="custom-card-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+          </button>
+          {characterMenuOpen && <div className="custom-card-menu" role="menu" aria-label="Character actions">
+            <button type="button" role="menuitem" onClick={() => { setCharacterMenuOpen(false); addCharacter(); }}>
+              <span className="custom-card-menu-symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></span>
+              <span>New character</span>
+            </button>
+            <button type="button" role="menuitem" onClick={() => { setCharacterMenuOpen(false); duplicateCharacter(); }}>
+              <span className="custom-card-menu-symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2" /><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2" /></svg></span>
+              <span>Duplicate</span>
+            </button>
+            <button type="button" role="menuitem" className="danger" disabled={store.characters.length < 2}
+              title={store.characters.length < 2 ? 'Keep at least one character' : undefined}
+              onClick={() => { setCharacterMenuOpen(false); deleteCharacter(); }}>
+              <span className="custom-card-menu-symbol danger"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3" /></svg></span>
+              <span>Delete character</span>
+            </button>
+          </div>}
+        </div>
         <button onClick={() => downloadJson(`${safeFilename(character.name)}.json`, { format: 'daggerheart-character', version: 1, character })}>Export character</button>
         <button onClick={() => downloadJson('daggerheart-library.json', store)}>Export library</button>
         <button className="primary" onClick={() => fileRef.current?.click()}>Import JSON</button>
@@ -776,11 +817,10 @@ export default function App() {
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v13H4zM7 3h10v2.5H7zM7.5 9h9M7.5 12.5h9M7.5 16h5" /></svg>
           <span>Inventory</span><small>{character.inventoryCards.length}</small>
         </button>
-        <div className="actions">
-          <button className="primary" onClick={addCharacter}>＋ New character</button>
-          <button onClick={duplicateCharacter}>Duplicate</button>
-          <button className="danger" onClick={deleteCharacter}>Delete</button>
-        </div>
+        <button type="button" className="inventory-trigger" onClick={() => setJournalOpen(true)} aria-label="Open journal">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h11.5A1.5 1.5 0 0 1 19 5v14a1.5 1.5 0 0 1-1.5 1.5H6zM6 3.5v17M9.8 8h5.4M9.8 11.5h5.4M9.8 15h3.4" /></svg>
+          <span>Journal</span><small>{journalPageCount}</small>
+        </button>
       </div>
     </div>
 
@@ -892,10 +932,7 @@ export default function App() {
                 <button type="button" className={character.gold.chest ? 'gold-token marked' : 'gold-token'}
                   aria-pressed={character.gold.chest} aria-label="Chest of gold"
                   onClick={() => update({ gold: { ...character.gold, chest: !character.gold.chest } })}>
-                  <svg viewBox="0 0 40 34" aria-hidden="true">
-                    <path d="M4 13h32v17H4zM3 10h34v6H3zM8 10V6h24v4M16 17h8v6h-8zM8 16v12m24-12v12" />
-                    <path d="M4 13 9 17h22l5-4M20 4v4" />
-                  </svg>
+                  <ChestIcon />
                 </button>
               </div>
             </div>
@@ -946,6 +983,9 @@ export default function App() {
         </div>
       </div>
     </div>
+
+    {journalOpen && <JournalDrawer characterName={character.name} journal={character.journal}
+      onChange={(journal) => update({ journal })} onClose={() => setJournalOpen(false)} />}
 
     {levelUpOpen && <LevelUpDrawer characterName={character.name} level={character.level} progress={character.levelUp}
       onChange={(levelUp) => update({ levelUp })} onClose={() => setLevelUpOpen(false)} />}
@@ -1282,6 +1322,7 @@ function isCharacter(value: unknown): value is Character {
     Array.isArray(item.hp) && item.hp.every((mark) => typeof mark === 'boolean') &&
     (item.hpSlots === undefined || (typeof item.hpSlots === 'number' && Number.isInteger(item.hpSlots))) &&
     (item.levelUp === undefined || (record(item.levelUp) && ['tier2', 'tier3', 'tier4'].every((key) => record(item.levelUp?.[key as keyof LevelUpProgress])))) &&
+    (item.journal === undefined || record(item.journal)) &&
     (item.hpSolid === undefined || (Array.isArray(item.hpSolid) && item.hpSolid.every((mark) => typeof mark === 'boolean'))) &&
     Array.isArray(item.stress) && item.stress.every((mark) => typeof mark === 'boolean') &&
     (item.stressSolid === undefined || (Array.isArray(item.stressSolid) && item.stressSolid.every((mark) => typeof mark === 'boolean'))) &&

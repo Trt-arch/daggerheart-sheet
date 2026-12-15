@@ -39,7 +39,11 @@ jobs:
 
       - name: Install production dependencies
         working-directory: production
-        run: npm install
+        run: |
+          # main has no lockfile, so npm would float to brand-new releases (a broken @babel/helpers range
+          # failed the build once). Reuse the pinned versions from experimental's lockfile.
+          if [ ! -f package-lock.json ]; then cp ../experimental/package-lock.json .; fi
+          npm install
 
       - name: Build production site
         working-directory: production

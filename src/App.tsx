@@ -34,7 +34,7 @@ type BaseCardCatalog = {
 };
 type InventoryCardLocation = 'inventory' | 'vault' | 'trash';
 type InventoryCard = {
-  id: string; kind: InventoryCardKind; location: InventoryCardLocation; name: string; subtitle: string; description;
+  id: string; kind: InventoryCardKind; location: InventoryCardLocation; name: string; subtitle: string; description: string;
   feature: string; traitRange: string; damage: string; quantity: string; equipped: boolean;
   catalogId?: string; catalogCategory?: BaseCardCategory; catalogFeatures?: CardFeature[];
   catalogSections?: CardSection[]; catalogDetails?: BaseCardDetail[]; catalogSource?: BaseCardSource;

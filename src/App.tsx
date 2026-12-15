@@ -9,6 +9,7 @@ import { emptyJournal, normalizeJournal, type Journal } from './journal';
 import './pinnedCards.css';
 import './badges.css';
 import './confirmButton.css';
+import './readability.css';
 import { emptyLevelUpProgress, normalizeLevelUpProgress, type LevelUpProgress } from './levelUp';
 
 type Trait = 'Agility' | 'Strength' | 'Finesse' | 'Instinct' | 'Presence' | 'Knowledge';

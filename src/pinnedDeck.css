@@ -1,0 +1,31 @@
+/* Pinned cards: every card is shown in full, in a grid you can rearrange by dragging. */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); border: 0; white-space: nowrap; }
+.pinned-deck { display: grid; gap: 10px; }
+.pinned-deck-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.pinned-hint { color: var(--muted); font-size: 11.5px; }
+.pinned-group-toggle {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 11px;
+  color: #d4dae3; font-size: 11.5px; font-weight: 700;
+}
+.pinned-group-toggle svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.pinned-group-toggle.on { color: #fff0d5; border-color: #c6a873; background: #3a3326; }
+.pinned-group { display: grid; gap: 8px; margin-top: 6px; }
+.pinned-group h4 {
+  display: flex; align-items: center; gap: 8px; margin: 4px 0 0; color: #e2c78f;
+  font-size: 11px; letter-spacing: .14em; text-transform: uppercase;
+}
+.pinned-group h4::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, #806d4d88, transparent); }
+.pinned-group h4 small { padding: 1px 7px; color: #cdb88d; border: 1px solid #5a4d33; border-radius: 9px; font-size: 10px; letter-spacing: 0; }
+.pinned-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+  align-items: start; gap: 14px; padding: 8px 2px 4px;
+}
+.pinned-card { gap: 8px; padding: 10px; cursor: grab; -webkit-user-select: none; user-select: none; }
+.pinned-card:active { cursor: grabbing; }
+.pinned-card:focus-visible { outline: 2px solid #d3b47b; outline-offset: 3px; }
+.pinned-card .inventory-card-content { gap: 6px; }
+.pinned-card.dragging { opacity: .4; transform: scale(.97) !important; box-shadow: none !important; filter: none !important; }
+.pinned-card.drop-target { outline: 2px dashed #e2c78f; outline-offset: 4px; transform: scale(1.03) !important; }
+.pinned-card .inventory-card-catalog-title {
+  color: #f1e5d1; font-family: Georgia, "Times New Roman", serif; font-size: 18px; letter-spacing: .015em; line-height: 1.2; text-transform: none;
+}

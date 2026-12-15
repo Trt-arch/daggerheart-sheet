@@ -3,6 +3,7 @@ import './styles.css';
 import './characterMenu.css';
 import LevelUpDrawer from './LevelUpDrawer';
 import ConfirmButton from './ConfirmButton';
+import PinnedDeck from './PinnedDeck';
 import JournalDrawer from './JournalDrawer';
 import { BagIcon, ChestIcon, CoinsIcon } from './GoldIcons';
 import { emptyJournal, normalizeJournal, type Journal } from './journal';
@@ -65,6 +66,8 @@ type Character = {
   classFeature: string; primaryWeapon: Weapon; secondaryWeapon: Weapon;
   armor: { name: string; thresholds: string; score: string; feature: string };
   inventory: string[]; inventoryWeapons: Weapon[]; inventoryCards: InventoryCard[]; levelUp: LevelUpProgress; journal: Journal;
+  /** Order of the pinned cards on the sheet (card ids), and whether they are grouped by type. */
+  pinnedOrder: string[]; pinnedGrouped: boolean;
 };
 type Store = { version: 1; activeId: string; characters: Character[] };
 
@@ -246,7 +249,7 @@ function newCharacter(name = 'Unnamed character'): Character {
     gold: { handfuls: Array(10).fill(false), bags: Array(10).fill(false), chest: false }, classFeature: '',
     primaryWeapon: emptyWeapon(), secondaryWeapon: emptyWeapon(),
     armor: { name: '', thresholds: '', score: '', feature: '' },
-    inventory: Array(5).fill(''), inventoryWeapons: [emptyWeapon(), emptyWeapon()], inventoryCards: [], levelUp: emptyLevelUpProgress(), journal: emptyJournal(),
+    inventory: Array(5).fill(''), inventoryWeapons: [emptyWeapon(), emptyWeapon()], inventoryCards: [], levelUp: emptyLevelUpProgress(), journal: emptyJournal(), pinnedOrder: [], pinnedGrouped: false,
   };
 }
 
@@ -273,6 +276,8 @@ function loadStore(): Store {
       stressSolid: Array.from({ length: 12 }, (_, index) => item.stressSolid?.[index] ?? false),
       levelUp: normalizeLevelUpProgress(item.levelUp),
       journal: normalizeJournal(item.journal),
+      pinnedOrder: Array.isArray(item.pinnedOrder) ? item.pinnedOrder.filter((id): id is string => typeof id === 'string') : [],
+      pinnedGrouped: item.pinnedGrouped === true,
       gold: {
         ...item.gold,
         handfuls: Array.from({ length: 10 }, (_, index) => item.gold.handfuls[index] ?? false),
@@ -520,7 +525,6 @@ export default function App() {
   const [inventoryOpen, setInventoryOpen] = useState(false);
   const [inventoryView, setInventoryView] = useState<'inventory' | 'catalog' | 'vault' | 'trash'>('inventory');
   const [editingCardId, setEditingCardId] = useState<string | null>(null);
-  const [expandedPinnedId, setExpandedPinnedId] = useState<string | null>(null);
   const [customCardMenuOpen, setCustomCardMenuOpen] = useState(false);
   const [inventoryFilter, setInventoryFilter] = useState<'all' | InventoryCardKind>('all');
   const [catalogFilter, setCatalogFilter] = useState<'all' | BaseCardCategory>('all');
@@ -536,7 +540,13 @@ export default function App() {
     vault: character.inventoryCards.filter((card) => card.location === 'vault').length,
     trash: character.inventoryCards.filter((card) => card.location === 'trash').length,
   }), [character.inventoryCards]);
-  const pinnedCards = character.inventoryCards.filter((card) => card.pinned && (card.location ?? 'inventory') === 'inventory');
+  const pinnedCards = useMemo(() => {
+    const pinned = character.inventoryCards.filter((card) => card.pinned && (card.location ?? 'inventory') === 'inventory');
+    const rank = new Map(character.pinnedOrder.map((id, index) => [id, index]));
+    // Cards missing from the saved order (newly pinned) go to the end, in inventory order.
+    return pinned.map((card, index) => ({ card, index })).sort((a, b) =>
+      (rank.get(a.card.id) ?? Infinity) - (rank.get(b.card.id) ?? Infinity) || a.index - b.index).map((entry) => entry.card);
+  }, [character.inventoryCards, character.pinnedOrder]);
   const visibleInventoryCards = character.inventoryCards.filter((card) =>
     (card.location ?? 'inventory') === inventoryView &&
     (inventoryFilter === 'all' || card.kind === inventoryFilter));
@@ -769,6 +779,8 @@ export default function App() {
         stressSolid: Array.from({ length: 12 }, (_, index) => item.stressSolid?.[index] ?? false),
         levelUp: normalizeLevelUpProgress(item.levelUp),
         journal: normalizeJournal(item.journal),
+      pinnedOrder: Array.isArray(item.pinnedOrder) ? item.pinnedOrder.filter((id): id is string => typeof id === 'string') : [],
+      pinnedGrouped: item.pinnedGrouped === true,
         traitMarks: Object.fromEntries(TRAITS.map((trait) => [trait, item.traitMarks?.[trait] ?? false])) as Record<Trait, boolean>,
         gold: {
           ...item.gold,
@@ -976,24 +988,13 @@ export default function App() {
               <p className="pinned-empty">Pin cards from your inventory (the pin button on a card) to keep them in view here.
                 {' '}<button type="button" className="pinned-open" onClick={() => setInventoryOpen(true)}>Open inventory</button></p>
             ) : (
-              <div className="pinned-grid">
-                {pinnedCards.map((card) => {
-                  const expanded = expandedPinnedId === card.id;
-                  const toggle = () => setExpandedPinnedId(expanded ? null : card.id);
-                  return <article className={'inventory-card inventory-card-' + card.kind + (card.catalogId ? ' inventory-card-catalog' : '') + ' pinned-card' + (expanded ? ' expanded' : '')}
-                    key={card.id} role="button" tabIndex={0} aria-expanded={expanded} aria-label={card.name + (expanded ? ' (click to collapse)' : ' (click to read the full card)')}
-                    onClick={toggle} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); toggle(); } }}>
-                    <div className="inventory-card-top">
-                      <span className="inventory-card-type">{cardTypeLabelFor(card)}</span>
-                      <button type="button" className="inventory-card-action pin active" aria-label={'Unpin ' + card.name} title="Unpin from sheet"
-                        onClick={(event) => { event.stopPropagation(); updateInventoryCard(card.id, { pinned: false }); }}>
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6M10 4v5l-3 4h10l-3-4V4M12 13v7" /></svg>
-                      </button>
-                    </div>
-                    <CardFace card={card} />
-                  </article>;
-                })}
-              </div>
+              <PinnedDeck cards={pinnedCards} grouped={character.pinnedGrouped}
+                onGroupedChange={(pinnedGrouped) => update({ pinnedGrouped })}
+                onReorder={(pinnedOrder) => update({ pinnedOrder })}
+                onUnpin={(card) => updateInventoryCard(card.id, { pinned: false })}
+                typeLabel={cardTypeLabelFor}
+                className={(card) => 'inventory-card inventory-card-' + card.kind + (card.catalogId ? ' inventory-card-catalog' : '')}
+                renderCard={(card) => <CardFace card={card} />} />
             )}
           </Section>
 

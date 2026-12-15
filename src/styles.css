@@ -1040,3 +1040,188 @@ input[type="number"]::-webkit-outer-spin-button {
   .trait-emblem input { top: 14px; height: 35px; min-height: 35px; font-size: 16px; }
   .trait-moves { min-height: 33px; font-size: 7px; }
 }
+
+
+/* Hope is centered as a compact, balanced block. */
+.hope-content {
+  display: grid;
+  justify-items: center;
+  gap: 15px;
+  width: 100%;
+  padding: 4px 0 2px;
+}
+.hope-marks {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: 100%;
+}
+.hope-label {
+  color: var(--gold-bright);
+  font-size: 10px;
+  line-height: 1;
+  font-weight: 850;
+  letter-spacing: .14em;
+  text-align: center;
+  text-transform: uppercase;
+}
+.hope-marks .track-wrap {
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  margin: 0;
+}
+.hope-marks .track-title { display: none; }
+.hope-marks .track {
+  justify-content: center;
+  gap: 9px;
+}
+.hope-marks .track-diamond button {
+  width: 22px;
+  height: 22px;
+  flex-basis: 22px;
+}
+.hope-feature {
+  width: min(100%, 520px);
+  margin: 0 auto;
+}
+.hope-feature .field {
+  align-items: stretch;
+}
+.hope-feature .field > span {
+  width: 100%;
+  color: var(--gold-bright);
+  text-align: center;
+  font-size: 10px;
+  letter-spacing: .13em;
+}
+.hope-feature textarea {
+  min-height: 64px;
+  text-align: center;
+}
+
+/* Gold: 10 hand tokens, 10 money bags, and one larger chest token. */
+.gold-tracks {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 66px;
+  align-items: end;
+  gap: 8px;
+  width: 100%;
+}
+.gold-tracks .track-wrap {
+  min-width: 0;
+  width: 100%;
+  margin: 4px 0;
+  gap: 8px;
+}
+.gold-tracks .track-title {
+  justify-content: center;
+}
+.gold-tracks .track-title > span {
+  color: #d9dce1;
+  font-size: 9px;
+  letter-spacing: .06em;
+  text-align: center;
+}
+.gold-tracks .track-hand,
+.gold-tracks .track-bag {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  justify-items: center;
+  gap: 6px 3px;
+}
+.gold-tracks .track-hand button,
+.gold-tracks .track-bag button {
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  min-width: 27px;
+  min-height: 27px;
+  flex: initial;
+  padding: 2px;
+  border: 1px solid #737d8b;
+  border-radius: 5px;
+  background: #191e25;
+}
+.gold-tracks .track-hand button svg,
+.gold-tracks .track-bag button svg {
+  display: block;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: #c8ced7;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.gold-tracks .track-hand button.marked,
+.gold-tracks .track-bag button.marked {
+  border-color: #e3c48b;
+  background: linear-gradient(145deg, #5f4d31, #30281d);
+  box-shadow: inset 0 0 0 1px #d3b47b66;
+}
+.gold-tracks .track-hand button.marked svg,
+.gold-tracks .track-bag button.marked svg { stroke: #f3d99f; }
+.gold-chest {
+  display: grid;
+  justify-items: center;
+  align-content: end;
+  gap: 8px;
+  min-width: 0;
+  padding-bottom: 4px;
+}
+.gold-chest > span {
+  color: #d9dce1;
+  font-size: 8px;
+  line-height: 1.1;
+  font-weight: 800;
+  letter-spacing: .06em;
+  text-align: center;
+  text-transform: uppercase;
+}
+.gold-token {
+  display: grid;
+  place-items: center;
+  width: 55px;
+  height: 43px;
+  min-height: 43px;
+  padding: 4px;
+  border: 1px solid #737d8b;
+  border-radius: 6px;
+  background: #191e25;
+}
+.gold-token svg {
+  display: block;
+  width: 44px;
+  height: 34px;
+  fill: none;
+  stroke: #c8ced7;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.gold-token.marked {
+  border-color: #e3c48b;
+  background: linear-gradient(145deg, #5f4d31, #30281d);
+  box-shadow: inset 0 0 0 1px #d3b47b66;
+}
+.gold-token.marked svg { stroke: #f3d99f; }
+
+@media (max-width: 760px) {
+  .hope-content { gap: 12px; }
+  .hope-marks .track { gap: 7px; }
+  .hope-feature { width: 100%; }
+  .gold-tracks {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 58px;
+    gap: 5px;
+  }
+  .gold-tracks .track-hand,
+  .gold-tracks .track-bag { gap: 4px 2px; }
+  .gold-tracks .track-hand button,
+  .gold-tracks .track-bag button { width: 22px; height: 24px; min-width: 22px; min-height: 24px; }
+  .gold-tracks .track-hand button svg,
+  .gold-tracks .track-bag button svg { width: 19px; height: 20px; }
+  .gold-token { width: 49px; height: 39px; min-height: 39px; }
+  .gold-token svg { width: 39px; height: 29px; }
+}

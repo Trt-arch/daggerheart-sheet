@@ -433,23 +433,21 @@ function Track({ label, values, onChange, shape = 'square' }: {
   </div>;
 }
 
-function ResourceTrack({ label, values, solid, onChange, onSolidChange, slots, rightContent }: {
+function ResourceTrack({ label, values, solid, onChange, onSolidChange }: {
   label: string;
   values: boolean[];
   solid: boolean[];
   onChange: (values: boolean[]) => void;
   onSolidChange: (values: boolean[]) => void;
-  slots?: number;
-  rightContent?: ReactNode;
 }) {
-  const visibleSlots = slots ?? values.length;
+  const visibleSlots = values.length;
   const toggleMark = (index: number) =>
     onChange(values.map((value, i) => i === index ? !value : value));
   const toggleOutline = (index: number) =>
     onSolidChange(solid.map((value, i) => i === index ? !value : value));
 
   return <div className="resource-track-row">
-    <div className="resource-track-label">{label && <span>{label}</span>}{rightContent}</div>
+    <div className="resource-track-label">{label && <span>{label}</span>}</div>
     <div
       className="resource-track-cells"
       style={{ gridTemplateColumns: `repeat(${visibleSlots}, minmax(0, 1fr))` }}
@@ -559,7 +557,7 @@ function WeaponEditor({ title, weapon, onChange, showFlags = false }: {
 export default function App() {
   const [store, setStore] = useState<Store>(() => loadStore());
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'error'>('saved');
-  const [tab, setTab] = useState<'core' | 'gear'>('core');
+  const [tab, setTab] = useState<'core' | 'gear' | 'levelup'>('core');
   const [inventoryOpen, setInventoryOpen] = useState(false);
   const [inventoryView, setInventoryView] = useState<'inventory' | 'catalog' | 'vault' | 'trash'>('inventory');
   const [editingCardId, setEditingCardId] = useState<string | null>(null);
@@ -648,6 +646,51 @@ export default function App() {
   const update = (patch: Partial<Character>) => setStore((current) => ({
     ...current, characters: current.characters.map((item) => item.id === current.activeId ? { ...item, ...patch } : item),
   }));
+  const updateLevelUpTier = (tier: LevelUpTierKey, patch: Partial<LevelUpTierProgress>) => {
+    const progress = character.levelUp ?? emptyLevelUpProgress();
+    update({ levelUp: { ...progress, [tier]: { ...progress[tier], ...patch } } });
+  };
+  const levelUpOptionCrossedOut = (tier: LevelUpTierKey, optionId: string) => {
+    const own = character.levelUp[tier];
+    if (optionId === 'multiclass' && own.selectedOptions.includes('subclass-upgrade')) return true;
+    if (optionId === 'subclass-upgrade' && own.selectedOptions.includes('multiclass')) return true;
+    if (optionId === 'multiclass' && (tier === 'tier3' || tier === 'tier4')) {
+      const otherTier = tier === 'tier3' ? 'tier4' : 'tier3';
+      return character.levelUp[otherTier].selectedOptions.includes('multiclass');
+    }
+    return false;
+  };
+  const toggleLevelUpOption = (tier: LevelUpTierKey, optionId: string) => {
+    const progress = character.levelUp[tier];
+    const selected = progress.selectedOptions.includes(optionId);
+    if (!selected && (progress.selectedOptions.length >= 2 || levelUpOptionCrossedOut(tier, optionId))) return;
+    const nextOptions = selected
+      ? progress.selectedOptions.filter((id) => id !== optionId)
+      : [...progress.selectedOptions, optionId];
+    const nextLevelUp: LevelUpProgress = {
+      ...character.levelUp,
+      [tier]: { ...progress, selectedOptions: nextOptions },
+    };
+    if (optionId === 'multiclass' && !selected) {
+      const otherTier = tier === 'tier3' ? 'tier4' : tier === 'tier4' ? 'tier3' : null;
+      if (otherTier) {
+        nextLevelUp[otherTier] = {
+          ...nextLevelUp[otherTier],
+          selectedOptions: nextLevelUp[otherTier].selectedOptions.filter((id) => id !== 'multiclass'),
+        };
+      }
+    }
+    update({ levelUp: nextLevelUp });
+  };
+  const clearTraitMarksForTier = (tier: LevelUpTierKey) => {
+    update({
+      traitMarks: Object.fromEntries(TRAITS.map((trait) => [trait, false])) as Record<Trait, boolean>,
+      levelUp: {
+        ...character.levelUp,
+        [tier]: { ...character.levelUp[tier], traitMarksCleared: true },
+      },
+    });
+  };
   const updateTrait = (trait: Trait, value: string) => update({ traits: { ...character.traits, [trait]: value } });
   const toggleTraitMark = (trait: Trait) => update({ traitMarks: { ...character.traitMarks, [trait]: !character.traitMarks[trait] } });
   const updateWeapon = (key: 'primaryWeapon' | 'secondaryWeapon', value: Weapon) =>
@@ -890,19 +933,6 @@ export default function App() {
               label="HEALTH"
               values={character.hp}
               solid={character.hpSolid}
-              slots={character.hpSlots}
-              rightContent={
-                <select
-                  className="health-capacity-select"
-                  aria-label="Maximum Health boxes"
-                  title="Choose the character's maximum hit points"
-                  value={character.hpSlots}
-                  onChange={(event) => update({ hpSlots: Number(event.target.value) })}
-                >
-                  {Array.from({ length: 12 }, (_, index) => index + 1).map((count) =>
-                    <option value={count} key={count}>{count}</option>)}
-                </select>
-              }
               onChange={(v) => update({ hp: v })}
               onSolidChange={(v) => update({ hpSolid: v })}
             />

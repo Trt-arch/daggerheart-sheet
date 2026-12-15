@@ -2612,3 +2612,201 @@ input[type="number"]::-webkit-outer-spin-button {
     flex-direction: column;
   }
 }
+
+
+/* Align custom-card dropdown choices to one consistent left edge. */
+.custom-card-menu > button {
+  justify-content: flex-start !important;
+  text-align: left !important;
+  padding-left: 9px;
+}
+.custom-card-menu-symbol {
+  flex: 0 0 26px;
+  width: 26px;
+  height: 26px;
+  margin: 0;
+}
+.custom-card-menu > button > span:last-child {
+  flex: 1 1 auto;
+  text-align: left;
+}
+
+/* Maximum HP belongs beside the Health track, not in the character toolbar. */
+.health-capacity-select {
+  width: 37px;
+  min-width: 37px;
+  height: 23px;
+  min-height: 23px;
+  margin-left: 1px;
+  padding: 1px 3px;
+  border: 1px solid #626c79;
+  border-radius: 5px;
+  color: #f0e5d2;
+  background: #1d232b;
+  font-size: 9px;
+  font-weight: 850;
+  line-height: 1;
+  text-align: center;
+  cursor: pointer;
+}
+.health-capacity-select:hover,
+.health-capacity-select:focus-visible {
+  border-color: #d8b77d;
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(216,183,125,.15);
+}
+.resource-track-label {
+  flex: 0 0 104px;
+}
+.resource-track-label > span {
+  flex: 0 0 auto;
+}
+.resource-track-label:has(.health-capacity-select) {
+  gap: 5px;
+}
+
+/* Artwork-first card face: illustration is the focal point; identity is layered over it. */
+.inventory-card-content.has-custom-artwork {
+  gap: 9px;
+}
+.inventory-card-art-frame {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid #6d604b;
+  border-radius: 8px;
+  background: #10141a;
+  box-shadow:
+    inset 0 0 0 2px rgba(255,255,255,.045),
+    0 8px 18px rgba(0,0,0,.28);
+}
+.inventory-card-art {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  max-height: 340px;
+  min-height: 220px;
+  object-fit: cover;
+  object-position: center 38%;
+  border: 0;
+  border-radius: 0;
+  background: #10141a;
+  transition: transform .35s ease, filter .35s ease;
+}
+.inventory-card-art-frame::after {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  content: "";
+  pointer-events: none;
+  background:
+    linear-gradient(180deg,
+      rgba(7,10,15,.16) 0%,
+      rgba(7,10,15,0) 35%,
+      rgba(7,10,15,.16) 52%,
+      rgba(7,10,15,.93) 100%);
+}
+.inventory-card-art-heading {
+  position: absolute;
+  z-index: 2;
+  inset: auto 0 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 28px 12px 13px;
+  color: #fff5e2;
+  text-shadow: 0 2px 5px rgba(0,0,0,.9);
+}
+.inventory-card-art-category {
+  display: inline-flex;
+  align-items: center;
+  min-height: 19px;
+  padding: 3px 7px;
+  border: 1px solid rgba(226,200,151,.7);
+  border-radius: 4px;
+  color: #f2dfb8;
+  background: rgba(22,24,29,.8);
+  font-size: 8px;
+  font-weight: 950;
+  letter-spacing: .13em;
+  line-height: 1;
+  text-shadow: none;
+}
+.inventory-card-art-heading h3 {
+  width: 100%;
+  margin: 0;
+  color: #fff6e8;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(17px, 2vw, 23px);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: .01em;
+  overflow-wrap: anywhere;
+}
+.inventory-card-art-subtitle {
+  max-width: 100%;
+  color: #e3d3b3;
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: .09em;
+  line-height: 1.35;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.inventory-card-content.has-custom-artwork .base-card-detail {
+  padding: 5px 7px;
+  border: 1px solid #3e4855;
+  border-radius: 5px;
+  background: rgba(255,255,255,.025);
+}
+.inventory-card-content.has-custom-artwork .base-card-description,
+.inventory-card-content.has-custom-artwork .base-card-feature {
+  padding-left: 10px;
+  padding-right: 10px;
+}
+.inventory-card-content.has-custom-artwork .base-card-description {
+  padding-top: 8px;
+  padding-bottom: 9px;
+  border: 1px solid #444b56;
+  border-radius: 6px;
+  background: #151a21;
+}
+.inventory-card-content.has-custom-artwork .base-card-feature {
+  border-left-width: 3px;
+}
+.inventory-card-content.has-custom-artwork .base-card-tier {
+  margin-top: 2px;
+  padding: 9px;
+  border: 1px solid #4b5059;
+  border-radius: 7px;
+  background: rgba(9,12,17,.25);
+}
+.inventory-card-content.has-custom-artwork .base-card-tier h5 {
+  font-size: 9px;
+  letter-spacing: .16em;
+}
+.inventory-card-content.has-custom-artwork .base-card-source {
+  padding-top: 8px;
+  border-top: 1px solid #414852;
+}
+.inventory-card:hover .inventory-card-art {
+  transform: scale(1.025);
+  filter: saturate(1.06) contrast(1.04);
+}
+@media (prefers-reduced-motion: reduce) {
+  .inventory-card-art,
+  .inventory-card-art-frame {
+    transition: none !important;
+  }
+}
+@media (max-width: 760px) {
+  .resource-track-label:has(.health-capacity-select) {
+    flex-basis: 104px;
+  }
+  .inventory-card-art {
+    min-height: 205px;
+    max-height: 300px;
+  }
+}

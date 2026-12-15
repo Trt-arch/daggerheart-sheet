@@ -1,0 +1,28 @@
+From 0ecead30076c01622d515ef27f32d40b98c92fae Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 15 Dec 2026 04:17:59 +0000
+Subject: [PATCH] Level up: left-align checkboxes so every row's boxes and text
+ line up
+
+---
+ src/levelUpDrawer.css | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/src/levelUpDrawer.css b/src/levelUpDrawer.css
+index 61e292a..6f7644d 100644
+--- a/src/levelUpDrawer.css
++++ b/src/levelUpDrawer.css
+@@ -64,8 +64,8 @@
+   align-items: start;
+   gap: 12px;
+ }
+-/* Box column fits three boxes; fewer boxes sit against the text, like the printed sheet. */
+-.lu-boxes { display: flex; justify-content: flex-end; gap: 4px; }
++/* Fixed-width box column: every row's first box starts on the same line, and the text lines up too. */
++.lu-boxes { display: flex; justify-content: flex-start; gap: 4px; }
+ .lu-boxes input {
+   appearance: none;
+   display: grid;
+-- 
+2.43.0
+

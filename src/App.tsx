@@ -4,7 +4,7 @@ type Trait = 'Agility' | 'Strength' | 'Finesse' | 'Instinct' | 'Presence' | 'Kno
 type Weapon = { name: string; traitRange: string; damage: string; feature: string; primary: boolean; secondary: boolean };
 type Character = {
   id: string; name: string; pronouns: string; heritage: string; classSubclass: string; level: string; evasion: string; armorValue: string;
-  traits: Record<Trait, string>; armorMarks: boolean[]; proficiency: boolean[];
+  traits: Record<Trait, string>; traitMarks: Record<Trait, boolean>; armorMarks: boolean[]; proficiency: boolean[];
   thresholds: { minor: string; major: string; severe: string };
   hp: boolean[]; hpSolid: boolean[]; hpSlots: number; stress: boolean[]; stressSolid: boolean[]; hope: boolean[]; hopeFeature: string;
   experiences: { name: string; modifier: string }[];
@@ -32,6 +32,7 @@ function newCharacter(name = 'Unnamed character'): Character {
     id: crypto.randomUUID(), name, pronouns: '', heritage: '', classSubclass: '',
     level: '', evasion: '', armorValue: '',
     traits: { Agility: '', Strength: '', Finesse: '', Instinct: '', Presence: '', Knowledge: '' },
+    traitMarks: { Agility: false, Strength: false, Finesse: false, Instinct: false, Presence: false, Knowledge: false },
     armorMarks: Array(12).fill(false), proficiency: Array(6).fill(false),
     thresholds: { minor: '', major: '', severe: '' },
     hp: Array(12).fill(false), hpSolid: Array(12).fill(false), hpSlots: 12,
@@ -57,6 +58,7 @@ function loadStore(): Store {
     if (parsed.version !== 1 || !Array.isArray(parsed.characters) || !parsed.characters.length) return freshStore();
     const characters = parsed.characters.filter(isCharacter).map((item) => ({
       ...item,
+      traitMarks: Object.fromEntries(TRAITS.map((trait) => [trait, item.traitMarks?.[trait] ?? false])) as Record<Trait, boolean>,
       armorMarks: Array.from({ length: 12 }, (_, index) => item.armorMarks[index] ?? false),
       hp: Array.from({ length: 12 }, (_, index) => item.hp[index] ?? false),
       hpSolid: Array.from({ length: 12 }, (_, index) => item.hpSolid?.[index] ?? false),
@@ -134,7 +136,7 @@ function ResourceTrack({ label, values, solid, onChange, onSolidChange, slots }:
     <div className="resource-track-label"><span>{label}</span></div>
     <div
       className="resource-track-cells"
-      style={{ gridTemplateColumns: `repeat(${visibleSlots}, var(--resource-cell-width))` }}
+      style={{ gridTemplateColumns: `repeat(${visibleSlots}, minmax(0, 1fr))` }}
     >
       {Array.from({ length: visibleSlots }, (_, index) => {
         const marked = values[index] ?? false;
@@ -255,6 +257,7 @@ export default function App() {
     ...current, characters: current.characters.map((item) => item.id === current.activeId ? { ...item, ...patch } : item),
   }));
   const updateTrait = (trait: Trait, value: string) => update({ traits: { ...character.traits, [trait]: value } });
+  const toggleTraitMark = (trait: Trait) => update({ traitMarks: { ...character.traitMarks, [trait]: !character.traitMarks[trait] } });
   const updateWeapon = (key: 'primaryWeapon' | 'secondaryWeapon', value: Weapon) =>
     update(key === 'primaryWeapon' ? { primaryWeapon: value } : { secondaryWeapon: value });
 
@@ -294,6 +297,7 @@ export default function App() {
         hpSlots: Math.min(12, Math.max(1, Number.isInteger(item.hpSlots) ? item.hpSlots! : 12)),
         stress: Array.from({ length: 12 }, (_, index) => item.stress[index] ?? false),
         stressSolid: Array.from({ length: 12 }, (_, index) => item.stressSolid?.[index] ?? false),
+        traitMarks: Object.fromEntries(TRAITS.map((trait) => [trait, item.traitMarks?.[trait] ?? false])) as Record<Trait, boolean>,
       }));
       setStore((current) => ({ ...current, activeId: copies[0].id, characters: [...current.characters, ...copies] }));
       window.alert(`Imported ${copies.length} character(s).`);
@@ -355,18 +359,49 @@ export default function App() {
         <Field label="Level" value={character.level} type="number" onChange={(v) => update({ level: v })} className="level" />
       </div>
 
-      <div className="columns">
-        <div className={`column ${tab === 'gear' ? 'mobile-hide' : ''}`}>
+      <div className="character-overview">
+        <div className="overview-defenses">
           <div className="defenses">
             <StatWidget label="Evasion" value={character.evasion} onChange={(v) => update({ evasion: v })} kind="evasion" />
             <StatWidget label="Armor" value={character.armorValue} onChange={(v) => update({ armorValue: v })} kind="armor" />
             <Track label="Armor marks" values={character.armorMarks} onChange={(v) => update({ armorMarks: v })} shape="shield" />
           </div>
-          <Section title="Traits"><div className="traits">
+        </div>
+        <Section title="Traits">
+          <div className="traits">
             {TRAITS.map((trait) => <div className="trait" key={trait}>
-              <span>{trait}</span><input aria-label={trait} value={character.traits[trait]} onChange={(e) => updateTrait(trait, e.target.value)} />
-              <small>{MOVES[trait]}</small></div>)}
-          </div></Section>
+              <div className="trait-banner">
+                <span>{trait.toUpperCase()}</span>
+                <button
+                  type="button"
+                  className={`trait-check ${character.traitMarks[trait] ? 'checked' : ''}`}
+                  aria-pressed={character.traitMarks[trait]}
+                  aria-label={`Mark ${trait}`}
+                  onClick={() => toggleTraitMark(trait)}
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="12" cy="12" r="10.2" />
+                    {character.traitMarks[trait] && <path d="m6.5 12.2 3.5 3.4 7.6-7.4" />}
+                  </svg>
+                </button>
+              </div>
+              <div className="trait-emblem">
+                <svg viewBox="0 0 100 86" aria-hidden="true">
+                  <path className="trait-emblem-outer" d="M7 5H93V58L50 81 7 58Z" />
+                  <path className="trait-emblem-inner" d="M14 11H86V54L50 73 14 54Z" />
+                </svg>
+                <input aria-label={`${trait} modifier`} value={character.traits[trait]} onChange={(event) => updateTrait(trait, event.target.value)} />
+              </div>
+              <div className="trait-moves">
+                {MOVES[trait].split(' · ').map((move) => <span key={move}>{move}</span>)}
+              </div>
+            </div>)}
+          </div>
+        </Section>
+      </div>
+
+      <div className="columns">
+        <div className={`column ${tab === 'gear' ? 'mobile-hide' : ''}`}>
           <Section title="Damage & health">
             <DamageThresholds thresholds={character.thresholds}
               onChange={(key, value) => update({ thresholds: { ...character.thresholds, [key]: value } })} />
@@ -447,6 +482,7 @@ function isCharacter(value: unknown): value is Character {
     typeof item.classSubclass === 'string' && typeof item.level === 'string' &&
     typeof item.evasion === 'string' && typeof item.armorValue === 'string' &&
     record(item.traits) && traitNames.every((trait) => typeof item.traits?.[trait] === 'string') &&
+    (item.traitMarks === undefined || (record(item.traitMarks) && traitNames.every((trait) => typeof item.traitMarks?.[trait] === 'boolean'))) &&
     Array.isArray(item.armorMarks) && item.armorMarks.every((mark) => typeof mark === 'boolean') &&
     Array.isArray(item.proficiency) && item.proficiency.every((mark) => typeof mark === 'boolean') &&
     record(item.thresholds) && typeof item.thresholds.minor === 'string' &&

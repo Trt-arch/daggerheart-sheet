@@ -351,7 +351,6 @@ footer { display: flex; justify-content: space-between; gap: 12px; padding: 12px
   .resource-track-row { gap: 7px; }
   .resource-track-label { flex-basis: 88px; gap: 5px; }
   .resource-track-label > span { font-size: 8px; }
-  .resource-track-capacity { width: 36px; min-height: 22px; font-size: 9px; }
   .resource-track-cells { gap: 3px; }
   .resource-cell {
     width: 19px;
@@ -462,7 +461,6 @@ input[type="number"]::-webkit-outer-spin-button {
     justify-content: space-between;
     gap: 8px;
   }
-  .hp-capacity-control select { min-height: 28px; }
 }
 
 
@@ -2601,10 +2599,6 @@ input[type="number"]::-webkit-outer-spin-button {
 .resource-track-label > span {
   flex: 0 0 auto;
 }
-.resource-track-label:has(.health-capacity-select) {
-  gap: 5px;
-}
-
 /* Artwork-first card face: illustration is the focal point; identity is layered over it. */
 .inventory-card-content.has-custom-artwork {
   gap: 9px;
@@ -2742,9 +2736,6 @@ input[type="number"]::-webkit-outer-spin-button {
   }
 }
 @media (max-width: 760px) {
-  .resource-track-label:has(.health-capacity-select) {
-    flex-basis: 104px;
-  }
   .inventory-card-art {
     min-height: 205px;
     max-height: 300px;

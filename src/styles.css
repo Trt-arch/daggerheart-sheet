@@ -2364,3 +2364,251 @@ input[type="number"]::-webkit-outer-spin-button {
     height: 15px;
   }
 }
+
+
+/* Custom card creation menu. */
+.inventory-view-tabs {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+.custom-card-menu-wrap {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  z-index: 40;
+}
+.inventory-view-tabs .custom-card-menu-wrap > .inventory-add-custom-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+}
+.inventory-add-custom-item .custom-card-chevron {
+  width: 12px;
+  height: 12px;
+  transition: transform .16s ease;
+}
+.inventory-add-custom-item.active .custom-card-chevron {
+  transform: rotate(180deg);
+}
+.custom-card-menu {
+  position: absolute;
+  z-index: 60;
+  top: calc(100% + 7px);
+  right: 0;
+  display: grid;
+  width: 205px;
+  padding: 6px;
+  border: 1px solid #756344;
+  border-radius: 9px;
+  background: linear-gradient(160deg, #252a32, #171b21);
+  box-shadow: 0 14px 32px #000b, inset 0 1px 0 rgba(255,255,255,.05);
+  animation: custom-card-menu-in .14s ease-out;
+}
+.custom-card-menu > button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 39px;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 6px;
+  color: #e4e8ed;
+  background: transparent;
+  font-size: 11px;
+  font-weight: 750;
+  text-align: left;
+}
+.custom-card-menu > button:hover,
+.custom-card-menu > button:focus-visible {
+  color: #fff1d4;
+  background: #393326;
+  outline: none;
+}
+.custom-card-menu-symbol {
+  display: grid;
+  flex: 0 0 25px;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  border: 1px solid #776345;
+  border-radius: 6px;
+  color: #e2c78f;
+  background: #302a20;
+  font-size: 14px;
+}
+.custom-card-menu-symbol.domain { color: #c9b7e8; border-color: #65577e; background: #292437; }
+.custom-card-menu-symbol.consumable { color: #a8d0cd; border-color: #4c7774; background: #1e302f; }
+.custom-card-menu-symbol.weapon { color: #e6c38b; border-color: #856a43; background: #35291d; }
+.custom-card-menu-symbol.armor { color: #b9ccdf; border-color: #64798d; background: #222d38; }
+@keyframes custom-card-menu-in {
+  from { opacity: 0; transform: translateY(-4px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* Optional custom artwork on character inventory cards. */
+.card-art-editor {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid #46505c;
+  border-radius: 8px;
+  background: #151a20;
+}
+.card-art-editor-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.card-art-editor-heading > span {
+  color: #e5d2aa;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+.card-art-editor-heading small,
+.card-art-help {
+  color: #929daa;
+  font-size: 8px;
+  line-height: 1.45;
+}
+.card-art-preview {
+  display: block;
+  width: min(100%, 250px);
+  max-height: 250px;
+  margin: 0 auto;
+  border: 1px solid #58616d;
+  border-radius: 6px;
+  background: #0f1318;
+  object-fit: contain;
+}
+.card-art-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.card-art-upload {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 32px;
+  padding: 6px 10px;
+  border: 1px solid #806b49;
+  border-radius: 6px;
+  color: #f0dcb5;
+  background: #302a20;
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.card-art-upload:hover {
+  border-color: #dfbf86;
+  background: #423722;
+}
+.card-art-upload svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.card-art-upload input {
+  display: none;
+}
+.card-art-remove {
+  min-height: 32px;
+  padding: 6px 10px;
+  border: 1px solid #68484a;
+  border-radius: 6px;
+  color: #e4b4b6;
+  background: #302124;
+  font-size: 10px;
+}
+.card-art-remove:hover {
+  border-color: #bb6a70;
+  background: #48272c;
+}
+.card-art-help {
+  display: block;
+}
+.inventory-card-art {
+  display: block;
+  width: 100%;
+  max-height: 215px;
+  aspect-ratio: 5 / 3;
+  border: 1px solid #4e5967;
+  border-radius: 7px;
+  background: #10151b;
+  object-fit: cover;
+  object-position: center;
+}
+
+/* Hover lift: bring the focused card visually forward and improve text contrast. */
+@media (hover: hover) and (pointer: fine) {
+  .base-card,
+  .inventory-card {
+    position: relative;
+    z-index: 1;
+    transform: translateZ(0);
+    transition:
+      transform .2s cubic-bezier(.2,.7,.25,1),
+      box-shadow .2s ease,
+      border-color .2s ease,
+      filter .2s ease;
+    transform-origin: center center;
+  }
+  .base-card:hover,
+  .inventory-card:hover {
+    z-index: 25;
+    transform: translateY(-6px) scale(1.018);
+    filter: brightness(1.13) contrast(1.025);
+    border-color: #aa956d;
+    box-shadow:
+      0 18px 34px rgba(0,0,0,.58),
+      0 0 0 1px rgba(220,190,133,.18),
+      inset 0 0 0 3px rgba(255,255,255,.035);
+  }
+  .base-card:hover .base-card-description,
+  .base-card:hover .base-card-feature p,
+  .inventory-card:hover .base-card-description,
+  .inventory-card:hover .base-card-feature p {
+    color: #e0e5ec;
+  }
+  .base-card:hover .base-card-feature strong,
+  .inventory-card:hover .base-card-feature strong {
+    color: #f2dba9;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .base-card,
+  .inventory-card,
+  .custom-card-menu,
+  .custom-card-chevron {
+    transition: none !important;
+    animation: none !important;
+  }
+  .base-card:hover,
+  .inventory-card:hover {
+    transform: none !important;
+  }
+}
+@media (max-width: 760px) {
+  .inventory-view-tabs {
+    overflow: visible;
+  }
+  .custom-card-menu {
+    right: auto;
+    left: 0;
+  }
+  .card-art-editor-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

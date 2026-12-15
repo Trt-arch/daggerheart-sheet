@@ -66,7 +66,9 @@ The catalogue can be browsed without an external API. Its JSON file is part of t
 
 The right-side card drawer has four views: **Inventory**, **Card database**, **Vault**, and **Trash**. Cards added from the database are stored on the active character and included in JSON backups.
 
-- Use the quill/edit action on an inventory card to change its name, descriptive text, metadata, and mechanical feature text.
+- Use the quill/edit icon on an inventory card to change its name, descriptive text, metadata, and mechanical feature text. Edit, Vault, and Delete are compact icon-only controls arranged on the top row of each card.
+- Use **Custom item** beside Card database to create a blank item card; it opens directly in edit mode.
+- Card text supports bold emphasis for source markers such as `_Illusion:_` and `**Spend 2 Hope**`.
 - Move any card, including domain cards, into the Vault to keep it without showing it in the active inventory.
 - Delete moves a card to Trash instead of immediately erasing it. Cards can be restored or permanently deleted from Trash.
 - The former custom Ability, Item, and Weapon creation buttons have been removed. Existing custom cards from older saves are retained and remain editable.

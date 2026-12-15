@@ -722,7 +722,7 @@ export default function App() {
               <button type="button" onClick={() => setInventoryView('inventory')}>← My inventory</button>
               <div>
                 <h3>Base card library</h3>
-                <p>{catalogData ? `${catalogData.entries.length} cards from the Core SRD collection` : 'Loading the Core card collection…'}</p>
+                <p>{catalogData ? `${catalogData.entries.length} records from the Daggerheart SRD 2.0 collection` : 'Loading the Daggerheart card collection…'}</p>
               </div>
             </div>
             {catalogLoading && <div className="inventory-empty"><div className="inventory-empty-mark">✦</div><h3>Loading base cards</h3><p>The card collection is bundled with the app and will be cached for offline use after loading.</p></div>}
@@ -793,7 +793,7 @@ export default function App() {
               <div className="catalog-attribution">
                 <strong>Content attribution</strong>
                 <p>{catalogData.source.attribution}</p>
-                <a href={catalogData.source.srdUrl} target="_blank" rel="noreferrer">Daggerheart SRD 1.0</a>
+                <a href={catalogData.source.srdUrl} target="_blank" rel="noreferrer">Daggerheart SRD 2.0</a>
                 <span> · </span>
                 <a href={catalogData.source.dataRepository} target="_blank" rel="noreferrer">Data source</a>
                 <span> · </span>
@@ -810,10 +810,10 @@ export default function App() {
               <button type="button" className="browse-base-cards" onClick={() => setInventoryView('catalog')}>Browse base cards</button>
             </div>
             <div className="inventory-filters" role="group" aria-label="Filter inventory cards">
-              {(['all', 'ability', 'item', 'weapon', 'ancestry', 'community', 'domain', 'subclass'] as const).map((filter) =>
+              {(['all', 'ability', 'item', 'consumable', 'weapon', 'armor', 'ancestry', 'community', 'domain', 'class', 'subclass', 'transformation'] as const).map((filter) =>
                 <button key={filter} type="button" className={inventoryFilter === filter ? 'active' : ''}
                   onClick={() => setInventoryFilter(filter)}>
-                  {filter === 'all' ? 'All cards' : filter === 'ability' ? 'Abilities' : filter === 'item' ? 'Items' : filter === 'weapon' ? 'Weapons' : filter === 'ancestry' ? 'Ancestry' : filter === 'community' ? 'Community' : filter === 'domain' ? 'Domain' : 'Subclass'}
+                  {filter === 'all' ? 'All cards' : filter === 'ability' ? 'Custom abilities' : CATEGORY_LABELS[filter]}
                 </button>)}
             </div>
           </div>
@@ -838,6 +838,7 @@ export default function App() {
                     {card.catalogId ? <>
                       <h3 className="inventory-card-catalog-title">{card.name}</h3>
                       {card.subtitle && <div className="base-card-meta">{card.subtitle}</div>}
+                      {card.catalogDetails?.map((detail) => <div className="base-card-detail" key={detail.label}><strong>{detail.label}:</strong> {detail.value}</div>)}
                       {card.description && <p className="base-card-description">{card.description}</p>}
                       {card.catalogMeta?.personalities?.length ? <div className="base-card-tags">{card.catalogMeta.personalities.map((tag) => <span key={tag}>{tag}</span>)}</div> : null}
                       {card.catalogFeatures?.map((feature, index) => <div className="base-card-feature" key={index}>
@@ -849,7 +850,7 @@ export default function App() {
                           {feature.name && <strong>{feature.name}</strong>}{feature.text && <p>{feature.text}</p>}
                         </div>)}
                       </div>)}
-                      {card.kind === 'domain' && <div className="base-card-footnote">Recall cost: {card.catalogMeta?.recallCost ?? '—'}</div>}
+                      {card.catalogSource && <div className="base-card-source">{card.catalogSource.book} · {card.catalogSource.page}</div>}
                     </> : <>
                       <Field label="Card name" value={card.name} onChange={(value) => updateInventoryCard(card.id, { name: value })} />
                       <Field label={card.kind === 'ability' ? 'Domain / source' : card.kind === 'weapon' ? 'Weapon type' : 'Category / rarity'}

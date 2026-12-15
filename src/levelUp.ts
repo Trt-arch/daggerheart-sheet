@@ -8,7 +8,7 @@ export type LevelUpOption = {
   text: string;
   /** How many boxes the option has on the printed sheet. */
   boxes: number;
-  /** Boxes are joined (the option costs both picks): they are ticked together. */
+  /** Boxes are drawn joined (the option costs both picks), like on the printed sheet. */
   paired?: boolean;
 };
 
@@ -85,7 +85,7 @@ export function normalizeLevelUpProgress(value: unknown): LevelUpProgress {
         const option = OPTION_BY_ID.get(id);
         if (!option || typeof count !== 'number' || !Number.isFinite(count)) continue;
         const clamped = Math.max(0, Math.min(option.boxes, Math.floor(count)));
-        if (clamped > 0) checks[id] = option.paired ? option.boxes : clamped;
+        if (clamped > 0) checks[id] = clamped;
       }
     } else if (Array.isArray(tier.selectedOptions)) {
       for (const id of tier.selectedOptions) {
@@ -118,7 +118,7 @@ export function isCrossedOut(progress: LevelUpProgress, tier: LevelUpTierKey, op
 /** Click on box `index` (0-based) of an option: ticks up to it, or unticks from it. */
 export function toggleBox(progress: LevelUpProgress, tier: LevelUpTierKey, option: LevelUpOption, index: number): LevelUpProgress {
   const current = progress[tier].checks[option.id] ?? 0;
-  const next = option.paired ? (current > 0 ? 0 : option.boxes) : (current > index ? index : index + 1);
+  const next = current > index ? index : index + 1;
   const checks = { ...progress[tier].checks };
   if (next > 0) checks[option.id] = next; else delete checks[option.id];
   return { ...progress, [tier]: { checks } };

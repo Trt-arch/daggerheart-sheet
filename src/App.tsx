@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import LevelUpModal from './LevelUpModal';
+import LevelUpDrawer from './LevelUpDrawer';
 import { emptyLevelUpProgress, normalizeLevelUpProgress, type LevelUpProgress } from './levelUp';
 
 type Trait = 'Agility' | 'Strength' | 'Finesse' | 'Instinct' | 'Presence' | 'Knowledge';
@@ -726,9 +726,12 @@ export default function App() {
           <Field label="Heritage" value={character.heritage} onChange={(v) => update({ heritage: v })} />
           <Field label="Class & subclass" value={character.classSubclass} onChange={(v) => update({ classSubclass: v })} />
         </div>
-        <div className="level-field-with-action">
+        <div className="level-box">
           <Field label="Level" value={character.level} type="number" onChange={(v) => update({ level: v })} className="level" />
-          <button type="button" className="level-up-launch" onClick={() => setLevelUpOpen(true)} aria-label="Open level-up options" title="Level up">+</button>
+          <button type="button" className="levelup-trigger" onClick={() => setLevelUpOpen(true)} aria-label="Open level-up options" title="Level up">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" /></svg>
+            <span>Level up</span>
+          </button>
         </div>
       </div>
 
@@ -848,7 +851,8 @@ export default function App() {
       </div>
     </div>
 
-    {levelUpOpen && <LevelUpModal progress={character.levelUp} onChange={(levelUp) => update({ levelUp })} onClose={() => setLevelUpOpen(false)} />}
+    {levelUpOpen && <LevelUpDrawer characterName={character.name} level={character.level} progress={character.levelUp}
+      onChange={(levelUp) => update({ levelUp })} onClose={() => setLevelUpOpen(false)} />}
 
     <footer className="app-footer">
       <span>Unofficial fan-made character sheet · Not affiliated with Darrington Press or Critical Role.</span>

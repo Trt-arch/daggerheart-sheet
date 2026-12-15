@@ -473,3 +473,12 @@ input[type="number"]::-webkit-outer-spin-button {
     border-radius: 4px;
   }
 }
+
+
+/* Let the official-style HP / Stress boxes use the available desktop width. */
+.resource-track-row { grid-template-columns: 100px minmax(0, 1fr); }
+.resource-track-cells { width: 100%; min-width: 0; }
+@media (max-width: 760px) {
+  .resource-track-row { grid-template-columns: 80px max-content; }
+  .resource-track-cells { width: max-content; min-width: max-content; }
+}

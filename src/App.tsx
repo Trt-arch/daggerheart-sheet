@@ -317,13 +317,14 @@ function Track({ label, values, onChange, shape = 'square' }: {
   </div>;
 }
 
-function ResourceTrack({ label, values, solid, onChange, onSolidChange, slots }: {
+function ResourceTrack({ label, values, solid, onChange, onSolidChange, slots, rightContent }: {
   label: string;
   values: boolean[];
   solid: boolean[];
   onChange: (values: boolean[]) => void;
   onSolidChange: (values: boolean[]) => void;
   slots?: number;
+  rightContent?: ReactNode;
 }) {
   const visibleSlots = slots ?? values.length;
   const toggleMark = (index: number) =>
@@ -332,7 +333,7 @@ function ResourceTrack({ label, values, solid, onChange, onSolidChange, slots }:
     onSolidChange(solid.map((value, i) => i === index ? !value : value));
 
   return <div className="resource-track-row">
-    <div className="resource-track-label"><span>{label}</span></div>
+    <div className="resource-track-label">{label && <span>{label}</span>}{rightContent}</div>
     <div
       className="resource-track-cells"
       style={{ gridTemplateColumns: `repeat(${visibleSlots}, minmax(0, 1fr))` }}
@@ -700,18 +701,6 @@ export default function App() {
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v13H4zM7 3h10v2.5H7zM7.5 9h9M7.5 12.5h9M7.5 16h5" /></svg>
           <span>Inventory</span><small>{character.inventoryCards.length}</small>
         </button>
-        <label className="hp-capacity-control">
-          <span>MAX HP</span>
-          <select
-            aria-label="Maximum Health boxes"
-            title="Choose the character's maximum hit points"
-            value={character.hpSlots}
-            onChange={(event) => update({ hpSlots: Number(event.target.value) })}
-          >
-            {Array.from({ length: 12 }, (_, index) => index + 1).map((count) =>
-              <option value={count} key={count}>{count}</option>)}
-          </select>
-        </label>
         <div className="actions">
           <button className="primary" onClick={addCharacter}>＋ New character</button>
           <button onClick={duplicateCharacter}>Duplicate</button>
@@ -785,6 +774,18 @@ export default function App() {
               values={character.hp}
               solid={character.hpSolid}
               slots={character.hpSlots}
+              rightContent={
+                <select
+                  className="health-capacity-select"
+                  aria-label="Maximum Health boxes"
+                  title="Choose the character's maximum hit points"
+                  value={character.hpSlots}
+                  onChange={(event) => update({ hpSlots: Number(event.target.value) })}
+                >
+                  {Array.from({ length: 12 }, (_, index) => index + 1).map((count) =>
+                    <option value={count} key={count}>{count}</option>)}
+                </select>
+              }
               onChange={(v) => update({ hp: v })}
               onSolidChange={(v) => update({ hpSolid: v })}
             />
@@ -1141,20 +1142,32 @@ export default function App() {
                         </label>}
                       </div>
                     ) : (
-                      <div className="inventory-card-content">
-                        {card.artwork && <img className="inventory-card-art" src={card.artwork} alt={card.name ? card.name + ' artwork' : 'Custom card artwork'} />}
-                        <h3 className="inventory-card-catalog-title">{card.name}</h3>
-                        {card.subtitle && <div className="base-card-meta">{card.subtitle}</div>}
+                      <div className={'inventory-card-content' + (card.artwork ? ' has-custom-artwork' : '')}>
+                        {card.artwork ? (
+                          <div className="inventory-card-art-frame">
+                            <img className="inventory-card-art" src={card.artwork} alt={card.name ? card.name + ' custom artwork' : 'Custom card artwork'} />
+                            <div className="inventory-card-art-heading">
+                              <span className="inventory-card-art-category">{cardTypeLabel}</span>
+                              <h3>{card.name || 'Untitled card'}</h3>
+                              {card.subtitle && <span className="inventory-card-art-subtitle">{card.subtitle}</span>}
+                            </div>
+                          </div>
+                        ) : (
+                          <>
+                            <h3 className="inventory-card-catalog-title">{card.name || 'Untitled card'}</h3>
+                            {card.subtitle && <div className="base-card-meta">{card.subtitle}</div>}
+                          </>
+                        )}
                         {card.catalogDetails?.map((detail, index) => <div className="base-card-detail" key={detail.label + '-' + index}><strong>{detail.label}:</strong> {detail.value}</div>)}
                         {card.description && <p className="base-card-description"><CardText value={card.description} /></p>}
                         {card.catalogMeta?.personalities?.length ? <div className="base-card-tags">{card.catalogMeta.personalities.map((tag) => <span key={tag}>{tag}</span>)}</div> : null}
                         {card.catalogFeatures?.map((feature, index) => <div className="base-card-feature" key={index}>
-                          {feature.name && <strong>{feature.name}</strong>}{feature.text && <p>{feature.text}</p>}
+                          {feature.name && <strong>{feature.name}</strong>}{feature.text && <p><CardText value={feature.text} /></p>}
                         </div>)}
                         {card.catalogSections?.map((section) => <div className="base-card-tier" key={section.tier}>
                           <h5>{section.tier}</h5>
                           {section.features.map((feature, index) => <div className="base-card-feature" key={index}>
-                            {feature.name && <strong>{feature.name}</strong>}{feature.text && <p>{feature.text}</p>}
+                            {feature.name && <strong>{feature.name}</strong>}{feature.text && <p><CardText value={feature.text} /></p>}
                           </div>)}
                         </div>)}
                         {card.kind === 'domain' && card.catalogMeta?.recallCost !== undefined && <div className="base-card-footnote">Recall cost: {card.catalogMeta.recallCost}</div>}

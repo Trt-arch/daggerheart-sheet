@@ -125,3 +125,6 @@ html[data-theme="light"] .inventory-scrim { background: rgba(0, 0, 0, .35); }
 .loadout span { margin-left: auto; opacity: .75; }
 .loadout.over { border-color: #d96a5b; background: rgba(217,106,91,.14); }
 .rest-panel .roller-chips button { text-align: left; }
+.trait-name { all: unset; cursor: pointer; letter-spacing: inherit; font: inherit; color: inherit; }
+.trait-name:hover, .trait-name:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
+.trait-roll { display: none; }

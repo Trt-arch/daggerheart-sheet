@@ -8,7 +8,7 @@ const TRAITS: Trait[] = ['Agility', 'Strength', 'Finesse', 'Instinct', 'Presence
 
 export type RollerProps = {
   /** Asks the roller to roll a plain trait check (from the dice button on the sheet's trait). */
-  requestedTrait?: { trait: Trait; key: number } | null;
+  requestedTrait?: { trait: Trait; key: number; roll?: boolean } | null;
   traits: Record<Trait, string>;
   experiences: { name: string; modifier: string }[];
   proficiency: number;
@@ -101,19 +101,24 @@ export default function DiceRoller(props: RollerProps) {
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
+  const [quickRoll, setQuickRoll] = useState(0);
   const traitRequestKey = props.requestedTrait?.key;
   useEffect(() => {
     const request = latest.current.requestedTrait;
     if (!request) return;
     latest.current.onClearAbility();
     setTab('duality'); setResult(null); setDamage(null); setSuccessPay(null); setTrait(request.trait);
+    if (request.roll) setQuickRoll((n) => n + 1);
   }, [traitRequestKey]);
+
+  useEffect(() => { if (quickRoll) rollDualityRef.current(); }, [quickRoll]);
 
   const abilityKey = ability?.key;
   useEffect(() => {
     if (!ability) { setUsedNote(''); return; }
     setTab('duality'); setResult(null); setDamage(null); setUsedNote(''); setSuccessPay(null);
     setCostOn(ability.costs.map((cost) => cost.leading));
+    if (latest.current.spellcastTrait) setTrait(latest.current.spellcastTrait);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [abilityKey]);
   const chooseTrait = (next: Trait | '') => setTrait(next);
@@ -132,6 +137,7 @@ export default function DiceRoller(props: RollerProps) {
     timer.current = window.setTimeout(() => { window.clearInterval(ticker.current); setRolling(false); done(); }, reduced ? 250 : 1100);
   };
 
+  const rollDualityRef = useRef<() => void>(() => {});
   const rollDuality = () => {
     if (rolling) return;
     const hope = roll(12), fear = roll(12);
@@ -243,6 +249,7 @@ export default function DiceRoller(props: RollerProps) {
   const parsedDamage = weapon ? parseDamage(weapon.damage) : null;
   const liveExperiences = experiences.map((exp, index) => ({ exp, index })).filter(({ exp }) => exp.name.trim() || exp.modifier.trim());
 
+  rollDualityRef.current = rollDuality;
   return (
     <aside className="roller" role="dialog" aria-label="Dice roller">
       <header>

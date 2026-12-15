@@ -674,7 +674,7 @@ export default function App() {
   const snoozeBackup = () => { const until = Date.now() + 3 * 86400000; setBackupSnooze(until); try { localStorage.setItem('daggerheart-sheet:backupSnooze', String(until)); } catch { /* ignore */ } };
   const [firstUse] = useState<number>(() => { try { const k = 'daggerheart-sheet:firstUse'; const v = Number(localStorage.getItem(k)); if (v) return v; localStorage.setItem(k, String(Date.now())); return Date.now(); } catch { return Date.now(); } });
   const backupDue = Date.now() - Math.max(lastExport, firstUse) > 7 * 86400000 && Date.now() > backupSnooze;
-  const [rollerTrait, setRollerTrait] = useState<{ trait: Trait; key: number } | null>(null);
+  const [rollerTrait, setRollerTrait] = useState<{ trait: Trait; key: number; roll?: boolean } | null>(null);
   const [rollerAbility, setRollerAbility] = useState<AbilityRequest | null>(null);
   const openAbility = (card: InventoryCard, ability: Ability) => {
     setRollerAbility({ ...ability, card: card.name, cardId: card.id, key: Date.now() });
@@ -1158,7 +1158,8 @@ export default function App() {
                     onClick={() => update({ spellcastTrait: character.spellcastTrait === trait ? '' : trait })}>
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.2 2.6 5.6 6.1.7-4.5 4.2 1.2 6.1L12 16.7l-5.4 3.1 1.2-6.1-4.5-4.2 6.1-.7z" /></svg>
                   </button>
-                  {trait.toUpperCase()}</span>
+                  <button type="button" className="trait-name" title={`Roll ${trait}`} aria-label={`Roll ${trait}`}
+                    onClick={() => { setRestOpen(false); setRollerAbility(null); setRollerTrait({ trait, key: Date.now(), roll: true }); setRollerOpen(true); }}>{trait.toUpperCase()}</button></span>
                 <button
                   type="button"
                   className={`trait-check ${character.traitMarks[trait] ? 'checked' : ''}`}
@@ -1180,10 +1181,6 @@ export default function App() {
                   <path className="bd-shine" d="M21 12H58" />
                 </svg>
                 <input aria-label={`${trait} modifier`} value={character.traits[trait]} onChange={(event) => updateTrait(trait, event.target.value)} />
-                <button type="button" className="trait-roll" aria-label={`Roll ${trait}`} title={`Roll ${trait}`}
-                  onClick={() => { setRestOpen(false); setRollerAbility(null); setRollerTrait({ trait, key: Date.now() }); setRollerOpen(true); }}>
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 20.2 8v8L12 21.2 3.8 16V8zM12 2.8v6.4M3.8 8l8.2 1.2L20.2 8M12 9.2 8.4 16.4h7.2z" /></svg>
-                </button>
               </div>
               <div className="trait-moves">
                 {MOVES[trait].split(' · ').map((move) => <span key={move}>{move}</span>)}

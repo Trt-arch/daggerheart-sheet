@@ -2,10 +2,37 @@ import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from '
 
 type Trait = 'Agility' | 'Strength' | 'Finesse' | 'Instinct' | 'Presence' | 'Knowledge';
 type Weapon = { name: string; traitRange: string; damage: string; feature: string; primary: boolean; secondary: boolean };
-type InventoryCardKind = 'ability' | 'item' | 'weapon';
+type BaseCardCategory = 'ancestry' | 'community' | 'domain' | 'subclass';
+type InventoryCardKind = 'ability' | 'item' | 'weapon' | BaseCardCategory;
+type CardFeature = { name: string; text: string };
+type CardSection = { tier: string; features: CardFeature[] };
+type BaseCardEntry = {
+  id: string;
+  category: BaseCardCategory;
+  name: string;
+  description?: string;
+  features?: CardFeature[];
+  personalities?: string[];
+  domain?: string;
+  cardType?: string;
+  level?: number;
+  recallCost?: number;
+  className?: string;
+  domains?: string[];
+  spellcastTrait?: string;
+  sections?: CardSection[];
+};
+type BaseCardCatalog = {
+  version: string;
+  counts: Record<string, number>;
+  source: { title: string; publisher: string; dataRepository: string; dataDirectory: string; srdUrl: string; license: string; licenseUrl: string; attribution: string };
+  entries: BaseCardEntry[];
+};
 type InventoryCard = {
   id: string; kind: InventoryCardKind; name: string; subtitle: string; description: string;
   feature: string; traitRange: string; damage: string; quantity: string; equipped: boolean;
+  catalogId?: string; catalogCategory?: BaseCardCategory; catalogFeatures?: CardFeature[];
+  catalogSections?: CardSection[]; catalogMeta?: Omit<BaseCardEntry, 'id' | 'category' | 'name' | 'description' | 'features' | 'sections'>;
 };
 type Character = {
   id: string; name: string; pronouns: string; heritage: string; classSubclass: string; level: string; evasion: string; armorValue: string;
@@ -32,33 +59,69 @@ const MOVES: Record<Trait, string> = {
 };
 const emptyWeapon = (): Weapon => ({ name: '', traitRange: '', damage: '', feature: '', primary: false, secondary: false });
 function createInventoryCard(kind: InventoryCardKind, overrides: Partial<InventoryCard> = {}): InventoryCard {
-  const defaults: Record<InventoryCardKind, string> = { ability: 'New ability', item: 'New item', weapon: 'New weapon' };
+  const defaults: Record<InventoryCardKind, string> = {
+    ability: 'New ability', item: 'New item', weapon: 'New weapon',
+    ancestry: 'Ancestry', community: 'Community', domain: 'Domain card', subclass: 'Subclass',
+  };
   return {
     id: crypto.randomUUID(), kind, name: defaults[kind], subtitle: '', description: '',
     feature: '', traitRange: '', damage: '', quantity: '1', equipped: false, ...overrides,
   };
 }
 
+function inventoryCardFromBase(entry: BaseCardEntry): InventoryCard {
+  let subtitle = '';
+  if (entry.category === 'domain') subtitle = [entry.domain, entry.cardType, entry.level ? `Level ${entry.level}` : ''].filter(Boolean).join(' · ');
+  if (entry.category === 'subclass') subtitle = [entry.className, entry.domains?.join(' / ')].filter(Boolean).join(' · ');
+  return createInventoryCard(entry.category, {
+    catalogId: entry.id,
+    catalogCategory: entry.category,
+    name: entry.name,
+    subtitle,
+    description: entry.description ?? '',
+    feature: '',
+    catalogFeatures: entry.features ?? [],
+    catalogSections: entry.sections ?? [],
+    catalogMeta: {
+      personalities: entry.personalities,
+      domain: entry.domain,
+      cardType: entry.cardType,
+      level: entry.level,
+      recallCost: entry.recallCost,
+      className: entry.className,
+      domains: entry.domains,
+      spellcastTrait: entry.spellcastTrait,
+    },
+  });
+}
+
 function isInventoryCard(value: unknown): value is InventoryCard {
   if (!value || typeof value !== 'object') return false;
   const card = value as Partial<InventoryCard>;
-  return typeof card.id === 'string' &&
-    (card.kind === 'ability' || card.kind === 'item' || card.kind === 'weapon') &&
+  const validKind = ['ability', 'item', 'weapon', 'ancestry', 'community', 'domain', 'subclass'].includes(String(card.kind));
+  return typeof card.id === 'string' && validKind &&
     typeof card.name === 'string' && typeof card.subtitle === 'string' &&
     typeof card.description === 'string' && typeof card.feature === 'string' &&
     typeof card.traitRange === 'string' && typeof card.damage === 'string' &&
-    typeof card.quantity === 'string' && typeof card.equipped === 'boolean';
+    typeof card.quantity === 'string' && typeof card.equipped === 'boolean' &&
+    (card.catalogFeatures === undefined || (Array.isArray(card.catalogFeatures) && card.catalogFeatures.every((item) =>
+      !!item && typeof item.name === 'string' && typeof item.text === 'string'))) &&
+    (card.catalogSections === undefined || (Array.isArray(card.catalogSections) && card.catalogSections.every((section) =>
+      !!section && typeof section.tier === 'string' && Array.isArray(section.features) &&
+      section.features.every((item) => !!item && typeof item.name === 'string' && typeof item.text === 'string'))));
 }
 
 function migrateInventoryCards(character: Character): InventoryCard[] {
-  if (Array.isArray(character.inventoryCards)) {
-    return character.inventoryCards.filter(isInventoryCard).map((card) => ({ ...card }));
-  }
+  const existing = Array.isArray(character.inventoryCards)
+    ? character.inventoryCards.filter(isInventoryCard).map((card) => ({ ...card }))
+    : [];
+  const existingNames = new Set(existing.map((card) => card.name.trim().toLowerCase()));
   const items = (character.inventory ?? [])
-    .filter((name) => typeof name === 'string' && name.trim().length > 0)
+    .filter((name) => typeof name === 'string' && name.trim().length > 0 && !existingNames.has(name.trim().toLowerCase()))
     .map((name) => createInventoryCard('item', { name, description: 'Imported from the previous inventory list.' }));
   const weapons = (character.inventoryWeapons ?? [])
     .filter((weapon) => [weapon.name, weapon.traitRange, weapon.damage, weapon.feature].some((value) => value.trim().length > 0))
+    .filter((weapon) => !existing.some((card) => card.kind === 'weapon' && card.name === weapon.name))
     .map((weapon) => createInventoryCard('weapon', {
       name: weapon.name || 'Imported weapon',
       subtitle: 'Imported from the previous inventory',
@@ -68,7 +131,7 @@ function migrateInventoryCards(character: Character): InventoryCard[] {
       description: weapon.feature,
       equipped: weapon.primary || weapon.secondary,
     }));
-  return [...items, ...weapons];
+  return [...existing, ...items, ...weapons];
 }
 
 
@@ -294,7 +357,13 @@ export default function App() {
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'error'>('saved');
   const [tab, setTab] = useState<'core' | 'gear'>('core');
   const [inventoryOpen, setInventoryOpen] = useState(false);
+  const [inventoryView, setInventoryView] = useState<'inventory' | 'catalog'>('inventory');
   const [inventoryFilter, setInventoryFilter] = useState<'all' | InventoryCardKind>('all');
+  const [catalogFilter, setCatalogFilter] = useState<'all' | BaseCardCategory>('all');
+  const [catalogSearch, setCatalogSearch] = useState('');
+  const [catalogData, setCatalogData] = useState<BaseCardCatalog | null>(null);
+  const [catalogLoading, setCatalogLoading] = useState(false);
+  const [catalogError, setCatalogError] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
   const character = useMemo(() => store.characters.find((item) => item.id === store.activeId) ?? store.characters[0], [store]);
 
@@ -315,6 +384,22 @@ export default function App() {
   }, [inventoryOpen]);
 
   useEffect(() => {
+    if (!inventoryOpen || inventoryView !== 'catalog' || catalogData) return;
+    let cancelled = false;
+    setCatalogLoading(true);
+    setCatalogError('');
+    fetch(`${import.meta.env.BASE_URL}data/base-cards.json`)
+      .then((response) => {
+        if (!response.ok) throw new Error(`Card catalogue request failed (${response.status}).`);
+        return response.json() as Promise<BaseCardCatalog>;
+      })
+      .then((data) => { if (!cancelled) setCatalogData(data); })
+      .catch((error) => { if (!cancelled) setCatalogError(error instanceof Error ? error.message : 'Could not load the card catalogue.'); })
+      .finally(() => { if (!cancelled) setCatalogLoading(false); });
+    return () => { cancelled = true; };
+  }, [inventoryOpen, inventoryView, catalogData]);
+
+  useEffect(() => {
     if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
     const register = () => navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`)
       .catch((error) => console.warn('Offline worker registration failed.', error));
@@ -333,6 +418,10 @@ export default function App() {
   const addInventoryCard = (kind: InventoryCardKind) => {
     update({ inventoryCards: [...character.inventoryCards, createInventoryCard(kind)] });
     setInventoryFilter(kind);
+  };
+  const addBaseCardToInventory = (entry: BaseCardEntry) => {
+    if (character.inventoryCards.some((card) => card.catalogId === entry.id)) return;
+    update({ inventoryCards: [...character.inventoryCards, inventoryCardFromBase(entry)] });
   };
   const updateInventoryCard = (id: string, patch: Partial<InventoryCard>) =>
     update({ inventoryCards: character.inventoryCards.map((card) => card.id === id ? { ...card, ...patch } : card) });
@@ -578,56 +667,163 @@ export default function App() {
           <button type="button" className="inventory-close" aria-label="Close inventory" onClick={() => setInventoryOpen(false)}>×</button>
         </header>
 
-        <div className="inventory-drawer-tools">
-          <div className="inventory-add-actions">
-            <button type="button" onClick={() => addInventoryCard('ability')}><span className="add-icon ability-icon">✦</span> Ability</button>
-            <button type="button" onClick={() => addInventoryCard('item')}><span className="add-icon item-icon">◇</span> Item</button>
-            <button type="button" onClick={() => addInventoryCard('weapon')}><span className="add-icon weapon-icon">⚔</span> Weapon</button>
-          </div>
-          <div className="inventory-filters" role="group" aria-label="Filter inventory cards">
-            {(['all', 'ability', 'item', 'weapon'] as const).map((filter) =>
-              <button key={filter} type="button" className={inventoryFilter === filter ? 'active' : ''}
-                onClick={() => setInventoryFilter(filter)}>
-                {filter === 'all' ? 'All cards' : filter === 'ability' ? 'Abilities' : filter === 'item' ? 'Items' : 'Weapons'}
-              </button>)}
-          </div>
-        </div>
-
-        {character.inventoryCards.filter((card) => inventoryFilter === 'all' || card.kind === inventoryFilter).length === 0
-          ? <div className="inventory-empty">
-              <div className="inventory-empty-mark">✦</div>
-              <h3>Your inventory is empty</h3>
-              <p>Add an ability, item or weapon card. Your cards are saved automatically in this browser.</p>
+        {inventoryView === 'catalog' ? (
+          <div className="base-card-browser">
+            <div className="base-card-browser-heading">
+              <button type="button" onClick={() => setInventoryView('inventory')}>← My inventory</button>
+              <div>
+                <h3>Base card library</h3>
+                <p>{catalogData ? `${catalogData.entries.length} cards from the Core SRD collection` : 'Loading the Core card collection…'}</p>
+              </div>
             </div>
-          : <div className="inventory-card-grid">
-              {character.inventoryCards.filter((card) => inventoryFilter === 'all' || card.kind === inventoryFilter).map((card) =>
-                <article className={`inventory-card inventory-card-${card.kind}`} key={card.id}>
-                  <div className="inventory-card-top">
-                    <span className="inventory-card-type">
-                      {card.kind === 'ability' ? '✦ Ability' : card.kind === 'item' ? '◇ Item' : '⚔ Weapon'}
-                    </span>
-                    <button type="button" className="inventory-card-delete" aria-label={`Delete ${card.name}`}
-                      title="Delete card" onClick={() => deleteInventoryCard(card.id)}>×</button>
-                  </div>
-                  <Field label="Card name" value={card.name} onChange={(value) => updateInventoryCard(card.id, { name: value })} />
-                  <Field label={card.kind === 'ability' ? 'Domain / source' : card.kind === 'weapon' ? 'Weapon type' : 'Category / rarity'}
-                    value={card.subtitle} onChange={(value) => updateInventoryCard(card.id, { subtitle: value })} />
-                  {card.kind === 'weapon' && <div className="inventory-card-fields">
-                    <Field label="Trait & range" value={card.traitRange} onChange={(value) => updateInventoryCard(card.id, { traitRange: value })} />
-                    <Field label="Damage" value={card.damage} onChange={(value) => updateInventoryCard(card.id, { damage: value })} />
-                  </div>}
-                  {card.kind === 'item' && <Field label="Quantity" type="number" value={card.quantity}
-                    onChange={(value) => updateInventoryCard(card.id, { quantity: value })} />}
-                  <Notes label={card.kind === 'ability' ? 'Ability / effect' : 'Description'}
-                    value={card.description} onChange={(value) => updateInventoryCard(card.id, { description: value })} rows={3} />
-                  <Field label={card.kind === 'weapon' ? 'Weapon feature' : 'Feature / notes'} value={card.feature}
-                    onChange={(value) => updateInventoryCard(card.id, { feature: value })} />
-                  {card.kind === 'weapon' && <label className="inventory-equipped">
-                    <input type="checkbox" checked={card.equipped} onChange={(event) => updateInventoryCard(card.id, { equipped: event.target.checked })} />
-                    <span>Equipped</span>
-                  </label>}
-                </article>)}
-            </div>}
+            {catalogLoading && <div className="inventory-empty"><div className="inventory-empty-mark">✦</div><h3>Loading base cards</h3><p>The card collection is bundled with the app and will be cached for offline use after loading.</p></div>}
+            {catalogError && <div className="catalog-error"><strong>Could not load card library.</strong><span>{catalogError}</span><button type="button" onClick={() => { setCatalogData(null); setCatalogError(''); }}>Retry</button></div>}
+            {catalogData && <>
+              <div className="base-card-summary">
+                <span><strong>{catalogData.counts.ancestry}</strong> Ancestries</span>
+                <span><strong>{catalogData.counts.community}</strong> Communities</span>
+                <span><strong>{catalogData.counts.domain}</strong> Domain cards</span>
+                <span><strong>{catalogData.counts.subclass}</strong> Subclasses</span>
+              </div>
+              <label className="base-card-search">
+                <span>Search base cards</span>
+                <input type="search" value={catalogSearch} onChange={(event) => setCatalogSearch(event.target.value)}
+                  placeholder="Search by card name, class, domain or feature…" />
+              </label>
+              <div className="base-card-category-tabs" role="group" aria-label="Base card category">
+                {(['all', 'ancestry', 'community', 'domain', 'subclass'] as const).map((filter) =>
+                  <button key={filter} type="button" className={catalogFilter === filter ? 'active' : ''}
+                    onClick={() => setCatalogFilter(filter)}>
+                    {filter === 'all' ? 'All' : filter === 'ancestry' ? 'Ancestries' : filter === 'community' ? 'Communities' : filter === 'domain' ? 'Domains' : 'Subclasses'}
+                  </button>)}
+              </div>
+              <div className="base-card-grid">
+                {catalogData.entries.filter((entry) => catalogFilter === 'all' || entry.category === catalogFilter)
+                  .filter((entry) => {
+                    const query = catalogSearch.trim().toLowerCase();
+                    if (!query) return true;
+                    return [entry.name, entry.description, entry.domain, entry.cardType, entry.className,
+                      ...(entry.domains ?? []), ...(entry.personalities ?? []),
+                      ...(entry.features ?? []).flatMap((feature) => [feature.name, feature.text]),
+                      ...(entry.sections ?? []).flatMap((section) => [section.tier, ...section.features.flatMap((feature) => [feature.name, feature.text])])]
+                      .filter(Boolean).join(' ').toLowerCase().includes(query);
+                  })
+                  .map((entry) => {
+                    const added = character.inventoryCards.some((card) => card.catalogId === entry.id);
+                    const metadata = entry.category === 'domain'
+                      ? [entry.domain, entry.cardType, entry.level ? `Level ${entry.level}` : '', entry.recallCost !== undefined ? `Recall ${entry.recallCost}` : ''].filter(Boolean).join(' · ')
+                      : entry.category === 'subclass'
+                        ? [entry.className, entry.domains?.join(' / '), entry.spellcastTrait ? `Spellcast: ${entry.spellcastTrait}` : ''].filter(Boolean).join(' · ')
+                        : entry.category === 'community' ? 'Community card' : 'Ancestry card';
+                    return <article className={`base-card base-card-${entry.category}`} key={entry.id}>
+                      <div className="base-card-top">
+                        <span>{entry.category === 'ancestry' ? 'ANCESTRY' : entry.category === 'community' ? 'COMMUNITY' : entry.category === 'domain' ? 'DOMAIN CARD' : 'SUBCLASS'}</span>
+                        {entry.category === 'subclass' && <b>3 TIERS</b>}
+                      </div>
+                      <h4>{entry.name}</h4>
+                      <div className="base-card-meta">{metadata}</div>
+                      {entry.description && <p className="base-card-description">{entry.description}</p>}
+                      {entry.personalities?.length ? <div className="base-card-tags">{entry.personalities.map((tag) => <span key={tag}>{tag}</span>)}</div> : null}
+                      {entry.features?.map((feature, index) => <div className="base-card-feature" key={index}>
+                        {feature.name && <strong>{feature.name}</strong>}
+                        {feature.text && <p>{feature.text}</p>}
+                      </div>)}
+                      {entry.sections?.map((section) => <div className="base-card-tier" key={section.tier}>
+                        <h5>{section.tier}</h5>
+                        {section.features.map((feature, index) => <div className="base-card-feature" key={index}>
+                          {feature.name && <strong>{feature.name}</strong>}
+                          {feature.text && <p>{feature.text}</p>}
+                        </div>)}
+                      </div>)}
+                      <button type="button" className={added ? 'base-card-add added' : 'base-card-add'}
+                        disabled={added} onClick={() => addBaseCardToInventory(entry)}>
+                        {added ? '✓ In inventory' : '+ Add to inventory'}
+                      </button>
+                    </article>;
+                  })}
+              </div>
+              <div className="catalog-attribution">
+                <strong>Content attribution</strong>
+                <p>{catalogData.source.attribution}</p>
+                <a href={catalogData.source.srdUrl} target="_blank" rel="noreferrer">Daggerheart SRD 1.0</a>
+                <span> · </span>
+                <a href={catalogData.source.dataRepository} target="_blank" rel="noreferrer">Data source</a>
+                <span> · </span>
+                <a href={catalogData.source.licenseUrl} target="_blank" rel="noreferrer">DPCGL 2.0</a>
+              </div>
+            </>}
+          </div>
+        ) : <>
+          <div className="inventory-drawer-tools">
+            <div className="inventory-add-actions">
+              <button type="button" onClick={() => addInventoryCard('ability')}><span className="add-icon ability-icon">✦</span> Ability</button>
+              <button type="button" onClick={() => addInventoryCard('item')}><span className="add-icon item-icon">◇</span> Item</button>
+              <button type="button" onClick={() => addInventoryCard('weapon')}><span className="add-icon weapon-icon">⚔</span> Weapon</button>
+              <button type="button" className="browse-base-cards" onClick={() => setInventoryView('catalog')}>Browse base cards</button>
+            </div>
+            <div className="inventory-filters" role="group" aria-label="Filter inventory cards">
+              {(['all', 'ability', 'item', 'weapon', 'ancestry', 'community', 'domain', 'subclass'] as const).map((filter) =>
+                <button key={filter} type="button" className={inventoryFilter === filter ? 'active' : ''}
+                  onClick={() => setInventoryFilter(filter)}>
+                  {filter === 'all' ? 'All cards' : filter === 'ability' ? 'Abilities' : filter === 'item' ? 'Items' : filter === 'weapon' ? 'Weapons' : filter === 'ancestry' ? 'Ancestry' : filter === 'community' ? 'Community' : filter === 'domain' ? 'Domain' : 'Subclass'}
+                </button>)}
+            </div>
+          </div>
+
+          {character.inventoryCards.filter((card) => inventoryFilter === 'all' || card.kind === inventoryFilter).length === 0
+            ? <div className="inventory-empty">
+                <div className="inventory-empty-mark">✦</div>
+                <h3>Your inventory is empty</h3>
+                <p>Add an ability, item, weapon or choose from the base card library. Cards are saved automatically in this browser.</p>
+                <button type="button" className="primary" onClick={() => setInventoryView('catalog')}>Browse base card library</button>
+              </div>
+            : <div className="inventory-card-grid">
+                {character.inventoryCards.filter((card) => inventoryFilter === 'all' || card.kind === inventoryFilter).map((card) =>
+                  <article className={`inventory-card inventory-card-${card.kind} ${card.catalogId ? 'inventory-card-catalog' : ''}`} key={card.id}>
+                    <div className="inventory-card-top">
+                      <span className="inventory-card-type">
+                        {card.catalogCategory ? card.catalogCategory.toUpperCase() : card.kind === 'ability' ? '✦ Ability' : card.kind === 'item' ? '◇ Item' : card.kind === 'weapon' ? '⚔ Weapon' : card.kind.toUpperCase()}
+                      </span>
+                      <button type="button" className="inventory-card-delete" aria-label={`Delete ${card.name}`}
+                        title="Remove card from inventory" onClick={() => deleteInventoryCard(card.id)}>×</button>
+                    </div>
+                    {card.catalogId ? <>
+                      <h3 className="inventory-card-catalog-title">{card.name}</h3>
+                      {card.subtitle && <div className="base-card-meta">{card.subtitle}</div>}
+                      {card.description && <p className="base-card-description">{card.description}</p>}
+                      {card.catalogMeta?.personalities?.length ? <div className="base-card-tags">{card.catalogMeta.personalities.map((tag) => <span key={tag}>{tag}</span>)}</div> : null}
+                      {card.catalogFeatures?.map((feature, index) => <div className="base-card-feature" key={index}>
+                        {feature.name && <strong>{feature.name}</strong>}{feature.text && <p>{feature.text}</p>}
+                      </div>)}
+                      {card.catalogSections?.map((section) => <div className="base-card-tier" key={section.tier}>
+                        <h5>{section.tier}</h5>
+                        {section.features.map((feature, index) => <div className="base-card-feature" key={index}>
+                          {feature.name && <strong>{feature.name}</strong>}{feature.text && <p>{feature.text}</p>}
+                        </div>)}
+                      </div>)}
+                      {card.kind === 'domain' && <div className="base-card-footnote">Recall cost: {card.catalogMeta?.recallCost ?? '—'}</div>}
+                    </> : <>
+                      <Field label="Card name" value={card.name} onChange={(value) => updateInventoryCard(card.id, { name: value })} />
+                      <Field label={card.kind === 'ability' ? 'Domain / source' : card.kind === 'weapon' ? 'Weapon type' : 'Category / rarity'}
+                        value={card.subtitle} onChange={(value) => updateInventoryCard(card.id, { subtitle: value })} />
+                      {card.kind === 'weapon' && <div className="inventory-card-fields">
+                        <Field label="Trait & range" value={card.traitRange} onChange={(value) => updateInventoryCard(card.id, { traitRange: value })} />
+                        <Field label="Damage" value={card.damage} onChange={(value) => updateInventoryCard(card.id, { damage: value })} />
+                      </div>}
+                      {card.kind === 'item' && <Field label="Quantity" type="number" value={card.quantity}
+                        onChange={(value) => updateInventoryCard(card.id, { quantity: value })} />}
+                      <Notes label={card.kind === 'ability' ? 'Ability / effect' : 'Description'}
+                        value={card.description} onChange={(value) => updateInventoryCard(card.id, { description: value })} rows={3} />
+                      <Field label={card.kind === 'weapon' ? 'Weapon feature' : 'Feature / notes'} value={card.feature}
+                        onChange={(value) => updateInventoryCard(card.id, { feature: value })} />
+                      {card.kind === 'weapon' && <label className="inventory-equipped">
+                        <input type="checkbox" checked={card.equipped} onChange={(event) => updateInventoryCard(card.id, { equipped: event.target.checked })} />
+                        <span>Equipped</span>
+                      </label>}
+                    </>}
+                  </article>)}
+              </div>}
+        </>}
       </aside>
     </div>}
   </main>;

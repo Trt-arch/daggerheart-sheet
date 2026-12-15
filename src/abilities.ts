@@ -1,5 +1,6 @@
 /** Finds the usable abilities in a domain card and what each one costs, rolls and damages. */
-export type AbilityCost = { kind: 'hope' | 'stress' | 'hp'; n: number; leading: boolean };
+/** `onSuccess` costs are only paid when the ability's roll succeeds ("On a success, spend a Hope…"). */
+export type AbilityCost = { kind: 'hope' | 'stress' | 'hp'; n: number; leading: boolean; onSuccess: boolean };
 export type AbilityDamage = { count: number; sides: number; flat: number; note: string; useProficiency: boolean };
 export type Ability = {
   name: string; text: string; raw: string; costs: AbilityCost[]; spellcast: boolean; difficulty?: number; damage?: AbilityDamage;
@@ -13,10 +14,16 @@ const amount = (word: string) => /^\d+$/.test(word) ? Number(word) : 1;
 export function analyse(name: string, rawText: string): Ability {
   const text = plain(rawText).trim();
   const costs: AbilityCost[] = [];
+  const hasRoll = /spellcast\s+roll/i.test(text);
+  const successAt = hasRoll ? text.search(/\bon a (?:successful|success)\b|\bif (?:you|it) (?:succeed|succeeds)\b|\bon success\b/i) : -1;
   const add = (regex: RegExp, kind: AbilityCost['kind']) => {
     for (const match of text.matchAll(regex)) {
-      if (costs.some((cost) => cost.kind === kind && cost.n === amount(match[1]))) continue;
-      costs.push({ kind, n: amount(match[1]), leading: (match.index ?? 99) < 32 });
+      const at = match.index ?? 99;
+      const before = text.slice(Math.max(0, at - 32), at);
+      if (/\b(must|they|them|target|adversary|creature|ally)\b/i.test(before) && !/\byou\b/i.test(before)) continue; // someone else pays
+      const onSuccess = successAt >= 0 && at > successAt;
+      if (costs.some((cost) => cost.kind === kind && cost.n === amount(match[1]) && cost.onSuccess === onSuccess)) continue;
+      costs.push({ kind, n: amount(match[1]), onSuccess, leading: onSuccess ? at - successAt < 42 : at < 32 });
     }
   };
   add(/\bspend\s+(a|an|one|\d+)\s+hope\b/gi, 'hope');

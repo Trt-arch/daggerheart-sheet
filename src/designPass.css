@@ -104,7 +104,7 @@ html[data-theme="light"] .inventory-scrim { background: rgba(0, 0, 0, .35); }
 
 /* Spellcast trait star beside the trait name */
 .trait-star {
-  display: inline-grid; place-items: center; width: 1.5em; height: 1.5em; min-height: 0; margin-left: .3em; padding: 0; vertical-align: -.35em;
+  display: inline-grid; place-items: center; width: 1.5em; height: 1.5em; min-height: 0; margin-right: .3em; padding: 0; vertical-align: -.35em;
   color: #8d8a80; border: 0; background: transparent; opacity: .55;
 }
 .trait-star svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }

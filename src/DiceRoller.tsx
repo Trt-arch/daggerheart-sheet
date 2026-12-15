@@ -81,6 +81,9 @@ export default function DiceRoller(props: RollerProps) {
   const [rolling, setRolling] = useState(false);
   const [shown, setShown] = useState({ hope: 0, fear: 0, extra: 0 });
   const [spin, setSpin] = useState(0);
+  const [dmgSpin, setDmgSpin] = useState(0);
+  const [rollKind, setRollKind] = useState<'duality' | 'damage'>('duality');
+  const [successPay, setSuccessPay] = useState<{ hope: number; stress: number; hp: number; status: 'ask' | 'paid' | 'failed' | 'short' } | null>(null);
   const [result, setResult] = useState<Duality | null>(null);
   const [history, setHistory] = useState<string[]>([]);
   const [weaponIndex, setWeaponIndex] = useState(0);
@@ -98,20 +101,22 @@ export default function DiceRoller(props: RollerProps) {
   const abilityKey = ability?.key;
   useEffect(() => {
     if (!ability) { setUsedNote(''); return; }
-    setTab('duality'); setResult(null); setDamage(null); setUsedNote('');
+    setTab('duality'); setResult(null); setDamage(null); setUsedNote(''); setSuccessPay(null);
     setCostOn(ability.costs.map((cost) => cost.leading));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [abilityKey]);
   const chooseTrait = (next: Trait | '') => setTrait(next);
   /** Spellcast abilities always roll with the trait starred on the sheet. */
   const castTrait: Trait | '' = ability?.spellcast ? spellcastTrait : trait;
-  const need = (kind: 'hope' | 'stress' | 'hp') => (ability?.costs ?? []).reduce((sum, cost, i) => sum + (costOn[i] && cost.kind === kind ? cost.n : 0), 0);
+  const need = (kind: 'hope' | 'stress' | 'hp') => (ability?.costs ?? []).reduce((sum, cost, i) => sum + (costOn[i] && !cost.onSuccess && cost.kind === kind ? cost.n : 0), 0);
   const hopeNeeded = need('hope') + (useExp ? 1 : 0);
+  const dualityRolling = rolling && rollKind === 'duality';
   const cantPay = !!ability && (hopeNeeded > resources.hope || need('stress') > resources.stressFree || need('hp') > resources.hpFree);
   const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const animate = (frame: () => void, done: () => void) => {
+  const animate = (kind: 'duality' | 'damage', frame: () => void, done: () => void) => {
     window.clearTimeout(timer.current); window.clearInterval(ticker.current);
-    setRolling(true); setSpin((s) => s + 1);
+    setRollKind(kind); setRolling(true);
+    if (kind === 'duality') setSpin((s) => s + 1); else setDmgSpin((s) => s + 1);
     ticker.current = window.setInterval(frame, 70);
     timer.current = window.setTimeout(() => { window.clearInterval(ticker.current); setRolling(false); done(); }, reduced ? 250 : 1100);
   };
@@ -142,12 +147,27 @@ export default function DiceRoller(props: RollerProps) {
     }
     playRoll(reduced ? 250 : 1100, 2);
     setUseExp(false);
-    setResult(null);
-    animate(() => setShown({ hope: roll(12), fear: roll(12), extra: roll(6) }), () => {
+    setResult(null); setSuccessPay(null);
+    animate('duality', () => setShown({ hope: roll(12), fear: roll(12), extra: roll(6) }), () => {
       setShown({ hope, fear, extra: extra ?? 0 });
       setResult(next);
+      const owed = (kind: 'hope' | 'stress' | 'hp') => (ability?.costs ?? []).reduce((sum, cost, i) => sum + (costOn[i] && cost.onSuccess && cost.kind === kind ? cost.n : 0), 0);
+      const due = { hope: owed('hope'), stress: owed('stress'), hp: owed('hp') };
       const net = next.hopeGain - next.hopeSpent;
-      if (net || next.stressChange) latest.current.onApply({ hope: net, stress: -next.stressChange, hp: 0 });
+      const left = latest.current.resources;
+      let payNow = false;
+      if (due.hope || due.stress || due.hp) {
+        if (next.success === false) setSuccessPay({ ...due, status: 'failed' });
+        else if (next.success === true) {
+          // success is known: pay the success costs right away, in the same sheet update as the roll's own Hope and Stress
+          payNow = due.hope <= left.hope + net && due.stress <= left.stressFree + next.stressChange && due.hp <= left.hpFree;
+          setSuccessPay({ ...due, status: payNow ? 'paid' : 'short' });
+        } else setSuccessPay({ ...due, status: 'ask' });
+      } else setSuccessPay(null);
+      const change = {
+        hope: net - (payNow ? due.hope : 0), stress: -next.stressChange + (payNow ? due.stress : 0), hp: payNow ? due.hp : 0,
+      };
+      if (change.hope || change.stress || change.hp) latest.current.onApply(change);
       setHistory((h) => [`${next.title}: ${total}${next.success === undefined ? '' : next.success ? ' vs ' + next.difficulty + ' — success' : ' vs ' + next.difficulty + ' — failure'} ${crit ? '(critical)' : outcome === 'hope' ? '(Hope)' : '(Fear)'}`, ...h].slice(0, 3));
     });
   };
@@ -163,10 +183,18 @@ export default function DiceRoller(props: RollerProps) {
     const total = dice.reduce((a, b) => a + b, 0) + parsed.flat + crit;
     setDamage(null);
     playRoll(reduced ? 250 : 1100, count);
-    animate(() => setDamage({ dice: dice.map(() => roll(parsed.sides)), sides: parsed.sides, flat: parsed.flat, crit, total: 0, note: parsed.note }), () => {
+    animate('damage', () => setDamage({ dice: dice.map(() => roll(parsed.sides)), sides: parsed.sides, flat: parsed.flat, crit, total: 0, note: parsed.note }), () => {
       setDamage({ dice, sides: parsed.sides, flat: parsed.flat, crit, total, note: parsed.note });
       setHistory((h) => [`${weapon.name || weapon.label} damage: ${total}${parsed.note ? ' ' + parsed.note : ''}`, ...h].slice(0, 3));
     });
+  };
+
+  /** Pays the "on a success" costs when you confirm the roll hit (checked against what the sheet has right now). */
+  const payOnSuccess = (due: { hope: number; stress: number; hp: number }) => {
+    const now = latest.current.resources;
+    if (due.hope > now.hope || due.stress > now.stressFree || due.hp > now.hpFree) { setSuccessPay({ ...due, status: 'short' }); return; }
+    latest.current.onApply({ hope: -due.hope, stress: due.stress, hp: due.hp });
+    setSuccessPay({ ...due, status: 'paid' });
   };
 
   const useAbilityOnly = () => {
@@ -186,7 +214,7 @@ export default function DiceRoller(props: RollerProps) {
     const total = dice.reduce((a, b) => a + b, 0) + spec.flat + crit;
     setDamage(null);
     playRoll(reduced ? 250 : 1100, count);
-    animate(() => setDamage({ dice: dice.map(() => roll(spec.sides)), sides: spec.sides, flat: spec.flat, crit, total: 0, note: spec.note }), () => {
+    animate('damage', () => setDamage({ dice: dice.map(() => roll(spec.sides)), sides: spec.sides, flat: spec.flat, crit, total: 0, note: spec.note }), () => {
       setDamage({ dice, sides: spec.sides, flat: spec.flat, crit, total, note: spec.note });
       setHistory((h) => [`${ability?.name} damage: ${total}${spec.note ? ' ' + spec.note : ''}`, ...h].slice(0, 3));
     });
@@ -230,15 +258,22 @@ export default function DiceRoller(props: RollerProps) {
           </div>
           <p className="roller-ability-text">{ability.text}</p>
           {ability.costs.length > 0 && <div className="roller-costs">
-            <span className="roller-label">Pay <small>(tick what you are spending)</small></span>
-            {ability.costs.map((cost, i) => {
-              const have = cost.kind === 'hope' ? resources.hope : cost.kind === 'stress' ? resources.stressFree : resources.hpFree;
-              const name = cost.kind === 'hope' ? 'Hope' : cost.kind === 'stress' ? 'Stress' : 'Hit Point';
-              return <label key={i} className={'roller-check' + (have < cost.n ? ' disabled' : '')}>
-                <input type="checkbox" checked={!!costOn[i]} disabled={have < cost.n}
-                  onChange={(event) => setCostOn((cur) => cur.map((on, j) => j === i ? event.target.checked : on))} />
-                {cost.kind === 'hope' ? 'Spend' : 'Mark'} {cost.n} {name}{cost.n > 1 && cost.kind === 'hp' ? 's' : ''}
-                <small>{have < cost.n ? ' · not enough' : ''}</small></label>;
+            {[false, true].map((later) => {
+              const group = ability.costs.map((cost, i) => ({ cost, i })).filter(({ cost }) => cost.onSuccess === later);
+              if (!group.length) return null;
+              return <div key={String(later)} className="roller-cost-group">
+                <span className="roller-label">{later ? 'Pay only if it succeeds' : 'Pay now'} <small>(tick what you are spending)</small></span>
+                {group.map(({ cost, i }) => {
+                  const have = cost.kind === 'hope' ? resources.hope : cost.kind === 'stress' ? resources.stressFree : resources.hpFree;
+                  const name = cost.kind === 'hope' ? 'Hope' : cost.kind === 'stress' ? 'Stress' : 'Hit Point';
+                  const blocked = !later && have < cost.n;
+                  return <label key={i} className={'roller-check' + (blocked ? ' disabled' : '')}>
+                    <input type="checkbox" checked={!!costOn[i]} disabled={blocked}
+                      onChange={(event) => setCostOn((cur) => cur.map((on, j) => j === i ? event.target.checked : on))} />
+                    {cost.kind === 'hope' ? 'Spend' : 'Mark'} {cost.n} {name}{cost.n > 1 && cost.kind === 'hp' ? 's' : ''}
+                    <small>{blocked ? ' · not enough' : ''}</small></label>;
+                })}
+              </div>;
             })}
           </div>}
           {ability.spellcast && (spellcastTrait
@@ -246,10 +281,10 @@ export default function DiceRoller(props: RollerProps) {
             : <p className="roller-note">Pick your Spellcast trait: click the ★ next to a trait name on the sheet.</p>)}
         </div>}
         <div className="roller-stage" aria-live="polite">
-          <div className="die-wrap"><D12 kind="hope" value={rolling ? shown.hope : result?.hope ?? 0} rolling={rolling} crit={!!result?.crit} spin={spin} /><span className="die-label hope">Hope</span></div>
-          <div className="die-wrap"><D12 kind="fear" value={rolling ? shown.fear : result?.fear ?? 0} rolling={rolling} crit={!!result?.crit} spin={spin} /><span className="die-label fear">Fear</span></div>
+          <div className="die-wrap"><D12 kind="hope" value={dualityRolling ? shown.hope : result?.hope ?? 0} rolling={dualityRolling} crit={!!result?.crit} spin={spin} /><span className="die-label hope">Hope</span></div>
+          <div className="die-wrap"><D12 kind="fear" value={dualityRolling ? shown.fear : result?.fear ?? 0} rolling={dualityRolling} crit={!!result?.crit} spin={spin} /><span className="die-label fear">Fear</span></div>
         </div>
-        {result && !rolling ? <div className={`roller-result ${result.outcome}`}>
+        {result && !dualityRolling ? <div className={`roller-result ${result.outcome}`}>
           <div className="roller-total">{result.total}</div>
           <div className="roller-outcome">{outcomeText}</div>
           {result.success !== undefined && <div className={'roller-verdict ' + (result.success ? 'ok' : 'bad')}>{result.success ? 'Success' : 'Failure'} <small>vs {result.difficulty}</small></div>}
@@ -260,11 +295,15 @@ export default function DiceRoller(props: RollerProps) {
           </div>
           {changes.length > 0 && <p className="roller-applied">{changes.join(' · ')} <small>added to your sheet</small></p>}
           {result.outcome === 'fear' && <p className="roller-note">The GM gains a Fear.</p>}
-        </div> : <div className="roller-result idle">{rolling ? 'Rolling…' : 'Choose a trait and roll.'}</div>}
+          {successPay?.status === 'ask' && <button type="button" className="roller-apply" onClick={() => payOnSuccess(successPay)}>It succeeded: pay {[successPay.hope ? successPay.hope + ' Hope' : '', successPay.stress ? successPay.stress + ' Stress' : '', successPay.hp ? successPay.hp + ' Hit Point' : ''].filter(Boolean).join(', ')}</button>}
+          {successPay?.status === 'paid' && <p className="roller-applied">Success: cost paid <small>on your sheet</small></p>}
+          {successPay?.status === 'failed' && <p className="roller-note">Failed: the success cost was not spent.</p>}
+          {successPay?.status === 'short' && <p className="roller-note">Not enough resources left to pay the success cost.</p>}
+        </div> : <div className="roller-result idle">{dualityRolling ? 'Rolling…' : 'Choose a trait and roll.'}</div>}
         {ability?.damage && result && !rolling && result.success !== false && <button type="button" className="roller-go secondary" onClick={rollAbilityDamage}>
           Roll damage: {ability.damage.useProficiency ? Math.max(1, proficiency) : ability.damage.count}d{ability.damage.sides}{ability.damage.flat ? '+' + ability.damage.flat : ''} {ability.damage.note}</button>}
         {ability?.damage && damage && <div className="roller-damage" aria-live="polite">
-          {damage.dice.map((value, i) => <div className={'dmg-die' + (rolling ? ' rolling' : '')} key={i + '-' + spin}><span>{value}</span><small>d{damage.sides}</small></div>)}
+          {damage.dice.map((value, i) => <div className={'dmg-die' + (rolling ? ' rolling' : '')} key={i + '-' + dmgSpin}><span>{value}</span><small>d{damage.sides}</small></div>)}
         </div>}
         {ability?.damage && damage && !rolling && damage.total > 0 && <div className="roller-result hope">
           <div className="roller-total">{damage.total}</div><div className="roller-outcome">{damage.note ? damage.note + ' damage' : 'Damage'}</div>
@@ -318,7 +357,7 @@ export default function DiceRoller(props: RollerProps) {
           : 'Add damage like “d8+1 phy” to the weapon on the sheet to roll it here.'}</p>
         <label className="roller-check"><input type="checkbox" checked={critDamage} onChange={(event) => setCritDamage(event.target.checked)} /> Critical success (adds the maximum die value)</label>
         <div className="roller-damage" aria-live="polite">
-          {damage?.dice.map((value, i) => <div className={'dmg-die' + (rolling ? ' rolling' : '')} key={i + '-' + spin}><span>{value}</span><small>d{damage.sides}</small></div>)}
+          {damage?.dice.map((value, i) => <div className={'dmg-die' + (rolling ? ' rolling' : '')} key={i + '-' + dmgSpin}><span>{value}</span><small>d{damage.sides}</small></div>)}
         </div>
         {damage && !rolling && damage.total > 0 && <div className="roller-result hope">
           <div className="roller-total">{damage.total}</div>

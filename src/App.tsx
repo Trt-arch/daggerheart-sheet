@@ -1089,12 +1089,13 @@ export default function App() {
           <div className="traits">
             {TRAITS.map((trait) => <div className="trait" key={trait}>
               <div className="trait-banner">
-                <span>{trait.toUpperCase()}
+                <span>
                   <button type="button" className={'trait-star' + (character.spellcastTrait === trait ? ' on' : '')} aria-pressed={character.spellcastTrait === trait}
                     aria-label={`Use ${trait} as your Spellcast trait`} title={character.spellcastTrait === trait ? 'Your Spellcast trait' : 'Set as your Spellcast trait'}
                     onClick={() => update({ spellcastTrait: character.spellcastTrait === trait ? '' : trait })}>
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.2 2.6 5.6 6.1.7-4.5 4.2 1.2 6.1L12 16.7l-5.4 3.1 1.2-6.1-4.5-4.2 6.1-.7z" /></svg>
-                  </button></span>
+                  </button>
+                  {trait.toUpperCase()}</span>
                 <button
                   type="button"
                   className={`trait-check ${character.traitMarks[trait] ? 'checked' : ''}`}

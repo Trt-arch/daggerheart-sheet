@@ -557,7 +557,8 @@ function WeaponEditor({ title, weapon, onChange, showFlags = false }: {
 export default function App() {
   const [store, setStore] = useState<Store>(() => loadStore());
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'error'>('saved');
-  const [tab, setTab] = useState<'core' | 'gear' | 'levelup'>('core');
+  const [tab, setTab] = useState<'core' | 'gear'>('core');
+  const [levelUpOpen, setLevelUpOpen] = useState(false);
   const [inventoryOpen, setInventoryOpen] = useState(false);
   const [inventoryView, setInventoryView] = useState<'inventory' | 'catalog' | 'vault' | 'trash'>('inventory');
   const [editingCardId, setEditingCardId] = useState<string | null>(null);
@@ -872,10 +873,9 @@ export default function App() {
     <nav className="mobile-tabs" aria-label="Character sheet pages">
       <button className={tab === 'core' ? 'active' : ''} onClick={() => setTab('core')}>Core sheet</button>
       <button className={tab === 'gear' ? 'active' : ''} onClick={() => setTab('gear')}>Equipment</button>
-      <button className={tab === 'levelup' ? 'active' : ''} onClick={() => setTab('levelup')}>Level Up</button>
     </nav>
 
-    <div className={`sheet ${tab === 'levelup' ? 'mobile-hide' : ''}`}>
+    <div className={`sheet ${levelUpOpen ? 'mobile-hide' : ''}`}>
       <div className="identity">
         <div className="identity-grid">
           <Field label="Name" value={character.name} onChange={(v) => update({ name: v })} />
@@ -883,7 +883,10 @@ export default function App() {
           <Field label="Heritage" value={character.heritage} onChange={(v) => update({ heritage: v })} />
           <Field label="Class & subclass" value={character.classSubclass} onChange={(v) => update({ classSubclass: v })} />
         </div>
-        <Field label="Level" value={character.level} type="number" onChange={(v) => update({ level: v })} className="level" />
+        <div className="level-field-with-action">
+          <Field label="Level" value={character.level} type="number" onChange={(v) => update({ level: v })} className="level" />
+          <button type="button" className="level-up-launch" onClick={() => setLevelUpOpen(true)} aria-label="Open level-up options" title="Level up">+</button>
+        </div>
       </div>
 
       <div className="character-overview">
@@ -1002,14 +1005,17 @@ export default function App() {
       </div>
     </div>
 
-    <div className={`level-up-page ${tab !== 'levelup' ? 'mobile-hide' : ''}`}>
+    {levelUpOpen && <div className="level-up-page">
       <header className="level-up-page-header">
         <div>
           <span>CHARACTER PROGRESSION</span>
           <h2>Level Up</h2>
           <p>Record the benefits and choose two advancements at each tier. Your selections are saved with this character.</p>
         </div>
-        <div className="level-up-current-level">CURRENT LEVEL <strong>{character.level || '—'}</strong></div>
+        <div className="level-up-header-actions">
+          <div className="level-up-current-level">CURRENT LEVEL <strong>{character.level || '—'}</strong></div>
+          <button type="button" className="level-up-close" onClick={() => setLevelUpOpen(false)}>← Back to sheet</button>
+        </div>
       </header>
 
       <div className="level-up-tier-grid">
@@ -1080,16 +1086,12 @@ export default function App() {
                         {[0, 1].map((index) => (
                           <label key={index}>
                             <span>Trait {index + 1}</span>
-                            <select value={progress.traitChoices[index] ?? ''}
+                            <input value={progress.traitChoices[index] ?? ''} placeholder={`Trait ${index + 1} name`}
                               onChange={(event) => {
                                 const choices = [...progress.traitChoices];
                                 choices[index] = event.target.value;
                                 updateLevelUpTier(tier.key, { traitChoices: choices.slice(0, 2) });
-                              }}>
-                              <option value="">Choose trait</option>
-                              {TRAITS.map((trait) => <option key={trait} value={trait}
-                                disabled={index === 1 && progress.traitChoices[0] === trait}>{trait}</option>)}
-                            </select>
+                              }} />
                           </label>
                         ))}
                       </div>
@@ -1141,7 +1143,7 @@ export default function App() {
       <p className="level-up-page-note">
         Advancement choices are recorded here; update the related trait, Experience, Proficiency, Evasion, Health, Stress and damage-threshold values on the main sheet as applicable.
       </p>
-    </div>
+    </div>}
 
     <footer className="app-footer">
       <span>Unofficial fan-made character sheet · Not affiliated with Darrington Press or Critical Role.</span>

@@ -39,6 +39,7 @@ type InventoryCard = {
   catalogId?: string; catalogCategory?: BaseCardCategory; catalogFeatures?: CardFeature[];
   catalogSections?: CardSection[]; catalogDetails?: BaseCardDetail[]; catalogSource?: BaseCardSource;
   catalogMeta?: Omit<BaseCardEntry, 'id' | 'category' | 'name' | 'description' | 'features' | 'sections' | 'details' | 'source'>;
+  artwork?: string;
 };
 type Character = {
   id: string; name: string; pronouns: string; heritage: string; classSubclass: string; level: string; evasion: string; armorValue: string;
@@ -127,7 +128,8 @@ function isInventoryCard(value: unknown): value is InventoryCard {
       section.features.every((item) => !!item && typeof item.name === 'string' && typeof item.text === 'string')))) &&
     (card.catalogDetails === undefined || (Array.isArray(card.catalogDetails) && card.catalogDetails.every((item) =>
       !!item && typeof item.label === 'string' && typeof item.value === 'string'))) &&
-    (card.catalogSource === undefined || (!!card.catalogSource && typeof card.catalogSource.book === 'string' && (card.catalogSource.page === undefined || typeof card.catalogSource.page === 'string')));
+    (card.catalogSource === undefined || (!!card.catalogSource && typeof card.catalogSource.book === 'string' && (card.catalogSource.page === undefined || typeof card.catalogSource.page === 'string'))) &&
+    (card.artwork === undefined || (typeof card.artwork === 'string' && card.artwork.startsWith('data:image/')));
 }
 
 function transformationFeaturesFromText(value: string): CardFeature[] {
@@ -172,6 +174,41 @@ function migrateInventoryCards(character: Character): InventoryCard[] {
   return [...existing, ...items, ...weapons];
 }
 
+
+async function compressCardArtwork(file: File): Promise<string> {
+  if (!file.type.startsWith('image/')) throw new Error('Choose an image file.');
+  if (file.size > 12 * 1024 * 1024) throw new Error('Choose an image smaller than 12 MB.');
+
+  const bitmap = await createImageBitmap(file);
+  const maxWidth = 620;
+  const maxHeight = 860;
+  const scale = Math.min(1, maxWidth / bitmap.width, maxHeight / bitmap.height);
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  const context = canvas.getContext('2d');
+  if (!context) {
+    bitmap.close();
+    throw new Error('This browser could not prepare the image.');
+  }
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+
+  let blob: Blob | null = null;
+  for (const quality of [0.82, 0.72, 0.62, 0.52]) {
+    blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', quality));
+    if (blob && blob.size <= 220 * 1024) break;
+  }
+  if (!blob) throw new Error('The browser could not encode this image.');
+  if (blob.size > 220 * 1024) throw new Error('This image is too detailed to fit local storage. Try a smaller image.');
+
+  return await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Could not read the prepared image.'));
+    reader.onerror = () => reject(new Error('Could not read the prepared image.'));
+    reader.readAsDataURL(blob!);
+  });
+}
 
 function newCharacter(name = 'Unnamed character'): Character {
   return {
@@ -409,6 +446,7 @@ export default function App() {
   const [inventoryOpen, setInventoryOpen] = useState(false);
   const [inventoryView, setInventoryView] = useState<'inventory' | 'catalog' | 'vault' | 'trash'>('inventory');
   const [editingCardId, setEditingCardId] = useState<string | null>(null);
+  const [customCardMenuOpen, setCustomCardMenuOpen] = useState(false);
   const [inventoryFilter, setInventoryFilter] = useState<'all' | InventoryCardKind>('all');
   const [catalogFilter, setCatalogFilter] = useState<'all' | BaseCardCategory>('all');
   const [catalogSort, setCatalogSort] = useState<'level-asc' | 'level-desc' | 'name-asc' | 'name-desc'>('level-asc');
@@ -501,19 +539,64 @@ export default function App() {
     if (character.inventoryCards.some((card) => card.catalogId === entry.id)) return;
     update({ inventoryCards: [...character.inventoryCards, inventoryCardFromBase(entry)] });
   };
-  const addCustomItem = () => {
-    const card = createInventoryCard('item', {
+  const addCustomCard = (kind: 'item' | 'domain' | 'consumable' | 'weapon' | 'armor') => {
+    const card = createInventoryCard(kind, {
       name: '',
       subtitle: '',
       description: '',
       feature: '',
       quantity: '',
+      traitRange: '',
+      damage: '',
+      equipped: false,
       location: 'inventory',
+      ...(kind === 'domain' ? {
+        catalogDetails: [
+          { label: 'Domain', value: '' },
+          { label: 'Level', value: '' },
+          { label: 'Recall cost', value: '' },
+        ],
+      } : {}),
+      ...(kind === 'armor' ? {
+        catalogDetails: [
+          { label: 'Tier', value: '' },
+          { label: 'Base score', value: '' },
+          { label: 'Base thresholds', value: '' },
+        ],
+      } : {}),
     });
     update({ inventoryCards: [...character.inventoryCards, card] });
-    setInventoryFilter('item');
+    setInventoryFilter(kind);
     setInventoryView('inventory');
     setEditingCardId(card.id);
+    setCustomCardMenuOpen(false);
+  };
+
+  const handleCardArtworkUpload = async (cardId: string, file: File) => {
+    try {
+      const artwork = await compressCardArtwork(file);
+      const nextStore: Store = {
+        ...store,
+        characters: store.characters.map((item) => item.id === character.id
+          ? { ...item, inventoryCards: item.inventoryCards.map((card) => card.id === cardId ? { ...card, artwork } : card) }
+          : item),
+      };
+      const estimatedSize = new Blob([JSON.stringify(nextStore)]).size;
+      if (estimatedSize > 3.5 * 1024 * 1024) {
+        throw new Error('This character library is close to the browser storage limit. Export a backup or remove some artwork before adding more.');
+      }
+      setStore(nextStore);
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : 'Could not add card artwork.');
+    }
+  };
+
+  const removeCardArtwork = (cardId: string) => {
+    update({ inventoryCards: character.inventoryCards.map((card) => {
+      if (card.id !== cardId) return card;
+      const { artwork: _artwork, ...withoutArtwork } = card;
+      return withoutArtwork as InventoryCard;
+    }) });
   };
   const updateInventoryCard = (id: string, patch: Partial<InventoryCard>) =>
     update({ inventoryCards: character.inventoryCards.map((card) => card.id === id ? { ...card, ...patch } : card) });
@@ -800,11 +883,30 @@ export default function App() {
               onClick={() => { setInventoryView('catalog'); setEditingCardId(null); }}>
               Card database
             </button>
-            <button type="button" className="inventory-add-custom-item"
-              onClick={addCustomItem} title="Create a blank custom item card">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-              Custom item
-            </button>
+            <div className="custom-card-menu-wrap" onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setCustomCardMenuOpen(false);
+            }}>
+              <button type="button" className={'inventory-add-custom-item' + (customCardMenuOpen ? ' active' : '')}
+                aria-haspopup="menu" aria-expanded={customCardMenuOpen}
+                onClick={() => setCustomCardMenuOpen((open) => !open)} title="Create a custom card">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                Custom card
+                <svg className="custom-card-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+              </button>
+              {customCardMenuOpen && <div className="custom-card-menu" role="menu" aria-label="Choose custom card type">
+                {([
+                  ['item', 'Item', '◇'],
+                  ['domain', 'Domain card', '✦'],
+                  ['consumable', 'Consumable', '⚗'],
+                  ['weapon', 'Weapon', '⚔'],
+                  ['armor', 'Armor', '⬡'],
+                ] as const).map(([kind, label, symbol]) =>
+                  <button key={kind} type="button" role="menuitem" onClick={() => addCustomCard(kind)}>
+                    <span className={'custom-card-menu-symbol ' + kind}>{symbol}</span>
+                    <span>{label}</span>
+                  </button>)}
+              </div>}
+            </div>
             <button type="button" className={inventoryView === 'vault' ? 'active' : ''}
               onClick={() => { setInventoryView('vault'); setEditingCardId(null); }}>
               Vault <small>{inventoryCounts.vault}</small>
@@ -984,6 +1086,27 @@ export default function App() {
                         </div>
                         <Field label="Card name" value={card.name} onChange={(value) => updateInventoryCard(card.id, { name: value })} />
                         <Field label="Subtitle / category" value={card.subtitle} onChange={(value) => updateInventoryCard(card.id, { subtitle: value })} />
+                        <div className="card-art-editor">
+                          <div className="card-art-editor-heading">
+                            <span>Card artwork</span>
+                            <small>Optional · saved with this character</small>
+                          </div>
+                          {card.artwork && <img className="card-art-preview" src={card.artwork} alt={card.name ? card.name + ' custom artwork' : 'Custom card artwork preview'} />}
+                          <div className="card-art-controls">
+                            <label className="card-art-upload">
+                              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m-4 4 4-4 4 4M4 15v5h16v-5" /></svg>
+                              {card.artwork ? 'Change artwork' : 'Upload artwork'}
+                              <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={(event) => {
+                                const file = event.currentTarget.files?.[0];
+                                if (file) void handleCardArtworkUpload(card.id, file);
+                                event.currentTarget.value = '';
+                              }} />
+                            </label>
+                            {card.artwork && <button type="button" className="card-art-remove" onClick={() => removeCardArtwork(card.id)}>Remove art</button>}
+                          </div>
+                          <small className="card-art-help">PNG, JPG, WebP or GIF source · automatically resized and compressed to WebP (max 220 KB per card).</small>
+                        </div>
+                        
                         {card.kind === 'weapon' && <div className="inventory-card-fields">
                           <Field label="Trait & range" value={card.traitRange} onChange={(value) => updateInventoryCard(card.id, { traitRange: value })} />
                           <Field label="Damage" value={card.damage} onChange={(value) => updateInventoryCard(card.id, { damage: value })} />
@@ -1018,6 +1141,7 @@ export default function App() {
                       </div>
                     ) : (
                       <div className="inventory-card-content">
+                        {card.artwork && <img className="inventory-card-art" src={card.artwork} alt={card.name ? card.name + ' artwork' : 'Custom card artwork'} />}
                         <h3 className="inventory-card-catalog-title">{card.name}</h3>
                         {card.subtitle && <div className="base-card-meta">{card.subtitle}</div>}
                         {card.catalogDetails?.map((detail, index) => <div className="base-card-detail" key={detail.label + '-' + index}><strong>{detail.label}:</strong> {detail.value}</div>)}

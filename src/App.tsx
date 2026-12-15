@@ -2,6 +2,11 @@ import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from '
 
 type Trait = 'Agility' | 'Strength' | 'Finesse' | 'Instinct' | 'Presence' | 'Knowledge';
 type Weapon = { name: string; traitRange: string; damage: string; feature: string; primary: boolean; secondary: boolean };
+type InventoryCardKind = 'ability' | 'item' | 'weapon';
+type InventoryCard = {
+  id: string; kind: InventoryCardKind; name: string; subtitle: string; description: string;
+  feature: string; traitRange: string; damage: string; quantity: string; equipped: boolean;
+};
 type Character = {
   id: string; name: string; pronouns: string; heritage: string; classSubclass: string; level: string; evasion: string; armorValue: string;
   traits: Record<Trait, string>; traitMarks: Record<Trait, boolean>; armorMarks: boolean[]; proficiency: boolean[];
@@ -11,7 +16,7 @@ type Character = {
   gold: { handfuls: boolean[]; bags: boolean[]; chest: boolean };
   classFeature: string; primaryWeapon: Weapon; secondaryWeapon: Weapon;
   armor: { name: string; thresholds: string; score: string; feature: string };
-  inventory: string[]; inventoryWeapons: Weapon[];
+  inventory: string[]; inventoryWeapons: Weapon[]; inventoryCards: InventoryCard[];
 };
 type Store = { version: 1; activeId: string; characters: Character[] };
 
@@ -26,6 +31,46 @@ const MOVES: Record<Trait, string> = {
   Knowledge: 'Recall · Analyze · Comprehend',
 };
 const emptyWeapon = (): Weapon => ({ name: '', traitRange: '', damage: '', feature: '', primary: false, secondary: false });
+function createInventoryCard(kind: InventoryCardKind, overrides: Partial<InventoryCard> = {}): InventoryCard {
+  const defaults: Record<InventoryCardKind, string> = { ability: 'New ability', item: 'New item', weapon: 'New weapon' };
+  return {
+    id: crypto.randomUUID(), kind, name: defaults[kind], subtitle: '', description: '',
+    feature: '', traitRange: '', damage: '', quantity: '1', equipped: false, ...overrides,
+  };
+}
+
+function isInventoryCard(value: unknown): value is InventoryCard {
+  if (!value || typeof value !== 'object') return false;
+  const card = value as Partial<InventoryCard>;
+  return typeof card.id === 'string' &&
+    (card.kind === 'ability' || card.kind === 'item' || card.kind === 'weapon') &&
+    typeof card.name === 'string' && typeof card.subtitle === 'string' &&
+    typeof card.description === 'string' && typeof card.feature === 'string' &&
+    typeof card.traitRange === 'string' && typeof card.damage === 'string' &&
+    typeof card.quantity === 'string' && typeof card.equipped === 'boolean';
+}
+
+function migrateInventoryCards(character: Character): InventoryCard[] {
+  if (Array.isArray(character.inventoryCards)) {
+    return character.inventoryCards.filter(isInventoryCard).map((card) => ({ ...card }));
+  }
+  const items = (character.inventory ?? [])
+    .filter((name) => typeof name === 'string' && name.trim().length > 0)
+    .map((name) => createInventoryCard('item', { name, description: 'Imported from the previous inventory list.' }));
+  const weapons = (character.inventoryWeapons ?? [])
+    .filter((weapon) => [weapon.name, weapon.traitRange, weapon.damage, weapon.feature].some((value) => value.trim().length > 0))
+    .map((weapon) => createInventoryCard('weapon', {
+      name: weapon.name || 'Imported weapon',
+      subtitle: 'Imported from the previous inventory',
+      traitRange: weapon.traitRange,
+      damage: weapon.damage,
+      feature: weapon.feature,
+      description: weapon.feature,
+      equipped: weapon.primary || weapon.secondary,
+    }));
+  return [...items, ...weapons];
+}
+
 
 function newCharacter(name = 'Unnamed character'): Character {
   return {
@@ -41,7 +86,7 @@ function newCharacter(name = 'Unnamed character'): Character {
     gold: { handfuls: Array(10).fill(false), bags: Array(10).fill(false), chest: false }, classFeature: '',
     primaryWeapon: emptyWeapon(), secondaryWeapon: emptyWeapon(),
     armor: { name: '', thresholds: '', score: '', feature: '' },
-    inventory: Array(5).fill(''), inventoryWeapons: [emptyWeapon(), emptyWeapon()],
+    inventory: Array(5).fill(''), inventoryWeapons: [emptyWeapon(), emptyWeapon()], inventoryCards: [],
   };
 }
 
@@ -58,6 +103,7 @@ function loadStore(): Store {
     if (parsed.version !== 1 || !Array.isArray(parsed.characters) || !parsed.characters.length) return freshStore();
     const characters = parsed.characters.filter(isCharacter).map((item) => ({
       ...item,
+      inventoryCards: migrateInventoryCards(item),
       traitMarks: Object.fromEntries(TRAITS.map((trait) => [trait, item.traitMarks?.[trait] ?? false])) as Record<Trait, boolean>,
       armorMarks: Array.from({ length: 12 }, (_, index) => item.armorMarks[index] ?? false),
       hp: Array.from({ length: 12 }, (_, index) => item.hp[index] ?? false),
@@ -547,5 +593,6 @@ function isCharacter(value: unknown): value is Character {
     typeof item.armor.feature === 'string' &&
     Array.isArray(item.inventory) && item.inventory.every((entry) => typeof entry === 'string') &&
     Array.isArray(item.inventoryWeapons) && item.inventoryWeapons.length === 2 &&
-    item.inventoryWeapons.every(weapon);
+    item.inventoryWeapons.every(weapon) &&
+    (item.inventoryCards === undefined || (Array.isArray(item.inventoryCards) && item.inventoryCards.every(isInventoryCard)));
 }

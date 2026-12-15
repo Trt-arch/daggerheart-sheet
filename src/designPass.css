@@ -53,3 +53,17 @@ html[data-theme="light"] .inventory-scrim { background: rgba(0, 0, 0, .35); }
 }
 .equip-btn:hover { color: #fff0d5; border-color: #c6a873; }
 .equip-btn.on { color: #1d1a14; background: linear-gradient(180deg, #e8cf99, #c9a766); border-color: #e8cf99; }
+
+/* Card pack import */
+.base-card-browser-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.pack-import {
+  position: relative; display: inline-flex; align-items: center; min-height: 34px; padding: 0 13px; cursor: pointer;
+  color: #f0e2c4; font-size: 12px; font-weight: 800; border: 1px solid #806d4d; border-radius: 8px; background: #2c271d;
+}
+.pack-import:hover { border-color: #e2c78f; color: #fff0d5; }
+.pack-import input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+.pack-list { display: grid; gap: 6px; margin: 4px 0 10px; padding: 9px 11px; border: 1px solid #4a4332; border-radius: 9px; background: #1d2128; font-size: 12px; color: #cfd5de; }
+.pack-list p { margin: 0; color: #e2c78f; }
+.pack-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.pack-row span { min-width: 0; line-height: 1.4; }
+.pack-remove { flex: none; min-height: 28px; padding: 0 10px; font-size: 11px; }

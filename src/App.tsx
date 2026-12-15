@@ -48,6 +48,7 @@ type BaseCardCatalog = {
   source: { title: string; publisher: string; dataRepository: string; dataDirectory: string; srdUrl: string; license: string; licenseUrl: string; attribution: string };
   entries: BaseCardEntry[];
 };
+type CardPack = { id: string; name: string; credit?: string; entries: BaseCardEntry[] };
 type InventoryCardLocation = 'inventory' | 'vault' | 'trash';
 type InventoryCard = {
   id: string; kind: InventoryCardKind; location: InventoryCardLocation; name: string; subtitle: string; description: string;
@@ -158,6 +159,45 @@ function weaponFromCard(card: InventoryCard): Weapon {
 }
 function armorFromCard(card: InventoryCard): Character['armor'] {
   return { name: card.name, thresholds: detailOf(card, 'Base thresholds'), score: detailOf(card, 'Base score'), feature: featureText(card) };
+}
+
+const PACKS_KEY = 'daggerheart-sheet:packs';
+const PACK_CATEGORIES: ReadonlySet<string> = new Set(['domain', 'class', 'subclass', 'ancestry', 'community', 'transformation', 'weapon', 'armor', 'item', 'consumable']);
+const text = (value: unknown, max = 6000) => typeof value === 'string' ? value.slice(0, max) : undefined;
+const textFeatures = (value: unknown): CardFeature[] => Array.isArray(value)
+  ? value.filter((f) => f && typeof f === 'object').map((f) => ({ name: text((f as CardFeature).name, 200) ?? '', text: text((f as CardFeature).text) ?? '' })) : [];
+
+/** Reads a card pack file (JSON) and keeps only the fields the card database understands. Returns null when it is not a pack. */
+function parseCardPack(raw: unknown): CardPack | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const data = raw as { name?: unknown; credit?: unknown; entries?: unknown };
+  if (!Array.isArray(data.entries) || !data.entries.length) return null;
+  const seen = new Set<string>();
+  const entries: BaseCardEntry[] = [];
+  for (const item of data.entries as Partial<BaseCardEntry>[]) {
+    if (!item || typeof item !== 'object' || typeof item.id !== 'string' || typeof item.name !== 'string' || !PACK_CATEGORIES.has(String(item.category))) continue;
+    if (seen.has(item.id)) continue;
+    seen.add(item.id);
+    entries.push({
+      id: item.id.slice(0, 120), category: item.category as BaseCardCategory, name: item.name.slice(0, 200),
+      description: text(item.description), features: textFeatures(item.features),
+      sections: Array.isArray(item.sections) ? item.sections.filter((x) => x && typeof x.tier === 'string').map((x) => ({ tier: x.tier.slice(0, 80), features: textFeatures(x.features) })) : [],
+      details: Array.isArray(item.details) ? item.details.filter((d) => d && typeof d.label === 'string' && typeof d.value === 'string').map((d) => ({ label: d.label.slice(0, 80), value: d.value.slice(0, 600) })) : [],
+      domain: text(item.domain, 80), cardType: text(item.cardType, 80), className: text(item.className, 80), spellcastTrait: text(item.spellcastTrait, 80),
+      level: typeof item.level === 'number' ? item.level : undefined, recallCost: typeof item.recallCost === 'number' ? item.recallCost : undefined,
+      domains: Array.isArray(item.domains) ? item.domains.filter((d) => typeof d === 'string') : undefined,
+      source: item.source && typeof item.source.book === 'string' ? { book: item.source.book.slice(0, 160) } : undefined,
+    });
+  }
+  if (!entries.length) return null;
+  const name = text(data.name, 120)?.trim() || 'Card pack';
+  return { id: 'pack-' + name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), name, credit: text(data.credit, 400), entries };
+}
+function loadPacks(): CardPack[] {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(PACKS_KEY) ?? '[]');
+    return Array.isArray(parsed) ? parsed.map(parseCardPack).filter((pack): pack is CardPack => !!pack) : [];
+  } catch { return []; }
 }
 
 function isInventoryCard(value: unknown): value is InventoryCard {
@@ -575,6 +615,32 @@ export default function App() {
   const [catalogSort, setCatalogSort] = useState<'level-asc' | 'level-desc' | 'name-asc' | 'name-desc'>('level-asc');
   const [catalogSearch, setCatalogSearch] = useState('');
   const [catalogData, setCatalogData] = useState<BaseCardCatalog | null>(null);
+  const [packs, setPacks] = useState<CardPack[]>(loadPacks);
+  const [packMessage, setPackMessage] = useState('');
+  const catalog = useMemo<BaseCardCatalog | null>(() => {
+    if (!catalogData) return null;
+    const ids = new Set(catalogData.entries.map((entry) => entry.id));
+    const extra = packs.flatMap((pack) => pack.entries).filter((entry) => !ids.has(entry.id));
+    const counts: Record<string, number> = { ...catalogData.counts };
+    for (const entry of extra) counts[entry.category] = (counts[entry.category] ?? 0) + 1;
+    counts.total = catalogData.entries.length + extra.length;
+    return { ...catalogData, counts, entries: [...catalogData.entries, ...extra] };
+  }, [catalogData, packs]);
+  const savePacks = (next: CardPack[]) => {
+    setPacks(next);
+    try { localStorage.setItem(PACKS_KEY, JSON.stringify(next)); } catch { setPackMessage('Could not save the pack in this browser (storage is full or blocked).'); }
+  };
+  const importPackFile = async (file: File) => {
+    try {
+      if (file.size > 3 * 1024 * 1024) throw new Error('That file is too large for a card pack (3 MB max).');
+      const pack = parseCardPack(JSON.parse(await file.text()));
+      if (!pack) throw new Error('That file is not a card pack.');
+      savePacks([...packs.filter((other) => other.id !== pack.id), pack]);
+      setPackMessage(`Added “${pack.name}”: ${pack.entries.length} cards.`);
+    } catch (error) {
+      setPackMessage(error instanceof Error ? error.message : 'Could not read that file.');
+    }
+  };
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [catalogError, setCatalogError] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
@@ -615,9 +681,9 @@ export default function App() {
     (card.location ?? 'inventory') === inventoryView &&
     (inventoryFilter === 'all' || card.kind === inventoryFilter));
   const visibleCatalogEntries = useMemo(() => {
-    if (!catalogData) return [];
+    if (!catalog) return [];
     const query = catalogSearch.trim().toLowerCase();
-    const filtered = catalogData.entries
+    const filtered = catalog.entries
       .filter((entry) => catalogFilter === 'all' || entry.category === catalogFilter)
       .filter((entry) => {
         if (!query) return true;
@@ -635,7 +701,7 @@ export default function App() {
       }
       return catalogSort === 'name-desc' ? b.name.localeCompare(a.name) : a.name.localeCompare(b.name);
     });
-  }, [catalogData, catalogFilter, catalogSearch, catalogSort]);
+  }, [catalog, catalogFilter, catalogSearch, catalogSort]);
 
   useEffect(() => {
     setSaveState('saving');
@@ -1184,14 +1250,29 @@ export default function App() {
             <div className="base-card-browser-heading">
               <div>
                 <h3>Card database</h3>
-                <p>{catalogData ? catalogData.entries.length + ' records from the Daggerheart SRD 2.0 collection' : 'Loading the Daggerheart card collection…'}</p>
+                <p>{catalog ? catalog.entries.length + ' records from the Daggerheart SRD 2.0 collection' + (packs.length ? ' and your card packs' : '') : 'Loading the Daggerheart card collection…'}</p>
               </div>
+              <label className="pack-import" title="Add cards from a card pack file (.json). Packs stay in this browser.">
+                + Import card pack
+                <input type="file" accept="application/json,.json" onChange={(event) => {
+                  const file = event.currentTarget.files?.[0];
+                  if (file) void importPackFile(file);
+                  event.currentTarget.value = '';
+                }} />
+              </label>
             </div>
             {catalogLoading && <div className="inventory-empty"><div className="inventory-empty-mark">✦</div><h3>Loading card database</h3><p>The card collection is bundled with the app and will be cached for offline use after loading.</p></div>}
             {catalogError && <div className="catalog-error"><strong>Could not load card database.</strong><span>{catalogError}</span><button type="button" onClick={() => { setCatalogData(null); setCatalogError(''); }}>Retry</button></div>}
-            {catalogData && <>
+            {(packs.length > 0 || packMessage) && <div className="pack-list" role="status">
+              {packMessage && <p>{packMessage}</p>}
+              {packs.map((pack) => <div className="pack-row" key={pack.id}>
+                <span><strong>{pack.name}</strong> · {pack.entries.length} cards{pack.credit ? ' · ' + pack.credit : ''}</span>
+                <ConfirmButton className="pack-remove" armedLabel="Click again to remove" onConfirm={() => { savePacks(packs.filter((other) => other.id !== pack.id)); setPackMessage(''); }}>Remove</ConfirmButton>
+              </div>)}
+            </div>}
+            {catalog && <>
               <div className="base-card-summary">
-                {Object.entries(catalogData.counts).filter(([key]) => key !== 'total').map(([key, value]) =>
+                {Object.entries(catalog.counts).filter(([key]) => key !== 'total').map(([key, value]) =>
                   <span key={key}><strong>{value}</strong>{CATEGORY_LABELS[key as BaseCardCategory]}</span>)}
               </div>
               <label className="base-card-search">
@@ -1255,12 +1336,12 @@ export default function App() {
               </div>
               <div className="catalog-attribution">
                 <strong>Content attribution</strong>
-                <p>{catalogData.source.attribution}</p>
-                <a href={catalogData.source.srdUrl} target="_blank" rel="noreferrer">Daggerheart SRD 2.0</a>
+                <p>{catalog.source.attribution}</p>
+                <a href={catalog.source.srdUrl} target="_blank" rel="noreferrer">Daggerheart SRD 2.0</a>
                 <span> · </span>
-                <a href={catalogData.source.dataRepository} target="_blank" rel="noreferrer">Data source</a>
+                <a href={catalog.source.dataRepository} target="_blank" rel="noreferrer">Data source</a>
                 <span> · </span>
-                <a href={catalogData.source.licenseUrl} target="_blank" rel="noreferrer">DPCGL 2.0</a>
+                <a href={catalog.source.licenseUrl} target="_blank" rel="noreferrer">DPCGL 2.0</a>
               </div>
             </>}
           </div>

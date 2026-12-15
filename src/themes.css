@@ -3,20 +3,20 @@
 html[data-palette="sun"] {
   --gold: #f0a93a; --gold-bright: #ffd27a; --ac2: #ffc561; --ac3: #e0902c; --ac-pale: #fff1d6; --ac-pale2: #ffe0a0; --ac-hi: #ffd27a; --ac-lo: #d9851f;
   --ac-dim: #9a5a1c; --ac-bg: #3a2512;
-  --hope-1: #ffe27a; --hope-2: #f0932a; --hope-3: #8c3a07; --hope-edge: #fff0b8; --hope-text: #3a1400; --hope-label: #ffcf6a;
-  --fear-1: #6a1d16; --fear-2: #2a0907; --fear-3: #0d0302; --fear-edge: #ff9a4d; --fear-text: #ffd9b8; --fear-label: #ff9a4d;
+  --hope-1: #fffbd0; --hope-2: #ffc22e; --hope-3: #e8620c; --hope-edge: #fff3a8; --hope-text: #5a1d00; --hope-label: #ffd24a;
+  --fear-1: #34407a; --fear-2: #121838; --fear-3: #04061a; --fear-edge: #b9c6f2; --fear-text: #dfe6ff; --fear-label: #9fb2ee;
 }
 html[data-palette="druid"] {
   --gold: #9ccf7a; --gold-bright: #cdeea6; --ac2: #b6e08e; --ac3: #6fae52; --ac-pale: #eaf8da; --ac-pale2: #d4efb0; --ac-hi: #b6e08e; --ac-lo: #5e9a43;
   --ac-dim: #46703a; --ac-bg: #1c2d18;
-  --hope-1: #7ae59a; --hope-2: #23864a; --hope-3: #0b3a1f; --hope-edge: #d6f5b4; --hope-text: #effbe0; --hope-label: #8fe3a4;
-  --fear-1: #5a4330; --fear-2: #241810; --fear-3: #0e0904; --fear-edge: #c2a574; --fear-text: #ecdcbc; --fear-label: #c2a574;
+  --hope-1: #5ff07a; --hope-2: #1f9a3c; --hope-3: #07421a; --hope-edge: #c8ffb0; --hope-text: #f1ffe6; --hope-label: #6ff08a;
+  --fear-1: #b3302c; --fear-2: #5a1210; --fear-3: #1c0404; --fear-edge: #ff8a6e; --fear-text: #ffdcd0; --fear-label: #ff7a62;
 }
 html[data-palette="artificer"] {
   --gold: #d58a4a; --gold-bright: #f0b27a; --ac2: #f0a468; --ac3: #c2723a; --ac-pale: #ffe9d4; --ac-pale2: #ffd2aa; --ac-hi: #f0b27a; --ac-lo: #b8642c;
   --ac-dim: #7e4a28; --ac-bg: #2e1f16;
-  --hope-1: #7af0f8; --hope-2: #1c93ab; --hope-3: #093c4d; --hope-edge: #f0a468; --hope-text: #e6fcff; --hope-label: #6fe3ee;
-  --fear-1: #565962; --fear-2: #1f2127; --fear-3: #08090c; --fear-edge: #d58a4a; --fear-text: #f3d6bd; --fear-label: #d58a4a;
+  --hope-1: #ffe58a; --hope-2: #d9a32a; --hope-3: #7a5208; --hope-edge: #fff0b0; --hope-text: #3a2600; --hope-label: #f2c957;
+  --fear-1: #d6dae2; --fear-2: #7e8491; --fear-3: #2c2f38; --fear-edge: #f2f4f8; --fear-text: #11131a; --fear-label: #c9ced8;
 }
 .theme-select { min-height: 35px; padding: 0 28px 0 10px; color: #ece9e2; border: 1px solid var(--line); border-radius: 7px; background: #1b1f26; font-size: 11px; font-weight: 650; cursor: pointer; }
 .theme-select:hover { border-color: var(--gold); }

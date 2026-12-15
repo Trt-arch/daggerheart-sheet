@@ -1,0 +1,48 @@
+/* Design pass: header, balanced columns, compact experience, hope, input contrast, light theme. */
+
+/* --- Header: character picker + Inventory/Journal live in the top bar --- */
+.topbar { flex-wrap: wrap; row-gap: 12px; }
+.topbar-char { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-right: auto; margin-left: 8px; }
+.char-picker select {
+  min-width: 190px; max-width: 280px; min-height: 36px; padding: 6px 10px; color: #f1ece2;
+  border: 1px solid #4a525e; border-radius: 7px; background: #232831; font-size: 12.5px; font-weight: 650;
+}
+.theme-toggle { display: grid; place-items: center; width: 36px; padding: 0; }
+.theme-toggle svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 860px) { .topbar-char { order: 3; flex: 1 1 100%; margin: 0; } .char-picker { flex: 1 1 180px; } .char-picker select { width: 100%; max-width: none; } }
+
+/* --- Columns: left = core, right = gear; pinned cards span the full width below --- */
+.vitals-anchor { display: flex; flex-direction: column; gap: 11px; }
+.pinned-wide { padding-top: 12px; }
+.columns { align-items: start; }
+
+/* --- Experience: one slim row each --- */
+.experience-list.compact { gap: 6px; }
+.experience-list.compact .experience-row { grid-template-columns: minmax(0, 1fr) 76px; gap: 6px; }
+.exp-name, .exp-mod {
+  width: 100%; min-width: 0; min-height: 36px; padding: 6px 10px; color: #ece9e2;
+  border: 1px solid #48515e; border-radius: 6px; background: #232831;
+}
+.exp-mod { text-align: center; color: #f0d49c; font-weight: 750; }
+
+/* --- Hope: bigger, brighter diamonds (the duplicate label is gone) --- */
+.hope-marks .track { gap: 16px; padding: 6px 0; }
+.hope-marks .track-diamond button { width: 32px; height: 32px; flex-basis: 32px; border-color: #7b8594; }
+.hope-marks .track-diamond button.marked { background: linear-gradient(135deg, #f0d79e, #c6a46a); box-shadow: 0 0 12px #d3b47b88; border-color: #fff0c8; }
+
+/* --- Inputs: a bit lighter than the panels, with a clear gold focus ring --- */
+.field input, .field textarea, .notes textarea, .inventory-card .field input { background: #232831; border-color: #48515e; }
+.field input:hover, .field textarea:hover, .exp-name:hover, .exp-mod:hover { border-color: #6b7482; }
+.field input:focus, .field textarea:focus, .notes textarea:focus, .exp-name:focus, .exp-mod:focus, .char-picker select:focus {
+  outline: none; border-color: #d3b47b; background: #282e38; box-shadow: 0 0 0 3px rgba(211, 180, 123, .22);
+}
+
+.resource-hint { margin: 2px 0 0; color: var(--faint); font-size: 10.5px; text-align: center; }
+
+/* --- Light theme: the dark design, inverted; artwork is flipped back so it keeps its colours --- */
+html[data-theme="light"] { filter: invert(1) hue-rotate(180deg); background: #fff; }
+html[data-theme="light"] img, html[data-theme="light"] video { filter: invert(1) hue-rotate(180deg); }
+html[data-theme="light"] .inventory-scrim { background: rgba(0, 0, 0, .35); }
+@media print { html[data-theme="light"] { filter: none; } }
+.exp-name, .exp-mod { font-size: 13px; }
+.pinned-wide { display: grid; gap: 12px; }

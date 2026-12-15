@@ -4,6 +4,7 @@ import './characterMenu.css';
 import LevelUpDrawer from './LevelUpDrawer';
 import ConfirmButton from './ConfirmButton';
 import PinnedDeck from './PinnedDeck';
+import VitalsStrip from './VitalsStrip';
 import JournalDrawer from './JournalDrawer';
 import { BagIcon, ChestIcon, CoinsIcon } from './GoldIcons';
 import { emptyJournal, normalizeJournal, type Journal } from './journal';
@@ -12,6 +13,7 @@ import './badges.css';
 import './confirmButton.css';
 import './readability.css';
 import './goldRows.css';
+import './designPass.css';
 import { emptyLevelUpProgress, normalizeLevelUpProgress, type LevelUpProgress } from './levelUp';
 
 type Trait = 'Agility' | 'Strength' | 'Finesse' | 'Instinct' | 'Presence' | 'Knowledge';
@@ -320,6 +322,13 @@ function Notes({ label, value, onChange, rows = 3 }: {
     <textarea rows={rows} value={value} onChange={(event) => onChange(event.target.value)} /></label>;
 }
 
+/** Progress style marking: marking a box fills every box before it; clicking the last marked box removes just that one. */
+function fillTo(values: boolean[], index: number): boolean[] {
+  const count = values.lastIndexOf(true) + 1;
+  const next = index === count - 1 ? index : index + 1;
+  return values.map((_, i) => i < next);
+}
+
 function Track({ label, values, onChange, shape = 'square', fill = false, inline = false }: {
   label: string; values: boolean[]; onChange: (values: boolean[]) => void; shape?: string;
   /** Progress style: marking a box also marks every box before it; clicking the last marked box removes it. */
@@ -329,9 +338,7 @@ function Track({ label, values, onChange, shape = 'square', fill = false, inline
 }) {
   const toggle = (index: number) => {
     if (!fill) { onChange(values.map((value, i) => i === index ? !value : value)); return; }
-    const count = values.lastIndexOf(true) + 1;                 // how many boxes are filled right now
-    const next = index === count - 1 ? index : index + 1;       // last filled box -> step back, otherwise fill up to here
-    onChange(values.map((_, i) => i < next));
+    onChange(fillTo(values, index));
   };
   return <div className={`track-wrap ${shape === 'shield' ? 'track-wrap-shields' : ''}`}>
     {!inline && <div className="track-title"><span>{label}</span></div>}
@@ -357,11 +364,7 @@ function ResourceTrack({ label, values, solid, onChange, onSolidChange }: {
 }) {
   const visibleSlots = values.length;
   // Progress style: marking a box fills every box before it; clicking the last marked box removes just that one.
-  const toggleMark = (index: number) => {
-    const count = values.lastIndexOf(true) + 1;
-    const next = index === count - 1 ? index : index + 1;
-    onChange(values.map((_, i) => i < next));
-  };
+  const toggleMark = (index: number) => onChange(fillTo(values, index));
   const toggleOutline = (index: number) =>
     onSolidChange(solid.map((value, i) => i === index ? !value : value));
 
@@ -548,6 +551,26 @@ export default function App() {
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [catalogError, setCatalogError] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
+  const vitalsAnchorRef = useRef<HTMLDivElement>(null);
+  const [vitalsInView, setVitalsInView] = useState(true);
+  const [scrolledDown, setScrolledDown] = useState(false);
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
+    try { return localStorage.getItem('daggerheart-sheet:theme') === 'light' ? 'light' : 'dark'; } catch { return 'dark'; }
+  });
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try { localStorage.setItem('daggerheart-sheet:theme', theme); } catch { /* storage unavailable */ }
+  }, [theme]);
+  useEffect(() => {
+    const target = vitalsAnchorRef.current;
+    if (!target || typeof IntersectionObserver === 'undefined') return;
+    const onScroll = () => setScrolledDown(window.scrollY > 160);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    const observer = new IntersectionObserver(([entry]) => setVitalsInView(entry.isIntersecting), { threshold: 0, rootMargin: '-56px 0px 0px 0px' });
+    observer.observe(target);
+    return () => { observer.disconnect(); window.removeEventListener('scroll', onScroll); };
+  }, []);
   const character = useMemo(() => store.characters.find((item) => item.id === store.activeId) ?? store.characters[0], [store]);
   const inventoryCounts = useMemo(() => ({
     inventory: character.inventoryCards.filter((card) => (card.location ?? 'inventory') === 'inventory').length,
@@ -809,9 +832,28 @@ export default function App() {
   };
 
   return <main className="app">
+    <VitalsStrip show={!vitalsInView && (scrolledDown || tab === 'gear') && !inventoryOpen && !journalOpen && !levelUpOpen} name={character.name}
+      hp={character.hp} stress={character.stress} hope={character.hope}
+      onHp={(hp) => update({ hp })} onStress={(stress) => update({ stress })} onHope={(hope) => update({ hope })} />
     <header className="topbar">
       <div className="brand"><div className="brand-icon">D</div><div><small>LOCAL CHARACTER VAULT</small>
         <h1>Daggerheart <span>Sheet</span></h1></div></div>
+      <div className="topbar-char">
+        <label className="char-picker">
+          <span className="sr-only">Current character</span>
+          <select aria-label="Current character" value={character.id} onChange={(e) => setStore({ ...store, activeId: e.target.value })}>
+            {store.characters.map((item) => <option value={item.id} key={item.id}>{item.name || 'Unnamed character'}</option>)}
+          </select>
+        </label>
+        <button type="button" className="inventory-trigger" onClick={() => setInventoryOpen(true)} aria-label="Open inventory">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v13H4zM7 3h10v2.5H7zM7.5 9h9M7.5 12.5h9M7.5 16h5" /></svg>
+          <span>Inventory</span><small>{character.inventoryCards.length}</small>
+        </button>
+        <button type="button" className="inventory-trigger" onClick={() => setJournalOpen(true)} aria-label="Open journal">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h11.5A1.5 1.5 0 0 1 19 5v14a1.5 1.5 0 0 1-1.5 1.5H6zM6 3.5v17M9.8 8h5.4M9.8 11.5h5.4M9.8 15h3.4" /></svg>
+          <span>Journal</span><small>{journalPageCount}</small>
+        </button>
+      </div>
       <div className="actions">
         <span className={`save-state ${saveState}`}><i />{saveState === 'saved' ? 'Saved locally' : saveState === 'saving' ? 'Saving…' : 'Save failed'}</span>
         <div className="custom-card-menu-wrap character-menu-wrap" ref={characterMenuRef}>
@@ -840,30 +882,18 @@ export default function App() {
             </ConfirmButton>
           </div>}
         </div>
+        <button type="button" className="theme-toggle" aria-pressed={theme === 'light'} onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
+          title={theme === 'light' ? 'Switch to the dark theme' : 'Switch to the light theme'} aria-label="Toggle light theme">
+          {theme === 'light'
+            ? <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z" /></svg>
+            : <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4" /></svg>}
+        </button>
         <button onClick={() => downloadJson(`${safeFilename(character.name)}.json`, { format: 'daggerheart-character', version: 1, character })}>Export character</button>
         <button onClick={() => downloadJson('daggerheart-library.json', store)}>Export library</button>
         <button className="primary" onClick={() => fileRef.current?.click()}>Import JSON</button>
         <input ref={fileRef} hidden type="file" accept=".json,application/json" onChange={(e) => void importFile(e.target.files?.[0])} />
       </div>
     </header>
-
-    <div className="character-bar">
-      <label className="picker"><span>CURRENT CHARACTER</span>
-        <select value={character.id} onChange={(e) => setStore({ ...store, activeId: e.target.value })}>
-          {store.characters.map((item) => <option value={item.id} key={item.id}>{item.name || 'Unnamed character'}</option>)}
-        </select>
-      </label>
-      <div className="character-actions">
-        <button type="button" className="inventory-trigger" onClick={() => setInventoryOpen(true)} aria-label="Open inventory">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v13H4zM7 3h10v2.5H7zM7.5 9h9M7.5 12.5h9M7.5 16h5" /></svg>
-          <span>Inventory</span><small>{character.inventoryCards.length}</small>
-        </button>
-        <button type="button" className="inventory-trigger" onClick={() => setJournalOpen(true)} aria-label="Open journal">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h11.5A1.5 1.5 0 0 1 19 5v14a1.5 1.5 0 0 1-1.5 1.5H6zM6 3.5v17M9.8 8h5.4M9.8 11.5h5.4M9.8 15h3.4" /></svg>
-          <span>Journal</span><small>{journalPageCount}</small>
-        </button>
-      </div>
-    </div>
 
     <nav className="mobile-tabs" aria-label="Character sheet pages">
       <button className={tab === 'core' ? 'active' : ''} onClick={() => setTab('core')}>Core sheet</button>
@@ -932,6 +962,7 @@ export default function App() {
 
       <div className="columns">
         <div className={`column ${tab === 'gear' ? 'mobile-hide' : ''}`}>
+          <div className="vitals-anchor" ref={vitalsAnchorRef}>
           <Section title="Damage & health">
             <DamageThresholds thresholds={character.thresholds}
               onChange={(key, value) => update({ thresholds: { ...character.thresholds, [key]: value } })} />
@@ -949,11 +980,12 @@ export default function App() {
               onChange={(v) => update({ stress: v })}
               onSolidChange={(v) => update({ stressSolid: v })}
             />
+            <p className="resource-hint">Click a box to fill up to it. Right-click a box for a solid border.</p>
           </Section>
+          </div>
           <Section title="Hope">
             <div className="hope-content">
               <div className="hope-marks">
-                <div className="hope-label">HOPE</div>
                 <Track label="Hope" fill values={character.hope} onChange={(v) => update({ hope: v })} shape="diamond" />
               </div>
               <div className="hope-feature">
@@ -961,11 +993,29 @@ export default function App() {
               </div>
             </div>
           </Section>
-          <Section title="Experience"><div className="experience-list">
+          <Section title="Experience"><div className="experience-list compact">
             {character.experiences.map((item, i) => <div className="experience-row" key={i}>
-              <Field label={`Experience ${i + 1}`} value={item.name} onChange={(v) => update({ experiences: character.experiences.map((x, n) => n === i ? { ...x, name: v } : x) })} />
-              <Field label="Modifier" value={item.modifier} onChange={(v) => update({ experiences: character.experiences.map((x, n) => n === i ? { ...x, modifier: v } : x) })} />
+              <input className="exp-name" aria-label={`Experience ${i + 1}`} placeholder={`Experience ${i + 1}`} value={item.name}
+                onChange={(e) => update({ experiences: character.experiences.map((x, n) => n === i ? { ...x, name: e.target.value } : x) })} />
+              <input className="exp-mod" aria-label={`Experience ${i + 1} modifier`} placeholder="+0" value={item.modifier}
+                onChange={(e) => update({ experiences: character.experiences.map((x, n) => n === i ? { ...x, modifier: e.target.value } : x) })} />
             </div>)}</div></Section>
+        </div>
+
+        <div className={`column ${tab === 'core' ? 'mobile-hide' : ''}`}>
+          <Section title="Active weapons">
+            <Track label="Weapon proficiency" values={character.proficiency} onChange={(v) => update({ proficiency: v })} shape="circle" />
+            <WeaponEditor title="Primary weapon" weapon={character.primaryWeapon} onChange={(v) => updateWeapon('primaryWeapon', v)} />
+            <WeaponEditor title="Secondary weapon" weapon={character.secondaryWeapon} onChange={(v) => updateWeapon('secondaryWeapon', v)} />
+          </Section>
+          <Section title="Active armor">
+            <div className="armor-fields">
+              <Field label="Name" value={character.armor.name} onChange={(v) => update({ armor: { ...character.armor, name: v } })} />
+              <Field label="Base thresholds" value={character.armor.thresholds} onChange={(v) => update({ armor: { ...character.armor, thresholds: v } })} />
+              <Field label="Base score" value={character.armor.score} onChange={(v) => update({ armor: { ...character.armor, score: v } })} />
+            </div>
+            <Field label="Feature" value={character.armor.feature} onChange={(v) => update({ armor: { ...character.armor, feature: v } })} />
+          </Section>
           <Section title="Gold">
             <div className="gold-tracks gold-layout">
               <span className="gold-row-label gold-row-1">Handfuls</span>
@@ -984,23 +1034,10 @@ export default function App() {
               </div>
             </div>
           </Section>
-          <Section title="Class feature"><Notes label="Class feature notes" value={character.classFeature} onChange={(v) => update({ classFeature: v })} rows={6} /></Section>
         </div>
-
-        <div className={`column ${tab === 'core' ? 'mobile-hide' : ''}`}>
-          <Section title="Active weapons">
-            <Track label="Weapon proficiency" values={character.proficiency} onChange={(v) => update({ proficiency: v })} shape="circle" />
-            <WeaponEditor title="Primary weapon" weapon={character.primaryWeapon} onChange={(v) => updateWeapon('primaryWeapon', v)} />
-            <WeaponEditor title="Secondary weapon" weapon={character.secondaryWeapon} onChange={(v) => updateWeapon('secondaryWeapon', v)} />
-          </Section>
-          <Section title="Active armor">
-            <div className="armor-fields">
-              <Field label="Name" value={character.armor.name} onChange={(v) => update({ armor: { ...character.armor, name: v } })} />
-              <Field label="Base thresholds" value={character.armor.thresholds} onChange={(v) => update({ armor: { ...character.armor, thresholds: v } })} />
-              <Field label="Base score" value={character.armor.score} onChange={(v) => update({ armor: { ...character.armor, score: v } })} />
-            </div>
-            <Field label="Feature" value={character.armor.feature} onChange={(v) => update({ armor: { ...character.armor, feature: v } })} />
-          </Section>
+      </div>
+      <div className="pinned-wide">
+        <Section title="Class feature"><Notes label="Class feature notes" value={character.classFeature} onChange={(v) => update({ classFeature: v })} rows={5} /></Section>
           <Section title="Pinned cards">
             {pinnedCards.length === 0 ? (
               <p className="pinned-empty">Pin cards from your inventory (the pin button on a card) to keep them in view here.
@@ -1015,8 +1052,6 @@ export default function App() {
                 renderCard={(card) => <CardFace card={card} />} />
             )}
           </Section>
-
-        </div>
       </div>
     </div>
 

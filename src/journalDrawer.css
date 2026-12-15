@@ -334,3 +334,17 @@
 }
 .jr-cards > li { display: flex; }
 .jr-cards > li > .jr-card { height: 100%; }
+.jr-summary-row { position: relative; padding: 0 18px 6px; }
+.jr-summary {
+  width: 100%; padding: 6px 52px 6px 0; color: #c9c5bb; border: 0; border-bottom: 1px dashed #343c47;
+  border-radius: 0; background: transparent; font-size: 13px; font-style: italic;
+}
+.jr-summary:focus { outline: none; border-bottom-color: var(--jr); }
+.jr-summary-count { position: absolute; right: 18px; top: 9px; color: var(--faint); font-size: 10px; }
+.jr-card { justify-content: flex-start; }
+.jr-card-summary {
+  display: -webkit-box; overflow: hidden; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
+  color: #b9b5aa; font-size: 12px; line-height: 1.4; overflow-wrap: anywhere;
+}
+.jr-card .jr-card-meta { margin-top: auto; }
+.jr-card strong { -webkit-line-clamp: 2; }

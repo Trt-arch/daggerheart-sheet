@@ -3,15 +3,15 @@
 export const SECTION_COLORS = ['gold', 'rose', 'teal', 'violet', 'sky', 'green', 'slate'] as const;
 export type SectionColor = (typeof SECTION_COLORS)[number];
 
-export type JournalPage = { id: string; title: string; body: string; createdAt: number; updatedAt: number };
+export type JournalPage = { id: string; title: string; summary: string; body: string; createdAt: number; updatedAt: number };
 export type JournalSection = { id: string; name: string; color: SectionColor; pages: JournalPage[] };
 export type Journal = { sections: JournalSection[]; activeSectionId: string; activePageId: string | null };
 
-export const JOURNAL_LIMITS = { sections: 30, pages: 300, name: 40, title: 120, body: 100_000 } as const;
+export const JOURNAL_LIMITS = { sections: 30, pages: 300, name: 40, title: 120, summary: 160, body: 100_000 } as const;
 
 export function createPage(): JournalPage {
   const now = Date.now();
-  return { id: crypto.randomUUID(), title: '', body: '', createdAt: now, updatedAt: now };
+  return { id: crypto.randomUUID(), title: '', summary: '', body: '', createdAt: now, updatedAt: now };
 }
 
 export function createSection(existingCount: number, name?: string): JournalSection {
@@ -116,6 +116,7 @@ export function normalizeJournal(value: unknown): Journal {
       return {
         id: uniqueId(page.id),
         title: text(page.title, JOURNAL_LIMITS.title),
+        summary: text(page.summary, JOURNAL_LIMITS.summary).replace(/\s+/g, ' ').trim(),
         body: sanitizeHtml(text(page.body, JOURNAL_LIMITS.body * 2)),
         createdAt,
         updatedAt: time(page.updatedAt, createdAt),

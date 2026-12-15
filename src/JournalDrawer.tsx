@@ -66,7 +66,7 @@ export default function JournalDrawer({ characterName, journal, onChange, onClos
   const results = useMemo(() => {
     if (!query) return [];
     return journal.sections.flatMap((item) => item.pages
-      .filter((entry) => entry.title.toLowerCase().includes(query) || htmlToText(entry.body).toLowerCase().includes(query))
+      .filter((entry) => entry.title.toLowerCase().includes(query) || entry.summary.toLowerCase().includes(query) || htmlToText(entry.body).toLowerCase().includes(query))
       .map((entry) => ({ section: item, page: entry })));
   }, [journal.sections, query]);
 
@@ -111,7 +111,7 @@ export default function JournalDrawer({ characterName, journal, onChange, onClos
     setFreshPageId(next.id);
     setEditing(true);
   };
-  const patchPage = (id: string, patch: Partial<Pick<JournalPage, 'title' | 'body'>>) =>
+  const patchPage = (id: string, patch: Partial<Pick<JournalPage, 'title' | 'summary' | 'body'>>) =>
     onChange({
       ...journal,
       sections: journal.sections.map((item) => (item.id === section.id
@@ -207,7 +207,7 @@ export default function JournalDrawer({ characterName, journal, onChange, onClos
           {editing && page ? (
             <section className="jr-editor" aria-label="Page">
               <PageEditor key={page.id} page={page} fresh={freshPageId === page.id}
-                onTitle={(title) => patchPage(page.id, { title })} onBody={(body) => patchPage(page.id, { body })}
+                onTitle={(title) => patchPage(page.id, { title })} onSummary={(summary) => patchPage(page.id, { summary })} onBody={(body) => patchPage(page.id, { body })}
                 onDelete={() => deletePage(page)} onClose={() => setEditing(false)} />
             </section>
           ) : (
@@ -230,6 +230,7 @@ export default function JournalDrawer({ characterName, journal, onChange, onClos
                         onClick={() => { select(owner.id, entry.id); setEditing(true); }}>
                         <span className="jr-card-fold" aria-hidden="true" />
                         <strong>{entry.title.trim() || 'Untitled note'}</strong>
+                        {entry.summary && <span className="jr-card-summary">{entry.summary}</span>}
                         <small className="jr-card-meta">
                           {query && <span className="jr-card-section"><i className="jr-dot" />{owner.name}</span>}
                           <span>{shortDate(entry.updatedAt)}</span>
@@ -264,11 +265,12 @@ type Formats = { bold: boolean; italic: boolean; underline: boolean; strike: boo
 const NO_FORMATS: Formats = { bold: false, italic: false, underline: false, strike: false, ul: false, ol: false, h2: false, h3: false };
 const bodyIsEmpty = (html: string) => htmlToText(html) === '' && !/<li[\s>]/i.test(html);
 
-function PageEditor({ page, fresh, onTitle, onBody, onDelete, onClose }: {
-  page: JournalPage; fresh: boolean; onTitle: (title: string) => void; onBody: (body: string) => void; onDelete: () => void; onClose: () => void;
+function PageEditor({ page, fresh, onTitle, onSummary, onBody, onDelete, onClose }: {
+  page: JournalPage; fresh: boolean; onTitle: (title: string) => void; onSummary: (summary: string) => void; onBody: (body: string) => void; onDelete: () => void; onClose: () => void;
 }) {
   const bodyRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLInputElement>(null);
+  const summaryRef = useRef<HTMLInputElement>(null);
   const [empty, setEmpty] = useState(() => bodyIsEmpty(page.body));
   const [formats, setFormats] = useState<Formats>(NO_FORMATS);
 
@@ -330,10 +332,17 @@ function PageEditor({ page, fresh, onTitle, onBody, onDelete, onClose }: {
       <div className="jr-title-row">
         <input ref={titleRef} className="jr-title" value={page.title} maxLength={JOURNAL_LIMITS.title}
           placeholder="Untitled page" aria-label="Page title" onChange={(event) => onTitle(event.target.value)}
-          onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); bodyRef.current?.focus(); } }} />
+          onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); summaryRef.current?.focus(); } }} />
         <button type="button" className="jr-delete" onClick={onDelete} title="Delete page" aria-label="Delete page">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3" /></svg>
         </button>
+      </div>
+      <div className="jr-summary-row">
+        <input ref={summaryRef} className="jr-summary" value={page.summary} maxLength={JOURNAL_LIMITS.summary}
+          placeholder="Short summary shown on the card (optional)" aria-label="Page summary"
+          onChange={(event) => onSummary(event.target.value)}
+          onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); bodyRef.current?.focus(); } }} />
+        <span className="jr-summary-count" aria-hidden="true">{page.summary.length}/{JOURNAL_LIMITS.summary}</span>
       </div>
       <div className="jr-toolbar" role="toolbar" aria-label="Formatting">
         {tool('Heading', 'formatBlock', formats.h2, <b>H1</b>, () => run('formatBlock', formats.h2 ? 'div' : 'h2'))}

@@ -150,3 +150,7 @@ html[data-theme="light"] .inventory-scrim { background: rgba(0, 0, 0, .35); }
 .portrait-empty small { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; }
 .portrait-remove { position: absolute; top: 2px; right: 2px; width: 24px; height: 24px; padding: 0; border-radius: 50%; line-height: 1; font-size: 16px; cursor: pointer; opacity: 0; transition: opacity .15s; }
 .portrait-wrap:hover .portrait-remove, .portrait-remove:focus-visible { opacity: 1; }
+
+/* Custom card artwork: a bit smaller */
+.inventory-card-art { aspect-ratio: 1 / 1; max-height: 230px; min-height: 150px; object-position: center 30%; }
+.inventory-card-art-frame { width: 86%; margin-inline: auto; }

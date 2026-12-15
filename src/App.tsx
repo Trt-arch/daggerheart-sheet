@@ -6,6 +6,7 @@ import JournalDrawer from './JournalDrawer';
 import { BagIcon, ChestIcon, CoinsIcon } from './GoldIcons';
 import { emptyJournal, normalizeJournal, type Journal } from './journal';
 import './pinnedCards.css';
+import './badges.css';
 import { emptyLevelUpProgress, normalizeLevelUpProgress, type LevelUpProgress } from './levelUp';
 
 type Trait = 'Agility' | 'Strength' | 'Finesse' | 'Instinct' | 'Presence' | 'Knowledge';
@@ -367,13 +368,16 @@ function StatWidget({ label, value, onChange, kind }: {
     <div className="stat-art">
       <svg viewBox="0 0 100 94" role="img" aria-label={kind === 'evasion' ? 'Evasion symbol' : 'Armor shield'}>
         {kind === 'evasion' ? <>
-          <path d="M50 5C26 5 9 23 9 46v24l9 10v8h64v-8l9-10V46C91 23 74 5 50 5Z" />
-          <path d="M50 13C31 13 17 28 17 47v21l8 8h50l8-8V47C83 28 69 13 50 13Z" />
-          <path d="M24 30c7-9 16-13 26-13s19 4 26 13" />
+          <circle className="bd-fill" cx="50" cy="47" r="36" />
+          <circle className="bd-rim" cx="50" cy="47" r="36" />
+          <circle className="bd-line" cx="50" cy="47" r="29" />
+          <path className="bd-shine" d="M24 38c5-13 16-20 28-20" />
+          <path className="bd-wind" d="M3 36h14M0 47h12M3 58h14M97 36H83M100 47H88M97 58H83" />
         </> : <>
-          <path d="M50 4 91 20 84 62c-5 17-17 26-34 31C33 88 21 79 16 62L9 20 50 4Z" />
-          <path d="M50 13 82 25 76 60c-4 12-13 20-26 26-13-6-22-14-26-26l-6-35 32-12Z" />
-          <path d="M50 17v64M23 33l27 9 27-9" />
+          <path className="bd-fill" d="M50 4c11 6 26 8 40 8v34c0 22-16 38-40 46C26 84 10 68 10 46V12c14 0 29-2 40-8Z" />
+          <path className="bd-rim" d="M50 4c11 6 26 8 40 8v34c0 22-16 38-40 46C26 84 10 68 10 46V12c14 0 29-2 40-8Z" />
+          <path className="bd-line" d="M50 12c9 5 20 7 31 7v27c0 17-12 30-31 37-19-7-31-20-31-37V19c11 0 22-2 31-7Z" />
+          <path className="bd-shine" d="M22 22c10 0 20-2 28-6" />
         </>}
       </svg>
       <input aria-label={label} value={value} onChange={(event) => onChange(event.target.value)} />
@@ -873,9 +877,11 @@ export default function App() {
                 </button>
               </div>
               <div className="trait-emblem">
-                <svg viewBox="0 0 100 86" aria-hidden="true">
-                  <path className="trait-emblem-outer" d="M7 5H93V58L50 81 7 58Z" />
-                  <path className="trait-emblem-inner" d="M14 11H86V54L50 73 14 54Z" />
+                <svg viewBox="0 0 100 94" aria-hidden="true">
+                  <path className="bd-fill" d="M50 4c11 6 26 8 40 8v34c0 22-16 38-40 46C26 84 10 68 10 46V12c14 0 29-2 40-8Z" />
+                  <path className="bd-rim" d="M50 4c11 6 26 8 40 8v34c0 22-16 38-40 46C26 84 10 68 10 46V12c14 0 29-2 40-8Z" />
+                  <path className="bd-line" d="M50 12c9 5 20 7 31 7v27c0 17-12 30-31 37-19-7-31-20-31-37V19c11 0 22-2 31-7Z" />
+                  <path className="bd-shine" d="M22 22c10 0 20-2 28-6" />
                 </svg>
                 <input aria-label={`${trait} modifier`} value={character.traits[trait]} onChange={(event) => updateTrait(trait, event.target.value)} />
               </div>

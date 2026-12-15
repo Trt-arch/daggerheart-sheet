@@ -1,0 +1,55 @@
+/* Evasion / armor medallions and trait badges: art stays visible, numbers sit directly on it. */
+.bd-fill { fill: #1c2129; stroke: none; }
+.bd-rim { fill: none; stroke: #cdb27c; stroke-width: 2.6; stroke-linejoin: round; }
+.bd-line { fill: none; stroke: #5d6674; stroke-width: 1.2; stroke-linejoin: round; }
+.bd-shine { fill: none; stroke: #ffffff30; stroke-width: 3; stroke-linecap: round; }
+.bd-wind { fill: none; stroke: #8a93a0; stroke-width: 2.4; stroke-linecap: round; }
+
+.stat-art svg { stroke: none; fill: none; overflow: visible; filter: drop-shadow(0 3px 5px #0009); }
+.overview-defenses .stat-art svg .bd-rim { stroke-width: 2.6; }
+.stat-art input,
+.overview-defenses .stat-art input {
+  width: 46px; min-height: 30px; padding: 0;
+  border: 0; border-radius: 0; background: transparent; box-shadow: none;
+  color: #f4dfae; text-shadow: 0 1px 3px #000, 0 0 8px #000a;
+  font-family: Georgia, 'Times New Roman', serif; font-size: 22px; font-weight: 700;
+}
+.stat-armor .stat-art input { top: 44%; }
+.stat-art input:focus { outline: none; color: #fff; text-shadow: 0 0 10px #d3b47b; }
+.stat-ribbon, .overview-defenses .stat-ribbon {
+  clip-path: none; border-radius: 999px; border: 1px solid #cdb27c66;
+  background: linear-gradient(#3a414c, #262b33); color: #efe6d2;
+  box-shadow: 0 2px 5px #0007;
+}
+
+/* Trait banner: rounded ribbon, check sits inside the right end */
+.trait .trait-banner {
+  clip-path: none; border-radius: 999px; height: 32px; min-height: 32px;
+  padding: 4px 30px 4px 12px; place-items: center;
+  border: 1px solid #cdb27c55;
+  background: linear-gradient(#3b424d, #272c35);
+  box-shadow: 0 2px 5px #0007, inset 0 1px 0 #ffffff14;
+}
+.trait .trait-banner > span { color: #f1e9d6; letter-spacing: .06em; }
+.trait .trait-check { right: 3px; width: 24px; height: 24px; min-width: 24px; min-height: 24px; border-width: 2px; box-shadow: 0 0 0 1px #0007; }
+.trait .trait-check svg { width: 18px; height: 18px; }
+
+/* Trait emblem: filled shield, number printed on it */
+.trait .trait-emblem { width: min(100%, 84px); height: 79px; }
+.trait .trait-emblem svg { fill: none; stroke: none; filter: drop-shadow(0 3px 5px #0009); }
+.trait .trait-emblem input {
+  top: 22px; width: 60%; height: 36px; min-height: 36px; padding: 0;
+  border: 0; border-radius: 0; background: transparent; box-shadow: none;
+  color: #f4dfae; text-shadow: 0 1px 3px #000, 0 0 8px #000a;
+  font-family: Georgia, 'Times New Roman', serif; font-size: 22px;
+}
+.trait .trait-emblem input:focus { outline: none; color: #fff; text-shadow: 0 0 10px #d3b47b; }
+
+@media (max-width: 760px) {
+  .trait .trait-banner { height: 26px; min-height: 26px; padding: 3px 22px 3px 6px; }
+  .trait .trait-check { right: 2px; width: 19px; height: 19px; min-width: 19px; min-height: 19px; }
+  .trait .trait-check svg { width: 14px; height: 14px; }
+  .trait .trait-emblem { width: min(100%, 64px); height: 60px; }
+  .trait .trait-emblem input { top: 16px; height: 28px; min-height: 28px; font-size: 16px; }
+  .stat-art input, .overview-defenses .stat-art input { width: 36px; font-size: 17px; }
+}

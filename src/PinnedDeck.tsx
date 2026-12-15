@@ -9,7 +9,7 @@ type Props<T extends DeckCard> = {
   onGroupedChange: (grouped: boolean) => void;
   onReorder: (orderedIds: string[]) => void;
   onUnpin: (card: T) => void;
-  renderCard: (card: T) => ReactNode;
+  renderCard: (card: T, part: 'summary' | 'rest') => ReactNode;
   className: (card: T) => string;
   typeLabel: (card: T) => string;
 };
@@ -94,14 +94,15 @@ export default function PinnedDeck<T extends DeckCard>({ cards, grouped, onGroup
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6M10 4v5l-3 4h10l-3-4V4M12 13v7" /></svg>
         </button>
       </div>
-      {renderCard(card)}
+      {renderCard(card, 'summary')}
+      <div className="pinned-pop">{renderCard(card, 'rest')}</div>
     </article>
   );
 
   return (
     <div className="pinned-deck">
       <div className="pinned-deck-bar">
-        <span className="pinned-hint">Drag cards to rearrange them.</span>
+        <span className="pinned-hint">Hover a card to read it. Drag to rearrange.</span>
         <button type="button" className={`pinned-group-toggle${grouped ? ' on' : ''}`} aria-pressed={grouped}
           onClick={() => onGroupedChange(!grouped)} title="Group the pinned cards by type">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5" /><rect x="13" y="4" width="7" height="7" rx="1.5" /><rect x="4" y="13" width="7" height="7" rx="1.5" /><rect x="13" y="13" width="7" height="7" rx="1.5" /></svg>

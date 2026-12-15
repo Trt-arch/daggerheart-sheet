@@ -486,11 +486,15 @@ function cardTypeLabelFor(card: InventoryCard): string {
 }
 
 /** The read-only face of a card; shared by the inventory drawer and the pinned cards on the sheet. */
-function CardFace({ card }: { card: InventoryCard }) {
+function CardFace({ card, part = 'all' }: { card: InventoryCard; part?: 'all' | 'summary' | 'rest' }) {
   const cardTypeLabel = cardTypeLabelFor(card);
+  const showTop = part !== 'rest';
+  const showMore = part !== 'summary';
+  const hasMore = !!(card.description || card.catalogFeatures?.length || card.catalogSections?.length || card.feature || card.catalogSource || (card.kind === 'weapon' && card.equipped));
+  if (part === 'rest' && !hasMore) return null;
   return (
   <div className={'inventory-card-content' + (card.artwork ? ' has-custom-artwork' : '')}>
-    {card.artwork ? (
+    {showTop && (card.artwork ? (
       <div className="inventory-card-art-frame">
         <img className="inventory-card-art" src={card.artwork} alt={card.name ? card.name + ' custom artwork' : 'Custom card artwork'} />
         <div className="inventory-card-art-heading">
@@ -504,29 +508,29 @@ function CardFace({ card }: { card: InventoryCard }) {
         <h3 className="inventory-card-catalog-title">{card.name || 'Untitled card'}</h3>
         {card.subtitle && <div className="base-card-meta">{card.subtitle}</div>}
       </>
-    )}
-    {card.catalogDetails?.map((detail, index) => <div className="base-card-detail" key={detail.label + '-' + index}><strong>{detail.label}:</strong> {detail.value}</div>)}
-    {card.description && <p className="base-card-description"><CardText value={card.description} /></p>}
-    {card.catalogMeta?.personalities?.length ? <div className="base-card-tags">{card.catalogMeta.personalities.map((tag) => <span key={tag}>{tag}</span>)}</div> : null}
-    {card.catalogFeatures?.map((feature, index) => <div className="base-card-feature" key={index}>
+    ))}
+    {showTop && card.catalogDetails?.map((detail, index) => <div className="base-card-detail" key={detail.label + '-' + index}><strong>{detail.label}:</strong> {detail.value}</div>)}
+    {showMore && card.description && <p className="base-card-description"><CardText value={card.description} /></p>}
+    {showTop && card.catalogMeta?.personalities?.length ? <div className="base-card-tags">{card.catalogMeta.personalities.map((tag) => <span key={tag}>{tag}</span>)}</div> : null}
+    {showMore && card.catalogFeatures?.map((feature, index) => <div className="base-card-feature" key={index}>
       {feature.name && <strong>{feature.name}</strong>}{feature.text && <p><CardText value={feature.text} /></p>}
     </div>)}
-    {card.catalogSections?.map((section) => <div className="base-card-tier" key={section.tier}>
+    {showMore && card.catalogSections?.map((section) => <div className="base-card-tier" key={section.tier}>
       <h5>{section.tier}</h5>
       {section.features.map((feature, index) => <div className="base-card-feature" key={index}>
         {feature.name && <strong>{feature.name}</strong>}{feature.text && <p><CardText value={feature.text} /></p>}
       </div>)}
     </div>)}
-    {card.kind === 'domain' && card.catalogMeta?.recallCost !== undefined && <div className="base-card-footnote">Recall cost: {card.catalogMeta.recallCost}</div>}
-    {(card.kind === 'weapon' || card.kind === 'item' || card.kind === 'consumable') && (
+    {showTop && card.kind === 'domain' && card.catalogMeta?.recallCost !== undefined && <div className="base-card-footnote">Recall cost: {card.catalogMeta.recallCost}</div>}
+    {showTop && (card.kind === 'weapon' || card.kind === 'item' || card.kind === 'consumable') && (
       <div className="base-card-detail">
         {card.kind === 'weapon' && <>{card.traitRange && <span>{card.traitRange} · </span>}{card.damage}</>}
         {(card.kind === 'item' || card.kind === 'consumable') && 'Quantity: ' + card.quantity}
       </div>
     )}
-    {card.feature && <div className="base-card-feature"><p><CardText value={card.feature} /></p></div>}
-    {card.kind === 'weapon' && card.equipped && <div className="base-card-footnote">Equipped</div>}
-    {card.catalogSource && <div className="base-card-source">{card.catalogSource.book}</div>}
+    {showMore && card.feature && <div className="base-card-feature"><p><CardText value={card.feature} /></p></div>}
+    {showMore && card.kind === 'weapon' && card.equipped && <div className="base-card-footnote">Equipped</div>}
+    {showMore && card.catalogSource && <div className="base-card-source">{card.catalogSource.book}</div>}
   </div>
   );
 }
@@ -1033,7 +1037,7 @@ export default function App() {
                   onUnpin={(card) => updateInventoryCard(card.id, { pinned: false })}
                   typeLabel={cardTypeLabelFor}
                   className={(card) => 'inventory-card inventory-card-' + card.kind + (card.catalogId ? ' inventory-card-catalog' : '')}
-                  renderCard={(card) => <CardFace card={card} />} />
+                  renderCard={(card, part) => <CardFace card={card} part={part} />} />
               )}
             </Section>
           <Section title="Active weapons">

@@ -2,10 +2,12 @@ import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from '
 
 type Trait = 'Agility' | 'Strength' | 'Finesse' | 'Instinct' | 'Presence' | 'Knowledge';
 type Weapon = { name: string; traitRange: string; damage: string; feature: string; primary: boolean; secondary: boolean };
-type BaseCardCategory = 'ancestry' | 'community' | 'domain' | 'subclass';
+type BaseCardCategory = 'domain' | 'class' | 'subclass' | 'ancestry' | 'community' | 'transformation' | 'weapon' | 'armor' | 'item' | 'consumable';
 type InventoryCardKind = 'ability' | 'item' | 'weapon' | BaseCardCategory;
 type CardFeature = { name: string; text: string };
 type CardSection = { tier: string; features: CardFeature[] };
+type BaseCardDetail = { label: string; value: string };
+type BaseCardSource = { book: string; page: string };
 type BaseCardEntry = {
   id: string;
   category: BaseCardCategory;
@@ -21,6 +23,8 @@ type BaseCardEntry = {
   domains?: string[];
   spellcastTrait?: string;
   sections?: CardSection[];
+  details?: BaseCardDetail[];
+  source?: BaseCardSource;
 };
 type BaseCardCatalog = {
   version: string;
@@ -32,7 +36,8 @@ type InventoryCard = {
   id: string; kind: InventoryCardKind; name: string; subtitle: string; description: string;
   feature: string; traitRange: string; damage: string; quantity: string; equipped: boolean;
   catalogId?: string; catalogCategory?: BaseCardCategory; catalogFeatures?: CardFeature[];
-  catalogSections?: CardSection[]; catalogMeta?: Omit<BaseCardEntry, 'id' | 'category' | 'name' | 'description' | 'features' | 'sections'>;
+  catalogSections?: CardSection[]; catalogDetails?: BaseCardDetail[]; catalogSource?: BaseCardSource;
+  catalogMeta?: Omit<BaseCardEntry, 'id' | 'category' | 'name' | 'description' | 'features' | 'sections' | 'details' | 'source'>;
 };
 type Character = {
   id: string; name: string; pronouns: string; heritage: string; classSubclass: string; level: string; evasion: string; armorValue: string;
@@ -49,6 +54,11 @@ type Store = { version: 1; activeId: string; characters: Character[] };
 
 const KEY = 'daggerheart-sheet:v1';
 const TRAITS: Trait[] = ['Agility', 'Strength', 'Finesse', 'Instinct', 'Presence', 'Knowledge'];
+const CATEGORY_LABELS: Record<BaseCardCategory, string> = {
+  domain: 'Domain cards', class: 'Classes', subclass: 'Subclasses', ancestry: 'Ancestries',
+  community: 'Communities', transformation: 'Transformations', weapon: 'Weapons',
+  armor: 'Armor', item: 'Items', consumable: 'Consumables',
+};
 const MOVES: Record<Trait, string> = {
   Agility: 'Sprint · Leap · Maneuver',
   Strength: 'Lift · Smash · Grapple',
@@ -61,7 +71,8 @@ const emptyWeapon = (): Weapon => ({ name: '', traitRange: '', damage: '', featu
 function createInventoryCard(kind: InventoryCardKind, overrides: Partial<InventoryCard> = {}): InventoryCard {
   const defaults: Record<InventoryCardKind, string> = {
     ability: 'New ability', item: 'New item', weapon: 'New weapon',
-    ancestry: 'Ancestry', community: 'Community', domain: 'Domain card', subclass: 'Subclass',
+    domain: 'Domain card', class: 'Class', subclass: 'Subclass', ancestry: 'Ancestry', community: 'Community',
+    transformation: 'Transformation', armor: 'Armor', consumable: 'Consumable',
   };
   return {
     id: crypto.randomUUID(), kind, name: defaults[kind], subtitle: '', description: '',
@@ -72,7 +83,8 @@ function createInventoryCard(kind: InventoryCardKind, overrides: Partial<Invento
 function inventoryCardFromBase(entry: BaseCardEntry): InventoryCard {
   let subtitle = '';
   if (entry.category === 'domain') subtitle = [entry.domain, entry.cardType, entry.level ? `Level ${entry.level}` : ''].filter(Boolean).join(' · ');
-  if (entry.category === 'subclass') subtitle = [entry.className, entry.domains?.join(' / ')].filter(Boolean).join(' · ');
+  if (entry.category === 'subclass') subtitle = [entry.className, entry.spellcastTrait ? `Spellcast: ${entry.spellcastTrait}` : ''].filter(Boolean).join(' · ');
+  if (entry.category === 'class') subtitle = entry.details?.find((detail) => detail.label === 'Domains')?.value ?? '';
   return createInventoryCard(entry.category, {
     catalogId: entry.id,
     catalogCategory: entry.category,
@@ -82,6 +94,8 @@ function inventoryCardFromBase(entry: BaseCardEntry): InventoryCard {
     feature: '',
     catalogFeatures: entry.features ?? [],
     catalogSections: entry.sections ?? [],
+    catalogDetails: entry.details ?? [],
+    catalogSource: entry.source,
     catalogMeta: {
       personalities: entry.personalities,
       domain: entry.domain,
@@ -98,7 +112,7 @@ function inventoryCardFromBase(entry: BaseCardEntry): InventoryCard {
 function isInventoryCard(value: unknown): value is InventoryCard {
   if (!value || typeof value !== 'object') return false;
   const card = value as Partial<InventoryCard>;
-  const validKind = ['ability', 'item', 'weapon', 'ancestry', 'community', 'domain', 'subclass'].includes(String(card.kind));
+  const validKind = ['ability', 'item', 'weapon', 'domain', 'class', 'subclass', 'ancestry', 'community', 'transformation', 'armor', 'consumable'].includes(String(card.kind));
   return typeof card.id === 'string' && validKind &&
     typeof card.name === 'string' && typeof card.subtitle === 'string' &&
     typeof card.description === 'string' && typeof card.feature === 'string' &&
@@ -108,7 +122,10 @@ function isInventoryCard(value: unknown): value is InventoryCard {
       !!item && typeof item.name === 'string' && typeof item.text === 'string'))) &&
     (card.catalogSections === undefined || (Array.isArray(card.catalogSections) && card.catalogSections.every((section) =>
       !!section && typeof section.tier === 'string' && Array.isArray(section.features) &&
-      section.features.every((item) => !!item && typeof item.name === 'string' && typeof item.text === 'string'))));
+      section.features.every((item) => !!item && typeof item.name === 'string' && typeof item.text === 'string')))) &&
+    (card.catalogDetails === undefined || (Array.isArray(card.catalogDetails) && card.catalogDetails.every((item) =>
+      !!item && typeof item.label === 'string' && typeof item.value === 'string'))) &&
+    (card.catalogSource === undefined || (!!card.catalogSource && typeof card.catalogSource.book === 'string' && typeof card.catalogSource.page === 'string'));
 }
 
 function migrateInventoryCards(character: Character): InventoryCard[] {
@@ -360,12 +377,35 @@ export default function App() {
   const [inventoryView, setInventoryView] = useState<'inventory' | 'catalog'>('inventory');
   const [inventoryFilter, setInventoryFilter] = useState<'all' | InventoryCardKind>('all');
   const [catalogFilter, setCatalogFilter] = useState<'all' | BaseCardCategory>('all');
+  const [catalogSort, setCatalogSort] = useState<'level-asc' | 'level-desc' | 'name-asc' | 'name-desc'>('level-asc');
   const [catalogSearch, setCatalogSearch] = useState('');
   const [catalogData, setCatalogData] = useState<BaseCardCatalog | null>(null);
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [catalogError, setCatalogError] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
   const character = useMemo(() => store.characters.find((item) => item.id === store.activeId) ?? store.characters[0], [store]);
+  const visibleCatalogEntries = useMemo(() => {
+    if (!catalogData) return [];
+    const query = catalogSearch.trim().toLowerCase();
+    const filtered = catalogData.entries
+      .filter((entry) => catalogFilter === 'all' || entry.category === catalogFilter)
+      .filter((entry) => {
+        if (!query) return true;
+        return [entry.name, entry.description, entry.domain, entry.cardType, entry.className, entry.spellcastTrait,
+          ...(entry.domains ?? []), ...(entry.personalities ?? []),
+          ...(entry.details ?? []).flatMap((detail) => [detail.label, detail.value]),
+          ...(entry.features ?? []).flatMap((feature) => [feature.name, feature.text]),
+          ...(entry.sections ?? []).flatMap((section) => [section.tier, ...section.features.flatMap((feature) => [feature.name, feature.text])])]
+          .filter(Boolean).join(' ').toLowerCase().includes(query);
+      });
+    return filtered.sort((a, b) => {
+      if (catalogFilter === 'domain') {
+        if (catalogSort === 'level-asc') return (a.level ?? 0) - (b.level ?? 0) || a.name.localeCompare(b.name);
+        if (catalogSort === 'level-desc') return (b.level ?? 0) - (a.level ?? 0) || a.name.localeCompare(b.name);
+      }
+      return catalogSort === 'name-desc' ? b.name.localeCompare(a.name) : a.name.localeCompare(b.name);
+    });
+  }, [catalogData, catalogFilter, catalogSearch, catalogSort]);
 
   useEffect(() => {
     setSaveState('saving');
@@ -656,11 +696,11 @@ export default function App() {
       <span>Unofficial fan-made character sheet · Not affiliated with Darrington Press or Critical Role.</span>
       <span>Character data stays in this browser unless exported.</span>
       <span className="app-attribution">
-        This product includes materials from the Daggerheart System Reference Document 1.0, © Critical Role, LLC. under the terms of the Darrington Press Community Gaming License.
-        <a href="https://www.daggerheart.com/srd/" target="_blank" rel="noreferrer"> SRD source</a> ·
+        This product includes materials from the Daggerheart System Reference Document 2.0, © Critical Role, LLC. under the terms of the Darrington Press Community Gaming (DPCGL) License.
+        <a href="https://www.daggerheart.com/srd/" target="_blank" rel="noreferrer"> Official SRD 2.0</a> ·
         <a href="https://darringtonpress.com/license/" target="_blank" rel="noreferrer"> DPCGL 2.0</a> ·
-        <a href="https://github.com/daggersearch/daggerheart-data" target="_blank" rel="noreferrer"> card data source</a>.
-        Card text is normalized for this app; the upstream dataset states there are no previous modifications by others. Official card artwork and trade dress are not included.
+        <a href="https://github.com/JHerrin00/daggerheart-srd-2.0" target="_blank" rel="noreferrer"> Structured data transcription</a>.
+        The upstream transcription includes formatting and extraction corrections and a few naming/organization changes; this app further normalizes the data for searching and card management. Official illustrations, logos and card trade dress are not included.
       </span>
     </footer>
 
@@ -689,67 +729,66 @@ export default function App() {
             {catalogError && <div className="catalog-error"><strong>Could not load card library.</strong><span>{catalogError}</span><button type="button" onClick={() => { setCatalogData(null); setCatalogError(''); }}>Retry</button></div>}
             {catalogData && <>
               <div className="base-card-summary">
-                <span><strong>{catalogData.counts.ancestry}</strong> Ancestries</span>
-                <span><strong>{catalogData.counts.community}</strong> Communities</span>
-                <span><strong>{catalogData.counts.domain}</strong> Domain cards</span>
-                <span><strong>{catalogData.counts.subclass}</strong> Subclasses</span>
+                {Object.entries(catalogData.counts).filter(([key]) => key !== 'total').map(([key, value]) =>
+                  <span key={key}><strong>{value}</strong>{CATEGORY_LABELS[key as BaseCardCategory]}</span>)}
               </div>
               <label className="base-card-search">
-                <span>Search base cards</span>
+                <span>Search all SRD cards and equipment</span>
                 <input type="search" value={catalogSearch} onChange={(event) => setCatalogSearch(event.target.value)}
-                  placeholder="Search by card name, class, domain or feature…" />
+                  placeholder="Search names, domains, classes, features, traits or equipment…" />
               </label>
-              <div className="base-card-category-tabs" role="group" aria-label="Base card category">
-                {(['all', 'ancestry', 'community', 'domain', 'subclass'] as const).map((filter) =>
-                  <button key={filter} type="button" className={catalogFilter === filter ? 'active' : ''}
-                    onClick={() => setCatalogFilter(filter)}>
-                    {filter === 'all' ? 'All' : filter === 'ancestry' ? 'Ancestries' : filter === 'community' ? 'Communities' : filter === 'domain' ? 'Domains' : 'Subclasses'}
-                  </button>)}
+              <div className="base-card-browser-controls">
+                <div className="base-card-category-tabs" role="group" aria-label="Base card category">
+                  {(['all', 'domain', 'class', 'subclass', 'ancestry', 'community', 'transformation', 'weapon', 'armor', 'item', 'consumable'] as const).map((filter) =>
+                    <button key={filter} type="button" className={catalogFilter === filter ? 'active' : ''}
+                      onClick={() => setCatalogFilter(filter)}>
+                      {filter === 'all' ? 'All' : CATEGORY_LABELS[filter]}
+                    </button>)}
+                </div>
+                {catalogFilter === 'domain' && <label className="base-card-sort">
+                  <span>Sort domain cards</span>
+                  <select value={catalogSort} onChange={(event) => setCatalogSort(event.target.value as typeof catalogSort)}>
+                    <option value="level-asc">Level: low to high</option>
+                    <option value="level-desc">Level: high to low</option>
+                    <option value="name-asc">Name: A to Z</option>
+                    <option value="name-desc">Name: Z to A</option>
+                  </select>
+                </label>}
               </div>
+              <div className="base-card-result-count">{visibleCatalogEntries.length} results</div>
               <div className="base-card-grid">
-                {catalogData.entries.filter((entry) => catalogFilter === 'all' || entry.category === catalogFilter)
-                  .filter((entry) => {
-                    const query = catalogSearch.trim().toLowerCase();
-                    if (!query) return true;
-                    return [entry.name, entry.description, entry.domain, entry.cardType, entry.className,
-                      ...(entry.domains ?? []), ...(entry.personalities ?? []),
-                      ...(entry.features ?? []).flatMap((feature) => [feature.name, feature.text]),
-                      ...(entry.sections ?? []).flatMap((section) => [section.tier, ...section.features.flatMap((feature) => [feature.name, feature.text])])]
-                      .filter(Boolean).join(' ').toLowerCase().includes(query);
-                  })
-                  .map((entry) => {
-                    const added = character.inventoryCards.some((card) => card.catalogId === entry.id);
-                    const metadata = entry.category === 'domain'
-                      ? [entry.domain, entry.cardType, entry.level ? `Level ${entry.level}` : '', entry.recallCost !== undefined ? `Recall ${entry.recallCost}` : ''].filter(Boolean).join(' · ')
-                      : entry.category === 'subclass'
-                        ? [entry.className, entry.domains?.join(' / '), entry.spellcastTrait ? `Spellcast: ${entry.spellcastTrait}` : ''].filter(Boolean).join(' · ')
-                        : entry.category === 'community' ? 'Community card' : 'Ancestry card';
-                    return <article className={`base-card base-card-${entry.category}`} key={entry.id}>
-                      <div className="base-card-top">
-                        <span>{entry.category === 'ancestry' ? 'ANCESTRY' : entry.category === 'community' ? 'COMMUNITY' : entry.category === 'domain' ? 'DOMAIN CARD' : 'SUBCLASS'}</span>
-                        {entry.category === 'subclass' && <b>3 TIERS</b>}
-                      </div>
-                      <h4>{entry.name}</h4>
-                      <div className="base-card-meta">{metadata}</div>
-                      {entry.description && <p className="base-card-description">{entry.description}</p>}
-                      {entry.personalities?.length ? <div className="base-card-tags">{entry.personalities.map((tag) => <span key={tag}>{tag}</span>)}</div> : null}
-                      {entry.features?.map((feature, index) => <div className="base-card-feature" key={index}>
+                {visibleCatalogEntries.map((entry) => {
+                  const added = character.inventoryCards.some((card) => card.catalogId === entry.id);
+                  const metadata = entry.category === 'domain'
+                    ? [entry.domain, entry.cardType, entry.level ? `Level ${entry.level}` : '', entry.recallCost !== undefined ? `Recall cost ${entry.recallCost}` : ''].filter(Boolean).join(' · ')
+                    : (entry.details ?? []).map((detail) => `${detail.label}: ${detail.value}`).join(' · ');
+                  return <article className={`base-card base-card-${entry.category}`} key={entry.id}>
+                    <div className="base-card-top">
+                      <span>{CATEGORY_LABELS[entry.category].toUpperCase()}</span>
+                      {entry.category === 'subclass' && <b>3 TIERS</b>}
+                      {entry.category === 'domain' && <b>LEVEL {entry.level}</b>}
+                    </div>
+                    <h4>{entry.name}</h4>
+                    {metadata && <div className="base-card-meta">{metadata}</div>}
+                    {entry.description && <p className="base-card-description">{entry.description}</p>}
+                    {entry.features?.map((feature, index) => <div className="base-card-feature" key={index}>
+                      {feature.name && <strong>{feature.name}</strong>}
+                      {feature.text && <p>{feature.text}</p>}
+                    </div>)}
+                    {entry.sections?.map((section) => <div className="base-card-tier" key={section.tier}>
+                      <h5>{section.tier}</h5>
+                      {section.features.map((feature, index) => <div className="base-card-feature" key={index}>
                         {feature.name && <strong>{feature.name}</strong>}
                         {feature.text && <p>{feature.text}</p>}
                       </div>)}
-                      {entry.sections?.map((section) => <div className="base-card-tier" key={section.tier}>
-                        <h5>{section.tier}</h5>
-                        {section.features.map((feature, index) => <div className="base-card-feature" key={index}>
-                          {feature.name && <strong>{feature.name}</strong>}
-                          {feature.text && <p>{feature.text}</p>}
-                        </div>)}
-                      </div>)}
-                      <button type="button" className={added ? 'base-card-add added' : 'base-card-add'}
-                        disabled={added} onClick={() => addBaseCardToInventory(entry)}>
-                        {added ? '✓ In inventory' : '+ Add to inventory'}
-                      </button>
-                    </article>;
-                  })}
+                    </div>)}
+                    {entry.source && <div className="base-card-source">{entry.source.book} · p. {entry.source.page}</div>}
+                    <button type="button" className={added ? 'base-card-add added' : 'base-card-add'}
+                      disabled={added} onClick={() => addBaseCardToInventory(entry)}>
+                      {added ? '✓ In inventory' : '+ Add to inventory'}
+                    </button>
+                  </article>;
+                })}
               </div>
               <div className="catalog-attribution">
                 <strong>Content attribution</strong>

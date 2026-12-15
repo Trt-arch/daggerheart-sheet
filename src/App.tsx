@@ -293,6 +293,8 @@ export default function App() {
   const [store, setStore] = useState<Store>(() => loadStore());
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'error'>('saved');
   const [tab, setTab] = useState<'core' | 'gear'>('core');
+  const [inventoryOpen, setInventoryOpen] = useState(false);
+  const [inventoryFilter, setInventoryFilter] = useState<'all' | InventoryCardKind>('all');
   const fileRef = useRef<HTMLInputElement>(null);
   const character = useMemo(() => store.characters.find((item) => item.id === store.activeId) ?? store.characters[0], [store]);
 
@@ -304,6 +306,13 @@ export default function App() {
     }, 250);
     return () => window.clearTimeout(timer);
   }, [store]);
+
+  useEffect(() => {
+    if (!inventoryOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') setInventoryOpen(false); };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [inventoryOpen]);
 
   useEffect(() => {
     if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
@@ -321,6 +330,14 @@ export default function App() {
   const toggleTraitMark = (trait: Trait) => update({ traitMarks: { ...character.traitMarks, [trait]: !character.traitMarks[trait] } });
   const updateWeapon = (key: 'primaryWeapon' | 'secondaryWeapon', value: Weapon) =>
     update(key === 'primaryWeapon' ? { primaryWeapon: value } : { secondaryWeapon: value });
+  const addInventoryCard = (kind: InventoryCardKind) => {
+    update({ inventoryCards: [...character.inventoryCards, createInventoryCard(kind)] });
+    setInventoryFilter(kind);
+  };
+  const updateInventoryCard = (id: string, patch: Partial<InventoryCard>) =>
+    update({ inventoryCards: character.inventoryCards.map((card) => card.id === id ? { ...card, ...patch } : card) });
+  const deleteInventoryCard = (id: string) =>
+    update({ inventoryCards: character.inventoryCards.filter((card) => card.id !== id) });
 
   const addCharacter = () => {
     const next = newCharacter(`Character ${store.characters.length + 1}`);
@@ -352,6 +369,7 @@ export default function App() {
       const copies = incoming.map((item) => ({
         ...item,
         id: crypto.randomUUID(),
+        inventoryCards: migrateInventoryCards(item),
         armorMarks: Array.from({ length: 12 }, (_, index) => item.armorMarks[index] ?? false),
         hp: Array.from({ length: 12 }, (_, index) => item.hp[index] ?? false),
         hpSolid: Array.from({ length: 12 }, (_, index) => item.hpSolid?.[index] ?? false),
@@ -391,6 +409,10 @@ export default function App() {
         </select>
       </label>
       <div className="character-actions">
+        <button type="button" className="inventory-trigger" onClick={() => setInventoryOpen(true)} aria-label="Open inventory">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v13H4zM7 3h10v2.5H7zM7.5 9h9M7.5 12.5h9M7.5 16h5" /></svg>
+          <span>Inventory</span><small>{character.inventoryCards.length}</small>
+        </button>
         <label className="hp-capacity-control">
           <span>MAX HP</span>
           <select
@@ -537,19 +559,77 @@ export default function App() {
             </div>
             <Field label="Feature" value={character.armor.feature} onChange={(v) => update({ armor: { ...character.armor, feature: v } })} />
           </Section>
-          <Section title="Inventory"><div className="inventory-list">
-            {character.inventory.map((item, i) => <Field key={i} label={`Item ${i + 1}`} value={item}
-              onChange={(v) => update({ inventory: character.inventory.map((x, n) => n === i ? v : x) })} />)}
-          </div></Section>
-          <Section title="Inventory weapons">
-            {character.inventoryWeapons.map((weapon, i) => <WeaponEditor key={i} title={`Inventory weapon ${i + 1}`} weapon={weapon} showFlags
-              onChange={(v) => update({ inventoryWeapons: character.inventoryWeapons.map((x, n) => n === i ? v : x) })} />)}
-          </Section>
+
         </div>
       </div>
     </div>
     <footer><span>Unofficial fan-made character sheet · Not affiliated with Darrington Press or Critical Role.</span>
       <span>Character data stays in this browser unless exported.</span></footer>
+
+    {inventoryOpen && <div className="inventory-scrim" onMouseDown={() => setInventoryOpen(false)}>
+      <aside className="inventory-drawer" role="dialog" aria-modal="true" aria-label="Character inventory"
+        onMouseDown={(event) => event.stopPropagation()}>
+        <header className="inventory-drawer-header">
+          <div>
+            <small>CHARACTER VAULT</small>
+            <h2>Inventory & Cards</h2>
+            <p>{character.name || 'Unnamed character'} · {character.inventoryCards.length} cards</p>
+          </div>
+          <button type="button" className="inventory-close" aria-label="Close inventory" onClick={() => setInventoryOpen(false)}>×</button>
+        </header>
+
+        <div className="inventory-drawer-tools">
+          <div className="inventory-add-actions">
+            <button type="button" onClick={() => addInventoryCard('ability')}><span className="add-icon ability-icon">✦</span> Ability</button>
+            <button type="button" onClick={() => addInventoryCard('item')}><span className="add-icon item-icon">◇</span> Item</button>
+            <button type="button" onClick={() => addInventoryCard('weapon')}><span className="add-icon weapon-icon">⚔</span> Weapon</button>
+          </div>
+          <div className="inventory-filters" role="group" aria-label="Filter inventory cards">
+            {(['all', 'ability', 'item', 'weapon'] as const).map((filter) =>
+              <button key={filter} type="button" className={inventoryFilter === filter ? 'active' : ''}
+                onClick={() => setInventoryFilter(filter)}>
+                {filter === 'all' ? 'All cards' : filter === 'ability' ? 'Abilities' : filter === 'item' ? 'Items' : 'Weapons'}
+              </button>)}
+          </div>
+        </div>
+
+        {character.inventoryCards.filter((card) => inventoryFilter === 'all' || card.kind === inventoryFilter).length === 0
+          ? <div className="inventory-empty">
+              <div className="inventory-empty-mark">✦</div>
+              <h3>Your inventory is empty</h3>
+              <p>Add an ability, item or weapon card. Your cards are saved automatically in this browser.</p>
+            </div>
+          : <div className="inventory-card-grid">
+              {character.inventoryCards.filter((card) => inventoryFilter === 'all' || card.kind === inventoryFilter).map((card) =>
+                <article className={`inventory-card inventory-card-${card.kind}`} key={card.id}>
+                  <div className="inventory-card-top">
+                    <span className="inventory-card-type">
+                      {card.kind === 'ability' ? '✦ Ability' : card.kind === 'item' ? '◇ Item' : '⚔ Weapon'}
+                    </span>
+                    <button type="button" className="inventory-card-delete" aria-label={`Delete ${card.name}`}
+                      title="Delete card" onClick={() => deleteInventoryCard(card.id)}>×</button>
+                  </div>
+                  <Field label="Card name" value={card.name} onChange={(value) => updateInventoryCard(card.id, { name: value })} />
+                  <Field label={card.kind === 'ability' ? 'Domain / source' : card.kind === 'weapon' ? 'Weapon type' : 'Category / rarity'}
+                    value={card.subtitle} onChange={(value) => updateInventoryCard(card.id, { subtitle: value })} />
+                  {card.kind === 'weapon' && <div className="inventory-card-fields">
+                    <Field label="Trait & range" value={card.traitRange} onChange={(value) => updateInventoryCard(card.id, { traitRange: value })} />
+                    <Field label="Damage" value={card.damage} onChange={(value) => updateInventoryCard(card.id, { damage: value })} />
+                  </div>}
+                  {card.kind === 'item' && <Field label="Quantity" type="number" value={card.quantity}
+                    onChange={(value) => updateInventoryCard(card.id, { quantity: value })} />}
+                  <Notes label={card.kind === 'ability' ? 'Ability / effect' : card.kind === 'weapon' ? 'Weapon feature / notes' : 'Description'}
+                    value={card.description} onChange={(value) => updateInventoryCard(card.id, { description: value })} rows={3} />
+                  {card.kind !== 'weapon' && <Field label="Feature / notes" value={card.feature}
+                    onChange={(value) => updateInventoryCard(card.id, { feature: value })} />}
+                  {card.kind === 'weapon' && <label className="inventory-equipped">
+                    <input type="checkbox" checked={card.equipped} onChange={(event) => updateInventoryCard(card.id, { equipped: event.target.checked })} />
+                    <span>Equipped</span>
+                  </label>}
+                </article>)}
+            </div>}
+      </aside>
+    </div>}
   </main>;
 }
 

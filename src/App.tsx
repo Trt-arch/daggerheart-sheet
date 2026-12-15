@@ -594,8 +594,9 @@ export default function App() {
   const removeCardArtwork = (cardId: string) => {
     update({ inventoryCards: character.inventoryCards.map((card) => {
       if (card.id !== cardId) return card;
-      const { artwork: _artwork, ...withoutArtwork } = card;
-      return withoutArtwork as InventoryCard;
+      const nextCard = { ...card };
+      delete nextCard.artwork;
+      return nextCard;
     }) });
   };
   const updateInventoryCard = (id: string, patch: Partial<InventoryCard>) =>

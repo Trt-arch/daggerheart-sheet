@@ -7,7 +7,7 @@ type InventoryCardKind = 'ability' | 'item' | 'weapon' | BaseCardCategory;
 type CardFeature = { name: string; text: string };
 type CardSection = { tier: string; features: CardFeature[] };
 type BaseCardDetail = { label: string; value: string };
-type BaseCardSource = { book: string; page: string };
+type BaseCardSource = { book: string; page?: string };
 type BaseCardEntry = {
   id: string;
   category: BaseCardCategory;
@@ -782,7 +782,7 @@ export default function App() {
                         {feature.text && <p>{feature.text}</p>}
                       </div>)}
                     </div>)}
-                    {entry.source && <div className="base-card-source">{entry.source.book} · p. {entry.source.page}</div>}
+                    {entry.source && <div className="base-card-source">{entry.source.book}</div>}
                     <button type="button" className={added ? 'base-card-add added' : 'base-card-add'}
                       disabled={added} onClick={() => addBaseCardToInventory(entry)}>
                       {added ? '✓ In inventory' : '+ Add to inventory'}
@@ -850,7 +850,7 @@ export default function App() {
                           {feature.name && <strong>{feature.name}</strong>}{feature.text && <p>{feature.text}</p>}
                         </div>)}
                       </div>)}
-                      {card.catalogSource && <div className="base-card-source">{card.catalogSource.book} · {card.catalogSource.page}</div>}
+                      {card.catalogSource && <div className="base-card-source">{card.catalogSource.book}</div>}
                     </> : <>
                       <Field label="Card name" value={card.name} onChange={(value) => updateInventoryCard(card.id, { name: value })} />
                       <Field label={card.kind === 'ability' ? 'Domain / source' : card.kind === 'weapon' ? 'Weapon type' : 'Category / rarity'}

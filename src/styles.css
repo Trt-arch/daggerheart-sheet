@@ -3146,3 +3146,144 @@ input[type="number"]::-webkit-outer-spin-button {
     color: #17191d;
   }
 }
+
+
+/* Level-up lives behind the compact + control beside the character level. */
+.level-field-with-action {
+  display: flex;
+  align-items: flex-end;
+  gap: 7px;
+}
+.level-field-with-action > .field,
+.level-field-with-action > label {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.level-up-launch {
+  display: grid;
+  flex: 0 0 38px;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  margin-bottom: 1px;
+  border: 1px solid #9a8055;
+  border-radius: 7px;
+  color: #f0d7a7;
+  background: linear-gradient(145deg, #393124, #24201a);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 4px 12px #0004;
+  font-size: 25px;
+  font-weight: 400;
+  line-height: 1;
+  cursor: pointer;
+  transition: border-color .15s ease, background .15s ease, transform .15s ease;
+}
+.level-up-launch:hover {
+  border-color: #d3b57d;
+  background: linear-gradient(145deg, #51432d, #30281d);
+  transform: translateY(-1px);
+}
+.level-up-launch:focus-visible,
+.level-up-close:focus-visible {
+  outline: 2px solid #d7b77d;
+  outline-offset: 3px;
+}
+.level-up-page {
+  margin-top: 0;
+}
+.level-up-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.level-up-close {
+  min-height: 34px;
+  padding: 7px 11px;
+  border: 1px solid #586271;
+  border-radius: 6px;
+  color: #e1e6ec;
+  background: #242b35;
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: .04em;
+  cursor: pointer;
+}
+.level-up-close:hover {
+  border-color: #b59a6d;
+  color: #f3dfbb;
+  background: #302b23;
+}
+/* Keep the PDF's three progression columns, dressed in the site's dark/gold palette. */
+.level-up-tier-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+.level-up-tier:last-child {
+  grid-column: auto;
+}
+.level-up-tier {
+  border-color: #6c727b;
+  background: linear-gradient(160deg, #252b34, #171b22 76%);
+}
+.level-up-tier-header {
+  min-height: 120px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  padding-bottom: 12px;
+}
+.level-up-tier-ribbon {
+  min-height: 32px;
+  margin-bottom: 9px;
+}
+.level-up-tier-body {
+  gap: 9px;
+  padding: 10px 9px 11px;
+}
+.level-up-benefits {
+  gap: 7px;
+}
+.level-up-option {
+  padding: 7px 6px;
+}
+.level-up-option-main {
+  gap: 7px;
+}
+.level-up-option-main input {
+  accent-color: #d5b77e;
+}
+.level-up-option-text strong {
+  font-size: 9px;
+  line-height: 1.35;
+}
+.level-up-option-details input {
+  min-height: 29px;
+}
+@media (max-width: 1050px) {
+  .level-up-tier-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .level-up-tier:last-child {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 760px) {
+  .level-field-with-action {
+    align-items: flex-end;
+  }
+  .level-up-launch {
+    flex-basis: 36px;
+    width: 36px;
+    height: 36px;
+  }
+  .level-up-header-actions {
+    justify-content: flex-start;
+  }
+  .level-up-tier-grid {
+    grid-template-columns: 1fr;
+  }
+  .level-up-tier:last-child {
+    grid-column: auto;
+  }
+}

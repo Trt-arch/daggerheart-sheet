@@ -8,6 +8,19 @@ type CardFeature = { name: string; text: string };
 type CardSection = { tier: string; features: CardFeature[] };
 type BaseCardDetail = { label: string; value: string };
 type BaseCardSource = { book: string; page?: string };
+type LevelUpTierKey = 'tier2' | 'tier3' | 'tier4';
+type LevelUpTierProgress = {
+  selectedOptions: string[];
+  bonusExperienceName: string;
+  proficiencyBonusApplied: boolean;
+  traitMarksCleared: boolean;
+  traitChoices: string[];
+  experienceChoices: string[];
+  domainCardName: string;
+  domainName: string;
+  multiclassClass: string;
+};
+type LevelUpProgress = Record<LevelUpTierKey, LevelUpTierProgress>;
 type BaseCardEntry = {
   id: string;
   category: BaseCardCategory;
@@ -50,7 +63,7 @@ type Character = {
   gold: { handfuls: boolean[]; bags: boolean[]; chest: boolean };
   classFeature: string; primaryWeapon: Weapon; secondaryWeapon: Weapon;
   armor: { name: string; thresholds: string; score: string; feature: string };
-  inventory: string[]; inventoryWeapons: Weapon[]; inventoryCards: InventoryCard[];
+  inventory: string[]; inventoryWeapons: Weapon[]; inventoryCards: InventoryCard[]; levelUp: LevelUpProgress;
 };
 type Store = { version: 1; activeId: string; characters: Character[] };
 
@@ -70,6 +83,108 @@ const MOVES: Record<Trait, string> = {
   Knowledge: 'Recall · Analyze · Comprehend',
 };
 const emptyWeapon = (): Weapon => ({ name: '', traitRange: '', damage: '', feature: '', primary: false, secondary: false });
+
+const emptyLevelUpTier = (): LevelUpTierProgress => ({
+  selectedOptions: [],
+  bonusExperienceName: '',
+  proficiencyBonusApplied: false,
+  traitMarksCleared: false,
+  traitChoices: [],
+  experienceChoices: [],
+  domainCardName: '',
+  domainName: '',
+  multiclassClass: '',
+});
+
+function emptyLevelUpProgress(): LevelUpProgress {
+  return { tier2: emptyLevelUpTier(), tier3: emptyLevelUpTier(), tier4: emptyLevelUpTier() };
+}
+
+function normalizeLevelUpProgress(value: unknown): LevelUpProgress {
+  const source = value && typeof value === 'object' ? value as Partial<LevelUpProgress> : {};
+  const normalizeTier = (candidate: unknown): LevelUpTierProgress => {
+    const tier = candidate && typeof candidate === 'object' ? candidate as Partial<LevelUpTierProgress> : {};
+    return {
+      ...emptyLevelUpTier(),
+      selectedOptions: Array.isArray(tier.selectedOptions)
+        ? tier.selectedOptions.filter((id): id is string => typeof id === 'string').slice(0, 2)
+        : [],
+      bonusExperienceName: typeof tier.bonusExperienceName === 'string' ? tier.bonusExperienceName : '',
+      proficiencyBonusApplied: tier.proficiencyBonusApplied === true,
+      traitMarksCleared: tier.traitMarksCleared === true,
+      traitChoices: Array.isArray(tier.traitChoices) ? tier.traitChoices.filter((item): item is string => typeof item === 'string').slice(0, 2) : [],
+      experienceChoices: Array.isArray(tier.experienceChoices) ? tier.experienceChoices.filter((item): item is string => typeof item === 'string').slice(0, 2) : [],
+      domainCardName: typeof tier.domainCardName === 'string' ? tier.domainCardName : '',
+      domainName: typeof tier.domainName === 'string' ? tier.domainName : '',
+      multiclassClass: typeof tier.multiclassClass === 'string' ? tier.multiclassClass : '',
+    };
+  };
+  return {
+    tier2: normalizeTier(source.tier2),
+    tier3: normalizeTier(source.tier3),
+    tier4: normalizeTier(source.tier4),
+  };
+}
+
+type LevelUpOption = { id: string; text: string; note?: string };
+type LevelUpTierDefinition = {
+  key: LevelUpTierKey;
+  label: string;
+  levels: string;
+  header: string;
+  chooseText: string;
+  options: LevelUpOption[];
+};
+
+const LEVEL_UP_BASE_OPTIONS: LevelUpOption[] = [
+  { id: 'traits', text: 'Gain a +1 bonus to two unmarked character traits and mark them.', note: 'Record the two traits you improved.' },
+  { id: 'hp', text: 'Permanently gain one Hit Point slot.' },
+  { id: 'stress', text: 'Permanently gain one Stress slot.' },
+  { id: 'experiences', text: 'Permanently gain a +1 bonus to two Experiences.', note: 'Record the two Experiences that received the bonus.' },
+  { id: 'domain-card', text: 'Choose an additional domain card of your level or lower from a domain you have access to.' },
+  { id: 'evasion', text: 'Permanently gain a +1 bonus to your Evasion.' },
+];
+
+const LEVEL_UP_ADVANCED_OPTIONS: LevelUpOption[] = [
+  { id: 'subclass-upgrade', text: 'Take an upgraded subclass card. Then cross out the multiclass option for this tier.' },
+  { id: 'proficiency', text: 'Increase your Proficiency by +1.' },
+  { id: 'multiclass', text: 'Multiclass: Choose an additional class for your character, then cross out an unused “Take an upgraded subclass card” and the other multiclass option on this sheet.' },
+];
+
+const LEVEL_UP_TIERS: LevelUpTierDefinition[] = [
+  {
+    key: 'tier2',
+    label: 'TIER 2',
+    levels: 'LEVELS 2–4',
+    header: 'At level 2, gain an additional Experience at +2 and gain a +1 bonus to your Proficiency.',
+    chooseText: 'Choose two options from the list below and mark them.',
+    options: LEVEL_UP_BASE_OPTIONS.map((option) => ({ ...option })),
+  },
+  {
+    key: 'tier3',
+    label: 'TIER 3',
+    levels: 'LEVELS 5–7',
+    header: 'At level 5, gain an additional Experience at +2 and clear all marks on character traits. Then gain a +1 bonus to your Proficiency.',
+    chooseText: 'Choose two options from the list below or any from the previous tier and mark them.',
+    options: [
+      ...LEVEL_UP_BASE_OPTIONS.map((option) => ({ ...option, text: option.id === 'domain-card' ? 'Choose an additional domain card of your level or lower from a domain you have access to (up to level 7).' : option.text })),
+      ...LEVEL_UP_ADVANCED_OPTIONS.map((option) => ({ ...option })),
+    ],
+  },
+  {
+    key: 'tier4',
+    label: 'TIER 4',
+    levels: 'LEVELS 8–10',
+    header: 'At level 8, gain an additional Experience at +2 and clear all marks on character traits. Then gain a +1 bonus to your Proficiency.',
+    chooseText: 'Choose two options from the list below or any from the previous tier and mark them.',
+    options: [
+      ...LEVEL_UP_BASE_OPTIONS.map((option) => ({ ...option })),
+      ...LEVEL_UP_ADVANCED_OPTIONS.map((option) => ({ ...option })),
+    ],
+  },
+];
+
+
 function createInventoryCard(kind: InventoryCardKind, overrides: Partial<InventoryCard> = {}): InventoryCard {
   const defaults: Record<InventoryCardKind, string> = {
     ability: 'New ability', item: 'New item', weapon: 'New weapon',
@@ -224,7 +339,7 @@ function newCharacter(name = 'Unnamed character'): Character {
     gold: { handfuls: Array(10).fill(false), bags: Array(10).fill(false), chest: false }, classFeature: '',
     primaryWeapon: emptyWeapon(), secondaryWeapon: emptyWeapon(),
     armor: { name: '', thresholds: '', score: '', feature: '' },
-    inventory: Array(5).fill(''), inventoryWeapons: [emptyWeapon(), emptyWeapon()], inventoryCards: [],
+    inventory: Array(5).fill(''), inventoryWeapons: [emptyWeapon(), emptyWeapon()], inventoryCards: [], levelUp: emptyLevelUpProgress(),
   };
 }
 
@@ -246,9 +361,10 @@ function loadStore(): Store {
       armorMarks: Array.from({ length: 12 }, (_, index) => item.armorMarks[index] ?? false),
       hp: Array.from({ length: 12 }, (_, index) => item.hp[index] ?? false),
       hpSolid: Array.from({ length: 12 }, (_, index) => item.hpSolid?.[index] ?? false),
-      hpSlots: Math.min(12, Math.max(1, Number.isInteger(item.hpSlots) ? item.hpSlots! : 12)),
+      hpSlots: 12,
       stress: Array.from({ length: 12 }, (_, index) => item.stress[index] ?? false),
       stressSolid: Array.from({ length: 12 }, (_, index) => item.stressSolid?.[index] ?? false),
+      levelUp: normalizeLevelUpProgress(item.levelUp),
       gold: {
         ...item.gold,
         handfuls: Array.from({ length: 10 }, (_, index) => item.gold.handfuls[index] ?? false),
@@ -661,9 +777,10 @@ export default function App() {
         armorMarks: Array.from({ length: 12 }, (_, index) => item.armorMarks[index] ?? false),
         hp: Array.from({ length: 12 }, (_, index) => item.hp[index] ?? false),
         hpSolid: Array.from({ length: 12 }, (_, index) => item.hpSolid?.[index] ?? false),
-        hpSlots: Math.min(12, Math.max(1, Number.isInteger(item.hpSlots) ? item.hpSlots! : 12)),
+        hpSlots: 12,
         stress: Array.from({ length: 12 }, (_, index) => item.stress[index] ?? false),
         stressSolid: Array.from({ length: 12 }, (_, index) => item.stressSolid?.[index] ?? false),
+        levelUp: normalizeLevelUpProgress(item.levelUp),
         traitMarks: Object.fromEntries(TRAITS.map((trait) => [trait, item.traitMarks?.[trait] ?? false])) as Record<Trait, boolean>,
         gold: {
           ...item.gold,
@@ -1216,6 +1333,7 @@ function isCharacter(value: unknown): value is Character {
     typeof item.thresholds.major === 'string' && typeof item.thresholds.severe === 'string' &&
     Array.isArray(item.hp) && item.hp.every((mark) => typeof mark === 'boolean') &&
     (item.hpSlots === undefined || (typeof item.hpSlots === 'number' && Number.isInteger(item.hpSlots))) &&
+    (item.levelUp === undefined || (record(item.levelUp) && ['tier2', 'tier3', 'tier4'].every((key) => record(item.levelUp?.[key as LevelUpTierKey])))) &&
     (item.hpSolid === undefined || (Array.isArray(item.hpSolid) && item.hpSolid.every((mark) => typeof mark === 'boolean'))) &&
     Array.isArray(item.stress) && item.stress.every((mark) => typeof mark === 'boolean') &&
     (item.stressSolid === undefined || (Array.isArray(item.stressSolid) && item.stressSolid.every((mark) => typeof mark === 'boolean'))) &&

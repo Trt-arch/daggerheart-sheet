@@ -4,6 +4,7 @@ import './characterMenu.css';
 import LevelUpDrawer from './LevelUpDrawer';
 import ConfirmButton from './ConfirmButton';
 import PinnedDeck from './PinnedDeck';
+import DiceRoller from './DiceRoller';
 import VitalsStrip from './VitalsStrip';
 import JournalDrawer from './JournalDrawer';
 import { BagIcon, ChestIcon, CoinsIcon } from './GoldIcons';
@@ -604,6 +605,7 @@ export default function App() {
   const [tab, setTab] = useState<'core' | 'gear'>('core');
   const [levelUpOpen, setLevelUpOpen] = useState(false);
   const [journalOpen, setJournalOpen] = useState(false);
+  const [rollerOpen, setRollerOpen] = useState(false);
   const [characterMenuOpen, setCharacterMenuOpen] = useState(false);
   const characterMenuRef = useRef<HTMLDivElement>(null);
   const [inventoryOpen, setInventoryOpen] = useState(false);
@@ -728,17 +730,18 @@ export default function App() {
 
   const toggleInventory = () => { setJournalOpen(false); setInventoryOpen((open) => !open); };
   const toggleJournal = () => { setInventoryOpen(false); setJournalOpen((open) => !open); };
-  const shortcutRef = useRef({ toggleInventory, toggleJournal });
-  shortcutRef.current = { toggleInventory, toggleJournal };
+  const toggleRoller = () => setRollerOpen((open) => !open);
+  const shortcutRef = useRef({ toggleInventory, toggleJournal, toggleRoller });
+  shortcutRef.current = { toggleInventory, toggleJournal, toggleRoller };
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey || event.repeat || event.defaultPrevented) return;
       const key = event.key.toLowerCase();
-      if (key !== 'i' && key !== 'j') return;
+      if (key !== 'i' && key !== 'j' && key !== 'r') return;
       const target = event.target as HTMLElement | null;
       if (target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.closest('[contenteditable="true"], [role="textbox"]'))) return;
       event.preventDefault();
-      if (key === 'i') shortcutRef.current.toggleInventory(); else shortcutRef.current.toggleJournal();
+      if (key === 'i') shortcutRef.current.toggleInventory(); else if (key === 'j') shortcutRef.current.toggleJournal(); else shortcutRef.current.toggleRoller();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -1038,6 +1041,9 @@ export default function App() {
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h11.5A1.5 1.5 0 0 1 19 5v14a1.5 1.5 0 0 1-1.5 1.5H6zM6 3.5v17M9.8 8h5.4M9.8 11.5h5.4M9.8 15h3.4" /></svg>
               <small>{journalPageCount}</small>
             </button>
+            <button type="button" className={'drawer-tool' + (rollerOpen ? ' active' : '')} onClick={() => toggleRoller()} aria-label="Open dice roller" aria-pressed={rollerOpen} aria-keyshortcuts="R" title="Roll dice (R)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 20.2 8v8L12 21.2 3.8 16V8zM12 2.8v6.4M3.8 8l8.2 1.2L20.2 8M12 9.2 8.4 16.4h7.2zM3.8 16l4.6.4M20.2 16l-4.6.4M12 21.2v-4.8" /></svg>
+            </button>
           </div>
           <Field label="Level" value={character.level} type="number" onChange={(v) => update({ level: v })} className="level" />
           <button type="button" className="levelup-trigger" onClick={() => setLevelUpOpen(true)} aria-label="Open level-up options" title="Level up">
@@ -1182,6 +1188,23 @@ export default function App() {
         </div>
       </div>
     </div>
+
+    {rollerOpen && <DiceRoller
+      traits={character.traits} experiences={character.experiences}
+      proficiency={character.proficiency.filter(Boolean).length}
+      weapons={[
+        { label: 'Primary', name: character.primaryWeapon.name, damage: character.primaryWeapon.damage },
+        { label: 'Secondary', name: character.secondaryWeapon.name, damage: character.secondaryWeapon.damage },
+      ]}
+      onApply={({ hope, stress }) => {
+        const count = (values: boolean[]) => values.filter(Boolean).length;
+        const fill = (values: boolean[], n: number) => values.map((_, i) => i < Math.max(0, Math.min(values.length, n)));
+        update({
+          ...(hope ? { hope: fill(character.hope, count(character.hope) + hope) } : {}),
+          ...(stress ? { stress: fill(character.stress, count(character.stress) - stress) } : {}),
+        });
+      }}
+      onClose={() => setRollerOpen(false)} />}
 
     {journalOpen && <JournalDrawer characterName={character.name} journal={character.journal}
       onChange={(journal) => update({ journal })} onClose={() => setJournalOpen(false)} />}

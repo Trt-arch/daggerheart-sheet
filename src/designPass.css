@@ -100,3 +100,4 @@ html[data-theme="light"] .inventory-scrim { background: rgba(0, 0, 0, .35); }
 .weapon-block .notes textarea, .panel > .notes textarea {
   min-height: 58px; max-width: 100%; font: inherit; font-size: 14px; resize: both; overflow: auto; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere;
 }
+.drawer-tool.active { color: #fff3d6; border-color: #e2c78f; background: linear-gradient(180deg, #4d4128, #342d1d); }

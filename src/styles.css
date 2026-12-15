@@ -2236,3 +2236,131 @@ input[type="number"]::-webkit-outer-spin-button {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* Compact card controls: keep the pencil, vault and trash icons on one top row. */
+.inventory-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: nowrap;
+  gap: 8px;
+  min-width: 0;
+}
+.inventory-card-type {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.inventory-card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  gap: 5px;
+}
+.inventory-card-action {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 30px;
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+  min-height: 30px;
+  padding: 6px;
+  gap: 0;
+  border-radius: 7px;
+}
+.inventory-card-action span {
+  display: none !important;
+}
+.inventory-card-action svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+.inventory-card-action.edit {
+  border-color: #756444;
+  color: #e2c78f;
+  background: #302a20;
+}
+.inventory-card-action.edit:hover {
+  border-color: #d7b77d;
+  color: #fff0cf;
+  background: #423722;
+}
+.inventory-card-action.vault,
+.inventory-card-action.restore {
+  border-color: #506b59;
+  color: #b7cdb8;
+  background: #202d25;
+}
+.inventory-card-action.vault:hover,
+.inventory-card-action.restore:hover {
+  border-color: #83a58b;
+  color: #e1f2df;
+  background: #2b4233;
+}
+.inventory-card-action.delete,
+.inventory-card-action.delete-permanent {
+  border-color: #68484a;
+  color: #e4b4b6;
+  background: #302124;
+}
+.inventory-card-action.delete:hover,
+.inventory-card-action.delete-permanent:hover {
+  border-color: #bb6a70;
+  color: #ffe2e3;
+  background: #48272c;
+}
+
+/* Blank custom item action immediately follows Card database in the drawer nav. */
+.inventory-view-tabs .inventory-add-custom-item {
+  gap: 6px;
+  border-color: #8b744c;
+  color: #f0dcb5;
+  background: linear-gradient(180deg, #3d3528, #29251e);
+}
+.inventory-view-tabs .inventory-add-custom-item:hover {
+  border-color: #dfbf86;
+  color: #fff1d0;
+  background: linear-gradient(180deg, #55462d, #352c20);
+}
+.inventory-view-tabs .inventory-add-custom-item svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.inventory-view-tabs .inventory-add-custom-item.active {
+  color: #21180b;
+  background: linear-gradient(180deg, #f0d9a8, #bf9b60);
+}
+@media (max-width: 760px) {
+  .inventory-card-top {
+    align-items: center;
+    flex-wrap: nowrap;
+  }
+  .inventory-card-actions {
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+  }
+}
+@media (max-width: 360px) {
+  .inventory-card-action {
+    flex-basis: 27px;
+    width: 27px;
+    min-width: 27px;
+    height: 27px;
+    min-height: 27px;
+    padding: 5px;
+  }
+  .inventory-card-action svg {
+    width: 15px;
+    height: 15px;
+  }
+}

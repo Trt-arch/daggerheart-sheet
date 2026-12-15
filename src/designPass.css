@@ -128,3 +128,10 @@ html[data-theme="light"] .inventory-scrim { background: rgba(0, 0, 0, .35); }
 .trait-name { all: unset; cursor: pointer; letter-spacing: inherit; font: inherit; color: inherit; }
 .trait-name:hover, .trait-name:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
 .trait-roll { display: none; }
+.custom-card-menu-symbol.artifact { color: #e8c9f0; border-color: #86609a; background: #32233a; }
+.inventory-secondary-view .pinned-deck { padding-top: 4px; }
+.pinned-card.editing { cursor: default; -webkit-user-select: text; user-select: text; }
+.pinned-card .inventory-card-top { flex-wrap: wrap; row-gap: 6px; }
+.pinned-card .inventory-card-type { white-space: nowrap; }
+.pinned-card .inventory-card-actions { margin-left: auto; flex: none; }
+.inventory-secondary-view .pinned-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); }

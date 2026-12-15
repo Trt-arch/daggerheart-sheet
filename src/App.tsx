@@ -22,7 +22,7 @@ import { emptyLevelUpProgress, normalizeLevelUpProgress, type LevelUpProgress } 
 type Trait = 'Agility' | 'Strength' | 'Finesse' | 'Instinct' | 'Presence' | 'Knowledge';
 type Weapon = { name: string; traitRange: string; damage: string; feature: string; primary: boolean; secondary: boolean };
 type BaseCardCategory = 'domain' | 'class' | 'subclass' | 'ancestry' | 'community' | 'transformation' | 'weapon' | 'armor' | 'item' | 'consumable';
-type InventoryCardKind = 'ability' | 'item' | 'weapon' | BaseCardCategory;
+type InventoryCardKind = 'ability' | 'item' | 'artifact' | 'weapon' | BaseCardCategory;
 type CardFeature = { name: string; text: string };
 type CardSection = { tier: string; features: CardFeature[] };
 type BaseCardDetail = { label: string; value: string };
@@ -78,7 +78,7 @@ type Character = {
   armor: { name: string; thresholds: string; score: string; feature: string };
   inventory: string[]; inventoryWeapons: Weapon[]; inventoryCards: InventoryCard[]; levelUp: LevelUpProgress; journal: Journal;
   /** Order of the pinned cards on the sheet (card ids), and whether they are grouped by type. */
-  pinnedOrder: string[]; pinnedGrouped: boolean;
+  pinnedOrder: string[]; pinnedGrouped: boolean; inventoryGrouped?: boolean;
 };
 type Store = { version: 1; activeId: string; characters: Character[] };
 
@@ -101,7 +101,7 @@ const emptyWeapon = (): Weapon => ({ name: '', traitRange: '', damage: '', featu
 
 function createInventoryCard(kind: InventoryCardKind, overrides: Partial<InventoryCard> = {}): InventoryCard {
   const defaults: Record<InventoryCardKind, string> = {
-    ability: 'New ability', item: 'New item', weapon: 'New weapon',
+    ability: 'New ability', item: 'New item', artifact: 'New magical artifact', weapon: 'New weapon',
     domain: 'Domain card', class: 'Class', subclass: 'Subclass', ancestry: 'Ancestry', community: 'Community',
     transformation: 'Transformation', armor: 'Armor', consumable: 'Consumable',
   };
@@ -208,7 +208,7 @@ function loadPacks(): CardPack[] {
 function isInventoryCard(value: unknown): value is InventoryCard {
   if (!value || typeof value !== 'object') return false;
   const card = value as Partial<InventoryCard>;
-  const validKind = ['ability', 'item', 'weapon', 'domain', 'class', 'subclass', 'ancestry', 'community', 'transformation', 'armor', 'consumable'].includes(String(card.kind));
+  const validKind = ['ability', 'item', 'artifact', 'weapon', 'domain', 'class', 'subclass', 'ancestry', 'community', 'transformation', 'armor', 'consumable'].includes(String(card.kind));
   return typeof card.id === 'string' && validKind &&
     typeof card.name === 'string' && typeof card.subtitle === 'string' &&
     typeof card.description === 'string' && typeof card.feature === 'string' &&
@@ -351,6 +351,7 @@ function loadStore(): Store {
       journal: normalizeJournal(item.journal),
       pinnedOrder: Array.isArray(item.pinnedOrder) ? item.pinnedOrder.filter((id): id is string => typeof id === 'string') : [],
       pinnedGrouped: item.pinnedGrouped === true,
+      inventoryGrouped: item.inventoryGrouped === true,
       gold: {
         ...item.gold,
         handfuls: Array.from({ length: 10 }, (_, index) => item.gold.handfuls[index] ?? false),
@@ -552,7 +553,7 @@ function WeaponEditor({ title, weapon, onChange, showFlags = false }: {
 function cardTypeLabelFor(card: InventoryCard): string {
   return card.catalogCategory
     ? CATEGORY_LABELS[card.catalogCategory].toUpperCase()
-    : card.kind === 'ability' ? 'ABILITY' : card.kind === 'item' ? 'ITEM' : CATEGORY_LABELS[card.kind as BaseCardCategory]?.toUpperCase() ?? card.kind.toUpperCase();
+    : card.kind === 'ability' ? 'ABILITY' : card.kind === 'item' ? 'ITEM' : card.kind === 'artifact' ? 'MAGICAL ARTIFACT' : CATEGORY_LABELS[card.kind as BaseCardCategory]?.toUpperCase() ?? card.kind.toUpperCase();
 }
 
 /** The read-only face of a card; shared by the inventory drawer and the pinned cards on the sheet. */
@@ -882,7 +883,7 @@ export default function App() {
     if (character.inventoryCards.some((card) => card.catalogId === entry.id)) return;
     update({ inventoryCards: [...character.inventoryCards, inventoryCardFromBase(entry)] });
   };
-  const addCustomCard = (kind: 'item' | 'domain' | 'consumable' | 'weapon' | 'armor') => {
+  const addCustomCard = (kind: 'item' | 'artifact' | 'domain' | 'consumable' | 'weapon' | 'armor') => {
     const card = createInventoryCard(kind, {
       name: '',
       subtitle: '',
@@ -1032,6 +1033,7 @@ export default function App() {
         journal: normalizeJournal(item.journal),
       pinnedOrder: Array.isArray(item.pinnedOrder) ? item.pinnedOrder.filter((id): id is string => typeof id === 'string') : [],
       pinnedGrouped: item.pinnedGrouped === true,
+      inventoryGrouped: item.inventoryGrouped === true,
         traitMarks: Object.fromEntries(TRAITS.map((trait) => [trait, item.traitMarks?.[trait] ?? false])) as Record<Trait, boolean>,
         spellcastTrait: TRAITS.includes(item.spellcastTrait as Trait) ? item.spellcastTrait : '',
         gold: {
@@ -1391,6 +1393,7 @@ export default function App() {
               {customCardMenuOpen && <div className="custom-card-menu" role="menu" aria-label="Choose custom card type">
                 {([
                   ['item', 'Item', '◇'],
+                  ['artifact', 'Magical artifact', '✧'],
                   ['domain', 'Domain card', '✦'],
                   ['consumable', 'Consumable', '⚗'],
                   ['weapon', 'Weapon', '⚔'],
@@ -1412,10 +1415,10 @@ export default function App() {
             </button>
           </nav>
           {inventoryView !== 'catalog' && <div className="inventory-filters" role="group" aria-label="Filter inventory cards">
-            {(['all', 'ability', 'item', 'consumable', 'weapon', 'armor', 'ancestry', 'community', 'domain', 'class', 'subclass', 'transformation'] as const).map((filter) =>
+            {(['all', 'ability', 'item', 'artifact', 'consumable', 'weapon', 'armor', 'ancestry', 'community', 'domain', 'class', 'subclass', 'transformation'] as const).map((filter) =>
               <button key={filter} type="button" className={inventoryFilter === filter ? 'active' : ''}
                 onClick={() => setInventoryFilter(filter)}>
-                {filter === 'all' ? 'All cards' : filter === 'ability' ? 'Abilities' : CATEGORY_LABELS[filter]}
+                {filter === 'all' ? 'All cards' : filter === 'ability' ? 'Abilities' : filter === 'artifact' ? 'Artifacts' : CATEGORY_LABELS[filter]}
               </button>)}
           </div>}
         </div>
@@ -1548,13 +1551,19 @@ export default function App() {
                 {inventoryView === 'inventory' && <button type="button" className="primary" onClick={() => { setInventoryView('catalog'); setEditingCardId(null); }}>Open card database</button>}
               </div>
             ) : (
-              <div className="inventory-card-grid">
-                {visibleInventoryCards.map((card) => {
+              <PinnedDeck cards={visibleInventoryCards} grouped={!!character.inventoryGrouped}
+                onGroupedChange={(inventoryGrouped) => update({ inventoryGrouped })}
+                onReorder={(orderedIds) => {
+                  const shown = new Set(orderedIds);
+                  let next = 0;
+                  update({ inventoryCards: character.inventoryCards.map((card) => shown.has(card.id)
+                    ? character.inventoryCards.find((other) => other.id === orderedIds[next++]) ?? card : card) });
+                }}
+                typeLabel={cardTypeLabelFor}
+                className={(card) => 'inventory-card inventory-card-' + card.kind + (card.catalogId ? ' inventory-card-catalog' : '')}
+                renderActions={(card) => {
                   const location = card.location ?? 'inventory';
-                  const cardTypeLabel = cardTypeLabelFor(card);
-                  return <article className={'inventory-card inventory-card-' + card.kind + (card.catalogId ? ' inventory-card-catalog' : '')} key={card.id}>
-                    <div className="inventory-card-top">
-                      <span className="inventory-card-type">{cardTypeLabel}</span>
+                  return (
                       <div className="inventory-card-actions">
                         {location === 'inventory' && <>
                           <button type="button" className={'inventory-card-action pin' + (card.pinned ? ' active' : '')}
@@ -1598,10 +1607,14 @@ export default function App() {
                           </ConfirmButton>
                         </>}
                       </div>
-                    </div>
 
-                    {editingCardId === card.id && location === 'inventory' ? (
-                      <div className="inventory-card-editor">
+                  );
+                }}
+                renderEditor={(card) => {
+                  const location = card.location ?? 'inventory';
+                  if (!(editingCardId === card.id && location === 'inventory')) return null;
+                  return (
+                    <div className="inventory-card-editor">
                         <div className="inventory-card-editor-heading">
                           <strong>Editing card</strong>
                           <button type="button" onClick={() => setEditingCardId(null)}>Done</button>
@@ -1658,9 +1671,12 @@ export default function App() {
                         </div>)}
                         
                       </div>
-                    ) : (
-                      <CardFace card={card} onAbility={openAbility} onToggleUsed={setAbilityUsed} />
-                    )}
+                  );
+                }}
+                renderFooter={(card) => {
+                  const location = card.location ?? 'inventory';
+                  return (
+                    <>
                     {location === 'inventory' && (card.kind === 'weapon' || card.kind === 'armor') && <div className="equip-row">
                       {card.kind === 'weapon' ? (['primary', 'secondary'] as const).map((slot) => {
                         const on = card.equipped && card.equippedSlot === slot;
@@ -1677,9 +1693,10 @@ export default function App() {
                         </button>
                       )}
                     </div>}
-                  </article>;
-                })}
-              </div>
+                    </>
+                  );
+                }}
+                renderCard={(card, part) => <CardFace card={card} part={part} onAbility={openAbility} onToggleUsed={setAbilityUsed} />} />
             )}
           </div>
         )}

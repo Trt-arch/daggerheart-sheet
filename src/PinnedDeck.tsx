@@ -8,7 +8,14 @@ type Props<T extends DeckCard> = {
   grouped: boolean;
   onGroupedChange: (grouped: boolean) => void;
   onReorder: (orderedIds: string[]) => void;
-  onUnpin: (card: T) => void;
+  onUnpin?: (card: T) => void;
+  /** Replaces the unpin button in the card header (the inventory drawer puts its pin/edit/vault/trash buttons here). */
+  renderActions?: (card: T) => ReactNode;
+  /** Content under the card (for example the equip buttons). */
+  renderFooter?: (card: T) => ReactNode;
+  /** A card being edited shows this instead of its summary, with no hover panel and no dragging. */
+  renderEditor?: (card: T) => ReactNode | null;
+  hint?: string;
   renderCard: (card: T, part: 'summary' | 'rest') => ReactNode;
   className: (card: T) => string;
   typeLabel: (card: T) => string;
@@ -26,7 +33,7 @@ export function pinGroupOf(card: DeckCard): GroupId {
   const kind = card.catalogCategory ?? card.kind;
   if (kind === 'domain') return 'domain';
   if (kind === 'ability') return 'ability';
-  if (['item', 'consumable', 'weapon', 'armor'].includes(kind)) return 'item';
+  if (['item', 'consumable', 'weapon', 'armor', 'artifact'].includes(kind)) return 'item';
   return 'heritage';
 }
 
@@ -42,7 +49,7 @@ export function moveBefore(ids: string[], id: string, targetId: string): string[
   return next;
 }
 
-export default function PinnedDeck<T extends DeckCard>({ cards, grouped, onGroupedChange, onReorder, onUnpin, renderCard, className, typeLabel }: Props<T>) {
+export default function PinnedDeck<T extends DeckCard>({ cards, grouped, onGroupedChange, onReorder, onUnpin, renderActions, renderFooter, renderEditor, hint, renderCard, className, typeLabel }: Props<T>) {
   const [dragId, setDragId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
   const [announce, setAnnounce] = useState('');
@@ -65,9 +72,11 @@ export default function PinnedDeck<T extends DeckCard>({ cards, grouped, onGroup
     requestAnimationFrame(() => listRef.current?.querySelector<HTMLElement>(`[data-card-id="${CSS.escape(card.id)}"]`)?.focus());
   };
 
-  const renderOne = (card: T) => (
-    <article key={card.id} data-card-id={card.id} tabIndex={0} draggable
-      className={`${className(card)} pinned-card${dragId === card.id ? ' dragging' : ''}${overId === card.id && canDrop(card.id) ? ' drop-target' : ''}`}
+  const renderOne = (card: T) => {
+    const editor = renderEditor?.(card) ?? null;
+    return (
+    <article key={card.id} data-card-id={card.id} tabIndex={0} draggable={!editor}
+      className={`${className(card)} pinned-card${editor ? ' editing' : ''}${dragId === card.id ? ' dragging' : ''}${overId === card.id && canDrop(card.id) ? ' drop-target' : ''}`}
       aria-label={`${card.name}. Drag, or press Alt and an arrow key, to rearrange.`}
       aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
       onDragStart={(event) => {
@@ -89,22 +98,26 @@ export default function PinnedDeck<T extends DeckCard>({ cards, grouped, onGroup
       }}>
       <div className="inventory-card-top">
         <span className="inventory-card-type">{typeLabel(card)}</span>
-        <button type="button" className="inventory-card-action pin active" aria-label={'Unpin ' + card.name} title="Unpin from sheet"
+        {renderActions ? renderActions(card) : onUnpin && <button type="button" className="inventory-card-action pin active" aria-label={'Unpin ' + card.name} title="Unpin from sheet"
           draggable={false} onClick={() => onUnpin(card)}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6M10 4v5l-3 4h10l-3-4V4M12 13v7" /></svg>
-        </button>
+        </button>}
       </div>
-      {renderCard(card, 'summary')}
-      <div className="pinned-pop">{renderCard(card, 'rest')}</div>
+      {editor ?? <>
+        {renderCard(card, 'summary')}
+        <div className="pinned-pop">{renderCard(card, 'rest')}</div>
+      </>}
+      {renderFooter?.(card)}
     </article>
-  );
+    );
+  };
 
   return (
     <div className="pinned-deck">
       <div className="pinned-deck-bar">
-        <span className="pinned-hint">Hover a card to read it. Drag to rearrange.</span>
+        <span className="pinned-hint">{hint ?? 'Hover a card to read it. Drag to rearrange.'}</span>
         <button type="button" className={`pinned-group-toggle${grouped ? ' on' : ''}`} aria-pressed={grouped}
-          onClick={() => onGroupedChange(!grouped)} title="Group the pinned cards by type">
+          onClick={() => onGroupedChange(!grouped)} title="Group the cards by type">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5" /><rect x="13" y="4" width="7" height="7" rx="1.5" /><rect x="4" y="13" width="7" height="7" rx="1.5" /><rect x="13" y="13" width="7" height="7" rx="1.5" /></svg>
           Group by type
         </button>

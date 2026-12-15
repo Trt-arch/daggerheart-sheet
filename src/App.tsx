@@ -5,7 +5,8 @@ import LevelUpDrawer from './LevelUpDrawer';
 import ConfirmButton from './ConfirmButton';
 import PinnedDeck from './PinnedDeck';
 import DiceRoller from './DiceRoller';
-import { abilitiesOf, type Ability, type AbilityRequest } from './abilities';
+import RestPanel from './RestPanel';
+import { abilitiesOf, analyse, clearUsed, type Ability, type AbilityLimit, type AbilityRequest } from './abilities';
 import VitalsStrip from './VitalsStrip';
 import JournalDrawer from './JournalDrawer';
 import { BagIcon, ChestIcon, CoinsIcon } from './GoldIcons';
@@ -63,6 +64,8 @@ type InventoryCard = {
   pinned?: boolean;
   /** Which weapon slot an equipped weapon card fills on the sheet. */
   equippedSlot?: 'primary' | 'secondary';
+  /** Names of once-per-rest abilities on this card that have been used since the last rest. */
+  usedAbilities?: string[];
 };
 type Character = {
   id: string; name: string; pronouns: string; heritage: string; classSubclass: string; level: string; evasion: string; armorValue: string;
@@ -553,20 +556,49 @@ function cardTypeLabelFor(card: InventoryCard): string {
 }
 
 /** The read-only face of a card; shared by the inventory drawer and the pinned cards on the sheet. */
-function AbilityList({ card, onAbility }: { card: InventoryCard; onAbility: (card: InventoryCard, ability: Ability) => void }) {
+const LIMIT_LABEL: Record<AbilityLimit, string> = { rest: 'Once per rest', longRest: 'Once per long rest', day: 'Once per day', session: 'Once per session' };
+type AbilityHandlers = {
+  onAbility?: (card: InventoryCard, ability: Ability) => void;
+  onToggleUsed?: (card: InventoryCard, name: string, used: boolean) => void;
+};
+
+function AbilityHead({ card, ability, label, onAbility, onToggleUsed }: { card: InventoryCard; ability: Ability; label: string } & AbilityHandlers) {
+  const used = !!card.usedAbilities?.includes(ability.name);
+  return <div className="ability-head">
+    <button type="button" className={'ability-roll' + (used ? ' used' : '')} draggable={false} onClick={(event) => { event.stopPropagation(); onAbility?.(card, ability); }}
+      title={'Roll or use ' + ability.name + ' with the dice roller'}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 20.2 8v8L12 21.2 3.8 16V8zM12 2.8v6.4M3.8 8l8.2 1.2L20.2 8M12 9.2 8.4 16.4h7.2z" /></svg>
+      {label}
+    </button>
+    {ability.limit && onToggleUsed && <button type="button" className={'ability-used' + (used ? ' on' : '')} aria-pressed={used} draggable={false}
+      title={used ? 'Used. A rest makes it ready again (click to undo)' : 'Click to mark as used'}
+      onClick={(event) => { event.stopPropagation(); onToggleUsed(card, ability.name, !used); }}>
+      {used ? 'Used' : LIMIT_LABEL[ability.limit]}
+    </button>}
+  </div>;
+}
+
+function AbilityList({ card, onAbility, onToggleUsed }: { card: InventoryCard } & AbilityHandlers) {
   const abilities = abilitiesOf(card);
   const several = abilities.length > 1;
   return <div className="ability-list">{abilities.map((ability, index) => <div className="ability" key={index}>
-    <button type="button" className="ability-roll" draggable={false} onClick={(event) => { event.stopPropagation(); onAbility(card, ability); }}
-      title={'Roll or use ' + ability.name + ' with the dice roller'}>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 20.2 8v8L12 21.2 3.8 16V8zM12 2.8v6.4M3.8 8l8.2 1.2L20.2 8M12 9.2 8.4 16.4h7.2z" /></svg>
-      {several ? ability.name : 'Use this ability'}
-    </button>
+    <AbilityHead card={card} ability={ability} label={several ? ability.name : 'Use this ability'} onAbility={onAbility} onToggleUsed={onToggleUsed} />
     <p className="base-card-description"><CardText value={several ? ability.raw : card.description} /></p>
   </div>)}</div>;
 }
 
-function CardFace({ card, part = 'all', onAbility }: { card: InventoryCard; part?: 'all' | 'summary' | 'rest'; onAbility?: (card: InventoryCard, ability: Ability) => void }) {
+/** A class or subclass feature; its name rolls or uses it when the card can open the dice roller. */
+function FeatureBlock({ card, feature, onAbility, onToggleUsed }: { card: InventoryCard; feature: CardFeature } & AbilityHandlers) {
+  const usable = onAbility && feature.name.trim() && feature.text.trim();
+  return <div className="base-card-feature">
+    {usable
+      ? <AbilityHead card={card} ability={analyse(feature.name.trim(), feature.text)} label={feature.name} onAbility={onAbility} onToggleUsed={onToggleUsed} />
+      : feature.name && <strong>{feature.name}</strong>}
+    {feature.text && <p><CardText value={feature.text} /></p>}
+  </div>;
+}
+
+function CardFace({ card, part = 'all', onAbility, onToggleUsed }: { card: InventoryCard; part?: 'all' | 'summary' | 'rest' } & AbilityHandlers) {
   const cardTypeLabel = cardTypeLabelFor(card);
   const showTop = part !== 'rest';
   const showMore = part !== 'summary';
@@ -591,17 +623,21 @@ function CardFace({ card, part = 'all', onAbility }: { card: InventoryCard; part
     ))}
     {showTop && card.catalogDetails?.map((detail, index) => <div className="base-card-detail" key={detail.label + '-' + index}><strong>{detail.label}:</strong> {detail.value}</div>)}
     {showMore && card.description && (card.kind === 'domain' && onAbility && abilitiesOf(card).length
-      ? <AbilityList card={card} onAbility={onAbility} />
+      ? <AbilityList card={card} onAbility={onAbility} onToggleUsed={onToggleUsed} />
       : <p className="base-card-description"><CardText value={card.description} /></p>)}
     {showTop && card.catalogMeta?.personalities?.length ? <div className="base-card-tags">{card.catalogMeta.personalities.map((tag) => <span key={tag}>{tag}</span>)}</div> : null}
-    {showMore && card.catalogFeatures?.map((feature, index) => <div className="base-card-feature" key={index}>
-      {feature.name && <strong>{feature.name}</strong>}{feature.text && <p><CardText value={feature.text} /></p>}
-    </div>)}
-    {showMore && card.catalogSections?.map((section) => <div className="base-card-tier" key={section.tier}>
-      <h5>{section.tier}</h5>
-      {section.features.map((feature, index) => <div className="base-card-feature" key={index}>
+    {showMore && card.catalogFeatures?.map((feature, index) => (card.kind === 'class' || card.kind === 'subclass')
+      ? <FeatureBlock key={index} card={card} feature={feature} onAbility={onAbility} onToggleUsed={onToggleUsed} />
+      : <div className="base-card-feature" key={index}>
         {feature.name && <strong>{feature.name}</strong>}{feature.text && <p><CardText value={feature.text} /></p>}
       </div>)}
+    {showMore && card.catalogSections?.map((section) => <div className="base-card-tier" key={section.tier}>
+      <h5>{section.tier}</h5>
+      {section.features.map((feature, index) => (card.kind === 'subclass'
+        ? <FeatureBlock key={index} card={card} feature={feature} onAbility={onAbility} onToggleUsed={onToggleUsed} />
+        : <div className="base-card-feature" key={index}>
+          {feature.name && <strong>{feature.name}</strong>}{feature.text && <p><CardText value={feature.text} /></p>}
+        </div>))}
     </div>)}
     {showTop && card.kind === 'domain' && card.catalogMeta?.recallCost !== undefined && <div className="base-card-footnote">Recall cost: {card.catalogMeta.recallCost}</div>}
     {showTop && (card.kind === 'weapon' || card.kind === 'item' || card.kind === 'consumable') && (
@@ -624,9 +660,24 @@ export default function App() {
   const [levelUpOpen, setLevelUpOpen] = useState(false);
   const [journalOpen, setJournalOpen] = useState(false);
   const [rollerOpen, setRollerOpen] = useState(false);
+  const [restOpen, setRestOpen] = useState(false);
+  const [notice, setNotice] = useState<{ text: string; tone: 'ok' | 'error'; key: number } | null>(null);
+  const tell = (text: string, tone: 'ok' | 'error' = 'ok') => setNotice({ text, tone, key: Date.now() });
+  useEffect(() => {
+    if (!notice) return;
+    const id = window.setTimeout(() => setNotice(null), notice.tone === 'error' ? 7000 : 3500);
+    return () => window.clearTimeout(id);
+  }, [notice]);
+  const [lastExport, setLastExport] = useState<number>(() => { try { return Number(localStorage.getItem('daggerheart-sheet:lastExport')) || 0; } catch { return 0; } });
+  const [backupSnooze, setBackupSnooze] = useState<number>(() => { try { return Number(localStorage.getItem('daggerheart-sheet:backupSnooze')) || 0; } catch { return 0; } });
+  const markExported = () => { const now = Date.now(); setLastExport(now); try { localStorage.setItem('daggerheart-sheet:lastExport', String(now)); } catch { /* ignore */ } };
+  const snoozeBackup = () => { const until = Date.now() + 3 * 86400000; setBackupSnooze(until); try { localStorage.setItem('daggerheart-sheet:backupSnooze', String(until)); } catch { /* ignore */ } };
+  const [firstUse] = useState<number>(() => { try { const k = 'daggerheart-sheet:firstUse'; const v = Number(localStorage.getItem(k)); if (v) return v; localStorage.setItem(k, String(Date.now())); return Date.now(); } catch { return Date.now(); } });
+  const backupDue = Date.now() - Math.max(lastExport, firstUse) > 7 * 86400000 && Date.now() > backupSnooze;
+  const [rollerTrait, setRollerTrait] = useState<{ trait: Trait; key: number } | null>(null);
   const [rollerAbility, setRollerAbility] = useState<AbilityRequest | null>(null);
   const openAbility = (card: InventoryCard, ability: Ability) => {
-    setRollerAbility({ ...ability, card: card.name, key: Date.now() });
+    setRollerAbility({ ...ability, card: card.name, cardId: card.id, key: Date.now() });
     setRollerOpen(true);
   };
   const [characterMenuOpen, setCharacterMenuOpen] = useState(false);
@@ -690,6 +741,9 @@ export default function App() {
     return () => { observer.disconnect(); window.removeEventListener('scroll', onScroll); };
   }, []);
   const character = useMemo(() => store.characters.find((item) => item.id === store.activeId) ?? store.characters[0], [store]);
+  const loadoutCards = character.inventoryCards.filter((card) => card.location === 'inventory' && card.kind === 'domain');
+  const loadoutCount = loadoutCards.length;
+  const loadoutRecall = loadoutCards.reduce((sum, card) => sum + (card.catalogMeta?.recallCost ?? 0), 0);
   const inventoryCounts = useMemo(() => ({
     inventory: character.inventoryCards.filter((card) => (card.location ?? 'inventory') === 'inventory').length,
     vault: character.inventoryCards.filter((card) => card.location === 'vault').length,
@@ -753,18 +807,19 @@ export default function App() {
 
   const toggleInventory = () => { setJournalOpen(false); setInventoryOpen((open) => !open); };
   const toggleJournal = () => { setInventoryOpen(false); setJournalOpen((open) => !open); };
-  const toggleRoller = () => setRollerOpen((open) => !open);
-  const shortcutRef = useRef({ toggleInventory, toggleJournal, toggleRoller });
-  shortcutRef.current = { toggleInventory, toggleJournal, toggleRoller };
+  const toggleRoller = () => { setRestOpen(false); setRollerOpen((open) => !open); };
+  const toggleRest = () => { setRollerOpen(false); setRestOpen((open) => !open); };
+  const shortcutRef = useRef({ toggleInventory, toggleJournal, toggleRoller, toggleRest });
+  shortcutRef.current = { toggleInventory, toggleJournal, toggleRoller, toggleRest };
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey || event.repeat || event.defaultPrevented) return;
       const key = event.key.toLowerCase();
-      if (key !== 'i' && key !== 'j' && key !== 'r') return;
+      if (key !== 'i' && key !== 'j' && key !== 'r' && key !== 'e') return;
       const target = event.target as HTMLElement | null;
       if (target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.closest('[contenteditable="true"], [role="textbox"]'))) return;
       event.preventDefault();
-      if (key === 'i') shortcutRef.current.toggleInventory(); else if (key === 'j') shortcutRef.current.toggleJournal(); else shortcutRef.current.toggleRoller();
+      if (key === 'i') shortcutRef.current.toggleInventory(); else if (key === 'j') shortcutRef.current.toggleJournal(); else if (key === 'e') shortcutRef.current.toggleRest(); else shortcutRef.current.toggleRoller();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -875,7 +930,7 @@ export default function App() {
       }
       setStore(nextStore);
     } catch (error) {
-      window.alert(error instanceof Error ? error.message : 'Could not add card artwork.');
+      tell(error instanceof Error ? error.message : 'Could not add card artwork.', 'error');
     }
   };
 
@@ -906,6 +961,11 @@ export default function App() {
     armor: armorFromCard(card),
   });
   const unequipCard = (card: InventoryCard) => updateInventoryCard(card.id, { equipped: false, equippedSlot: undefined });
+  const setAbilityUsed = (card: InventoryCard, name: string, used: boolean) => update({
+    inventoryCards: character.inventoryCards.map((other) => other.id !== card.id ? other : {
+      ...other, usedAbilities: used ? [...new Set([...(other.usedAbilities ?? []), name])] : (other.usedAbilities ?? []).filter((entry) => entry !== name),
+    }),
+  });
   const moveInventoryCard = (id: string, location: InventoryCardLocation) => {
     update({ inventoryCards: character.inventoryCards.map((card) => card.id === id ? { ...card, location, ...(location === 'inventory' ? {} : { pinned: false, equipped: false, equippedSlot: undefined }) } : card) });
     setEditingCardId(null);
@@ -981,8 +1041,8 @@ export default function App() {
         },
       }));
       setStore((current) => ({ ...current, activeId: copies[0].id, characters: [...current.characters, ...copies] }));
-      window.alert(`Imported ${copies.length} character(s).`);
-    } catch (error) { window.alert(error instanceof Error ? error.message : 'Import failed.'); }
+      tell(`Imported ${copies.length} character(s).`);
+    } catch (error) { tell(error instanceof Error ? error.message : 'Import failed.', 'error'); }
     finally { if (fileRef.current) fileRef.current.value = ''; }
   };
 
@@ -1035,8 +1095,8 @@ export default function App() {
             ? <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z" /></svg>
             : <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4" /></svg>}
         </button>
-        <button onClick={() => downloadJson(`${safeFilename(character.name)}.json`, { format: 'daggerheart-character', version: 1, character })}>Export character</button>
-        <button onClick={() => downloadJson('daggerheart-library.json', store)}>Export library</button>
+        <button onClick={() => { downloadJson(`${safeFilename(character.name)}.json`, { format: 'daggerheart-character', version: 1, character }); markExported(); }}>Export character</button>
+        <button onClick={() => { downloadJson('daggerheart-library.json', store); markExported(); }}>Export library</button>
         <button className="primary" onClick={() => fileRef.current?.click()}>Import JSON</button>
         <input ref={fileRef} hidden type="file" accept=".json,application/json" onChange={(e) => void importFile(e.target.files?.[0])} />
       </div>
@@ -1067,6 +1127,9 @@ export default function App() {
             </button>
             <button type="button" className={'drawer-tool' + (rollerOpen ? ' active' : '')} onClick={() => toggleRoller()} aria-label="Open dice roller" aria-pressed={rollerOpen} aria-keyshortcuts="R" title="Roll dice (R)">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 20.2 8v8L12 21.2 3.8 16V8zM12 2.8v6.4M3.8 8l8.2 1.2L20.2 8M12 9.2 8.4 16.4h7.2zM3.8 16l4.6.4M20.2 16l-4.6.4M12 21.2v-4.8" /></svg>
+            </button>
+            <button type="button" className={'drawer-tool' + (restOpen ? ' active' : '')} onClick={() => toggleRest()} aria-label="Take a rest" aria-pressed={restOpen} aria-keyshortcuts="E" title="Rest (E)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z" /><path d="M16.5 3.5v3M15 5h3" /></svg>
             </button>
           </div>
           <Field label="Level" value={character.level} type="number" onChange={(v) => update({ level: v })} className="level" />
@@ -1117,6 +1180,10 @@ export default function App() {
                   <path className="bd-shine" d="M21 12H58" />
                 </svg>
                 <input aria-label={`${trait} modifier`} value={character.traits[trait]} onChange={(event) => updateTrait(trait, event.target.value)} />
+                <button type="button" className="trait-roll" aria-label={`Roll ${trait}`} title={`Roll ${trait}`}
+                  onClick={() => { setRestOpen(false); setRollerAbility(null); setRollerTrait({ trait, key: Date.now() }); setRollerOpen(true); }}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 20.2 8v8L12 21.2 3.8 16V8zM12 2.8v6.4M3.8 8l8.2 1.2L20.2 8M12 9.2 8.4 16.4h7.2z" /></svg>
+                </button>
               </div>
               <div className="trait-moves">
                 {MOVES[trait].split(' · ').map((move) => <span key={move}>{move}</span>)}
@@ -1199,7 +1266,7 @@ export default function App() {
                   onUnpin={(card) => updateInventoryCard(card.id, { pinned: false })}
                   typeLabel={cardTypeLabelFor}
                   className={(card) => 'inventory-card inventory-card-' + card.kind + (card.catalogId ? ' inventory-card-catalog' : '')}
-                  renderCard={(card, part) => <CardFace card={card} part={part} onAbility={openAbility} />} />
+                  renderCard={(card, part) => <CardFace card={card} part={part} onAbility={openAbility} onToggleUsed={setAbilityUsed} />} />
               )}
             </Section>
           <Section title="Active weapons">
@@ -1219,7 +1286,7 @@ export default function App() {
       </div>
     </div>
 
-    {rollerOpen && <DiceRoller
+    {rollerOpen && <DiceRoller requestedTrait={rollerTrait}
       traits={character.traits} experiences={character.experiences}
       proficiency={character.proficiency.filter(Boolean).length}
       hopeCount={character.hope.filter(Boolean).length}
@@ -1234,6 +1301,7 @@ export default function App() {
         hpFree: character.hpSlots - character.hp.slice(0, character.hpSlots).filter(Boolean).length,
       }}
       ability={rollerAbility} onClearAbility={() => setRollerAbility(null)}
+      onUsed={(request) => { const card = character.inventoryCards.find((other) => other.id === request.cardId); if (card) setAbilityUsed(card, request.name, true); }}
       onApply={({ hope, stress, hp }) => {
         const count = (values: boolean[]) => values.filter(Boolean).length;
         const fill = (values: boolean[], n: number, cap = values.length) => values.map((_, i) => i < Math.max(0, Math.min(cap, n)));
@@ -1244,6 +1312,29 @@ export default function App() {
         });
       }}
       onClose={() => setRollerOpen(false)} />}
+
+    {notice && <div className={'toast ' + notice.tone} role={notice.tone === 'error' ? 'alert' : 'status'} key={notice.key}>
+      <span>{notice.text}</span><button type="button" aria-label="Dismiss" onClick={() => setNotice(null)}>×</button>
+    </div>}
+    {backupDue && !notice && <div className="toast backup" role="status">
+      <span>It has been a while since your last backup. Export your library so your characters are safe.</span>
+      <button type="button" onClick={() => { downloadJson('daggerheart-library.json', store); markExported(); tell('Library exported.'); }}>Export now</button>
+      <button type="button" aria-label="Remind me later" title="Remind me in 3 days" onClick={snoozeBackup}>Later</button>
+    </div>}
+    {restOpen && <RestPanel level={character.level}
+      marked={{ hp: character.hp.slice(0, character.hpSlots).filter(Boolean).length, stress: character.stress.filter(Boolean).length, armor: character.armorMarks.filter(Boolean).length }}
+      onRest={(change, kind) => {
+        const count = (values: boolean[]) => values.filter(Boolean).length;
+        const fill = (values: boolean[], n: number, cap = values.length) => values.map((_, i) => i < Math.max(0, Math.min(cap, n)));
+        update({
+          ...(change.hp ? { hp: fill(character.hp, count(character.hp) + change.hp, character.hpSlots) } : {}),
+          ...(change.stress ? { stress: fill(character.stress, count(character.stress) + change.stress) } : {}),
+          ...(change.armor ? { armorMarks: fill(character.armorMarks, count(character.armorMarks) + change.armor) } : {}),
+          ...(change.hope ? { hope: fill(character.hope, count(character.hope) + change.hope) } : {}),
+          inventoryCards: clearUsed(character.inventoryCards, kind),
+        });
+      }}
+      onClose={() => setRestOpen(false)} />}
 
     {journalOpen && <JournalDrawer characterName={character.name} journal={character.journal}
       onChange={(journal) => update({ journal })} onClose={() => setJournalOpen(false)} />}
@@ -1276,6 +1367,11 @@ export default function App() {
         </header>
 
         <div className="inventory-drawer-tools">
+          {loadoutCount > 0 && <div className={'loadout' + (loadoutCount > 5 ? ' over' : '')} role={loadoutCount > 5 ? 'alert' : undefined}>
+            Domain loadout <strong>{loadoutCount} / 5</strong>
+            {loadoutCount > 5 ? ` · ${loadoutCount - 5} too many: move extras to the vault` : ''}
+            <span>Recall cost in loadout: {loadoutRecall}</span>
+          </div>}
           <nav className="inventory-view-tabs" role="group" aria-label="Inventory sections">
             <button type="button" className={inventoryView === 'inventory' ? 'active' : ''}
               onClick={() => { setInventoryView('inventory'); setEditingCardId(null); }}>
@@ -1566,7 +1662,7 @@ export default function App() {
                         
                       </div>
                     ) : (
-                      <CardFace card={card} onAbility={openAbility} />
+                      <CardFace card={card} onAbility={openAbility} onToggleUsed={setAbilityUsed} />
                     )}
                     {location === 'inventory' && (card.kind === 'weapon' || card.kind === 'armor') && <div className="equip-row">
                       {card.kind === 'weapon' ? (['primary', 'secondary'] as const).map((slot) => {

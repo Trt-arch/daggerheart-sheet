@@ -2,11 +2,13 @@
 /** `onSuccess` costs are only paid when the ability's roll succeeds ("On a success, spend a Hope…"). */
 export type AbilityCost = { kind: 'hope' | 'stress' | 'hp'; n: number; leading: boolean; onSuccess: boolean };
 export type AbilityDamage = { count: number; sides: number; flat: number; note: string; useProficiency: boolean };
+/** How often an ability can be used: once per rest, per long rest, per day or per session. */
+export type AbilityLimit = 'rest' | 'longRest' | 'day' | 'session';
 export type Ability = {
-  name: string; text: string; raw: string; costs: AbilityCost[]; spellcast: boolean; difficulty?: number; damage?: AbilityDamage;
+  name: string; text: string; raw: string; costs: AbilityCost[]; spellcast: boolean; difficulty?: number; damage?: AbilityDamage; limit?: AbilityLimit;
 };
 /** What the roller shows after you click an ability. */
-export type AbilityRequest = Ability & { key: number; card: string };
+export type AbilityRequest = Ability & { key: number; card: string; cardId: string };
 
 const plain = (text: string) => text.replace(/\*\*/g, '').replace(/(^|[\s(])_([^_\n]+)_/g, '$1$2');
 const amount = (word: string) => /^\d+$/.test(word) ? Number(word) : 1;
@@ -29,10 +31,12 @@ export function analyse(name: string, rawText: string): Ability {
   add(/\bspend\s+(a|an|one|\d+)\s+hope\b/gi, 'hope');
   add(/\bmark\s+(a|an|one|\d+)\s+stress\b/gi, 'stress');
   add(/\bmark\s+(a|an|one|\d+)\s+hit\s+points?\b/gi, 'hp');
+  const limit: AbilityLimit | undefined = /once per long rest/i.test(text) ? 'longRest'
+    : /once per (?:short )?rest|once between rests/i.test(text) ? 'rest' : /once per day|once a day/i.test(text) ? 'day' : /once per session/i.test(text) ? 'session' : undefined;
   const spell = /spellcast\s+roll(?:\s*\((\d+)\))?/i.exec(text);
   const dmg = /(\d*)d(\d+)\s*(?:\+\s*(\d+))?\s*(physical|magic|phy|mag)?\s*damage/i.exec(text);
   return {
-    name, text, raw: rawText.trim(), costs, spellcast: !!spell, difficulty: spell?.[1] ? Number(spell[1]) : undefined,
+    name, text, raw: rawText.trim(), limit, costs, spellcast: !!spell, difficulty: spell?.[1] ? Number(spell[1]) : undefined,
     damage: dmg ? {
       count: dmg[1] ? Number(dmg[1]) : 1, sides: Number(dmg[2]), flat: dmg[3] ? Number(dmg[3]) : 0,
       note: dmg[4] ? (/^p/i.test(dmg[4]) ? 'physical' : 'magic') : '', useProficiency: /using your proficiency/i.test(text),
@@ -40,11 +44,33 @@ export function analyse(name: string, rawText: string): Ability {
   };
 }
 
-/** Grimoires list several named spells (_Name:_ text); every other domain card is one ability named after the card. */
-export function abilitiesOf(card: { name: string; kind: string; description: string }): Ability[] {
+type CardLike = {
+  name: string; kind: string; description: string;
+  catalogFeatures?: { name: string; text: string }[]; catalogSections?: { tier: string; features: { name: string; text: string }[] }[];
+};
+
+/**
+ * The usable abilities on a card. Grimoires list several named spells (_Name:_ text); every other domain card is one
+ * ability named after the card; class and subclass cards list their features.
+ */
+export function abilitiesOf(card: CardLike): Ability[] {
+  if (card.kind === 'class' || card.kind === 'subclass') {
+    const features = [...(card.catalogFeatures ?? []), ...(card.catalogSections ?? []).flatMap((section) => section.features)];
+    return features.filter((feature) => feature.name.trim() && feature.text.trim()).map((feature) => analyse(feature.name.trim(), feature.text));
+  }
   if (card.kind !== 'domain' || !card.description.trim()) return [];
   const parts = card.description.split(/\n\s*\n/).map((part) => part.trim()).filter(Boolean);
   const named = parts.map((part) => /^_([^_\n]+?):?_\s*([\s\S]*)$/.exec(part));
   if (named.length > 1 && named.every(Boolean)) return named.map((m) => analyse(m![1].trim(), m![2]));
   return [analyse(card.name, card.description)];
+}
+
+/** After a rest, forget the "used" marks of abilities that come back (every rest: once per rest; long rest: also per long rest and per day). */
+export function clearUsed<T extends CardLike & { usedAbilities?: string[] }>(cards: T[], rest: 'short' | 'long'): T[] {
+  return cards.map((card) => {
+    if (!card.usedAbilities?.length) return card;
+    const back = new Set(abilitiesOf(card).filter((a) => a.limit === 'rest' || (rest === 'long' && (a.limit === 'longRest' || a.limit === 'day'))).map((a) => a.name));
+    const remaining = card.usedAbilities.filter((name) => !back.has(name));
+    return remaining.length === card.usedAbilities.length ? card : { ...card, usedAbilities: remaining };
+  });
 }

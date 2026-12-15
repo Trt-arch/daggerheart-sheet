@@ -118,7 +118,7 @@ export function playRoll(durationMs: number, dice = 2) {
   for (let d = 0; d < Math.min(dice, 6); d++) {
     const pitch = rand(0.9, 1.1);
     // 1. flight: hard bounces that shrink and come faster
-    let when = (0.26 + d * 0.04 + rand(0, 0.03)) * k, gap = 0.2 * k, vol = rand(0.7, 0.9);
+    let when = (0.34 + d * 0.04 + rand(0, 0.03)) * k, gap = 0.2 * k, vol = rand(0.7, 0.9);
     for (let b = 0; b < 5 && gap > 0.03 * k; b++) {
       impact(c, m, t0 + when, vol, pitch);
       when += gap * rand(0.9, 1.1); gap *= 0.6; vol *= rand(0.45, 0.6);

@@ -7,6 +7,8 @@ type Trait = 'Agility' | 'Strength' | 'Finesse' | 'Instinct' | 'Presence' | 'Kno
 const TRAITS: Trait[] = ['Agility', 'Strength', 'Finesse', 'Instinct', 'Presence', 'Knowledge'];
 
 export type RollerProps = {
+  /** Asks the roller to roll a plain trait check (from the dice button on the sheet's trait). */
+  requestedTrait?: { trait: Trait; key: number } | null;
   traits: Record<Trait, string>;
   experiences: { name: string; modifier: string }[];
   proficiency: number;
@@ -16,6 +18,7 @@ export type RollerProps = {
   resources: { hope: number; stressFree: number; hpFree: number };
   ability: AbilityRequest | null;
   onClearAbility: () => void;
+  onUsed: (request: AbilityRequest) => void;
   weapons: { label: string; name: string; damage: string }[];
   onApply: (change: { hope: number; stress: number; hp: number }) => void;
   onClose: () => void;
@@ -98,6 +101,14 @@ export default function DiceRoller(props: RollerProps) {
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
+  const traitRequestKey = props.requestedTrait?.key;
+  useEffect(() => {
+    const request = latest.current.requestedTrait;
+    if (!request) return;
+    latest.current.onClearAbility();
+    setTab('duality'); setResult(null); setDamage(null); setSuccessPay(null); setTrait(request.trait);
+  }, [traitRequestKey]);
+
   const abilityKey = ability?.key;
   useEffect(() => {
     if (!ability) { setUsedNote(''); return; }
@@ -146,6 +157,7 @@ export default function DiceRoller(props: RollerProps) {
       if (need('hope') || need('stress') || need('hp')) props.onApply({ hope: -need('hope'), stress: need('stress'), hp: need('hp') });
     }
     playRoll(reduced ? 250 : 1100, 2);
+    if (ability?.limit) props.onUsed(ability);
     setUseExp(false);
     setResult(null); setSuccessPay(null);
     animate('duality', () => setShown({ hope: roll(12), fear: roll(12), extra: roll(6) }), () => {
@@ -201,6 +213,7 @@ export default function DiceRoller(props: RollerProps) {
     if (!ability || cantPay) return;
     if (need('hope') || need('stress') || need('hp')) props.onApply({ hope: -need('hope'), stress: need('stress'), hp: need('hp') });
     const paid = [need('hope') ? `${need('hope')} Hope` : '', need('stress') ? `${need('stress')} Stress` : '', need('hp') ? `${need('hp')} Hit Point` : ''].filter(Boolean).join(', ');
+    if (ability.limit) props.onUsed(ability);
     setUsedNote(paid ? `Paid ${paid}.` : 'Used.');
     setHistory((h) => [`${ability.name}: used${paid ? ' (' + paid + ')' : ''}`, ...h].slice(0, 3));
   };

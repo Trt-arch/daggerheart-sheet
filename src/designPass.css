@@ -111,3 +111,17 @@ html[data-theme="light"] .inventory-scrim { background: rgba(0, 0, 0, .35); }
 .trait-star:hover { color: #f3d99a; opacity: 1; background: transparent; }
 .trait-star.on { color: #f3d99a; opacity: 1; filter: drop-shadow(0 0 4px #e2c78f88); }
 .trait-star.on svg { fill: #e2c78f; }
+
+/* Trait roll button, notices, loadout bar, rest panel */
+.trait-emblem { position: relative; }
+.trait-roll { position: absolute; right: 2px; bottom: 6px; width: 24px; height: 24px; padding: 3px; border-radius: 6px; border: 1px solid var(--gold, #c9a24b); background: rgba(0,0,0,.35); color: var(--gold, #c9a24b); cursor: pointer; opacity: .55; transition: opacity .15s, transform .15s; }
+.trait-roll svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
+.trait:hover .trait-roll, .trait-roll:focus-visible { opacity: 1; }
+.trait-roll:hover { transform: translateY(-1px) rotate(-8deg); }
+.toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 90; display: flex; gap: 10px; align-items: center; max-width: min(640px, 92vw); padding: 10px 14px; border-radius: 10px; background: #1d1a14; color: #f3e9cf; border: 1px solid var(--gold, #c9a24b); box-shadow: 0 8px 30px rgba(0,0,0,.45); font-size: .92rem; }
+.toast.error { border-color: #d96a5b; }
+.toast button { flex: none; cursor: pointer; border: 1px solid currentColor; background: transparent; color: inherit; border-radius: 6px; padding: 3px 9px; font: inherit; }
+.loadout { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; margin-bottom: 8px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--gold, #c9a24b); font-size: .88rem; }
+.loadout span { margin-left: auto; opacity: .75; }
+.loadout.over { border-color: #d96a5b; background: rgba(217,106,91,.14); }
+.rest-panel .roller-chips button { text-align: left; }

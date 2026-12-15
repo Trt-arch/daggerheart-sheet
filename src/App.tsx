@@ -618,10 +618,10 @@ export default function App() {
                   </div>}
                   {card.kind === 'item' && <Field label="Quantity" type="number" value={card.quantity}
                     onChange={(value) => updateInventoryCard(card.id, { quantity: value })} />}
-                  <Notes label={card.kind === 'ability' ? 'Ability / effect' : card.kind === 'weapon' ? 'Weapon feature / notes' : 'Description'}
+                  <Notes label={card.kind === 'ability' ? 'Ability / effect' : 'Description'}
                     value={card.description} onChange={(value) => updateInventoryCard(card.id, { description: value })} rows={3} />
-                  {card.kind !== 'weapon' && <Field label="Feature / notes" value={card.feature}
-                    onChange={(value) => updateInventoryCard(card.id, { feature: value })} />}
+                  <Field label={card.kind === 'weapon' ? 'Weapon feature' : 'Feature / notes'} value={card.feature}
+                    onChange={(value) => updateInventoryCard(card.id, { feature: value })} />
                   {card.kind === 'weapon' && <label className="inventory-equipped">
                     <input type="checkbox" checked={card.equipped} onChange={(event) => updateInventoryCard(card.id, { equipped: event.target.checked })} />
                     <span>Equipped</span>

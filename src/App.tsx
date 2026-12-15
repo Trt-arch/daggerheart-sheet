@@ -757,7 +757,7 @@ export default function App() {
         onMouseDown={(event) => event.stopPropagation()}>
         <header className="inventory-drawer-header">
           <div>
-            <small>CHARACTER VAULT</small>
+            <small>CARD INVENTORY</small>
             <h2>Inventory & Cards</h2>
             <p>{character.name || 'Unnamed character'} · {character.inventoryCards.length} cards</p>
           </div>
@@ -787,7 +787,7 @@ export default function App() {
             {(['all', 'ability', 'item', 'consumable', 'weapon', 'armor', 'ancestry', 'community', 'domain', 'class', 'subclass', 'transformation'] as const).map((filter) =>
               <button key={filter} type="button" className={inventoryFilter === filter ? 'active' : ''}
                 onClick={() => setInventoryFilter(filter)}>
-                {filter === 'all' ? 'All cards' : filter === 'ability' ? 'Custom abilities' : CATEGORY_LABELS[filter]}
+                {filter === 'all' ? 'All cards' : filter === 'ability' ? 'Abilities' : CATEGORY_LABELS[filter]}
               </button>)}
           </div>}
         </div>

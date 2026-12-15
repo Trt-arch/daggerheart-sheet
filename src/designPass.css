@@ -13,7 +13,6 @@
 
 /* --- Columns: left = core, right = gear; pinned cards span the full width below --- */
 .vitals-anchor { display: flex; flex-direction: column; gap: 11px; }
-.pinned-wide { padding-top: 12px; }
 .columns { align-items: start; }
 
 /* --- Experience: one slim row each --- */
@@ -45,4 +44,3 @@ html[data-theme="light"] img, html[data-theme="light"] video { filter: invert(1)
 html[data-theme="light"] .inventory-scrim { background: rgba(0, 0, 0, .35); }
 @media print { html[data-theme="light"] { filter: none; } }
 .exp-name, .exp-mod { font-size: 13px; }
-.pinned-wide { display: grid; gap: 12px; }

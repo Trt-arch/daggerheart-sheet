@@ -983,6 +983,20 @@ export default function App() {
             <p className="resource-hint">Click a box to fill up to it. Right-click a box for a solid border.</p>
           </Section>
           </div>
+          <Section title="Pinned cards">
+              {pinnedCards.length === 0 ? (
+                <p className="pinned-empty">Pin cards from your inventory (the pin button on a card) to keep them in view here.
+                  {' '}<button type="button" className="pinned-open" onClick={() => setInventoryOpen(true)}>Open inventory</button></p>
+              ) : (
+                <PinnedDeck cards={pinnedCards} grouped={character.pinnedGrouped}
+                  onGroupedChange={(pinnedGrouped) => update({ pinnedGrouped })}
+                  onReorder={(pinnedOrder) => update({ pinnedOrder })}
+                  onUnpin={(card) => updateInventoryCard(card.id, { pinned: false })}
+                  typeLabel={cardTypeLabelFor}
+                  className={(card) => 'inventory-card inventory-card-' + card.kind + (card.catalogId ? ' inventory-card-catalog' : '')}
+                  renderCard={(card) => <CardFace card={card} />} />
+              )}
+            </Section>
           <Section title="Hope">
             <div className="hope-content">
               <div className="hope-marks">
@@ -1034,24 +1048,8 @@ export default function App() {
               </div>
             </div>
           </Section>
+          <Section title="Class feature"><Notes label="Class feature notes" value={character.classFeature} onChange={(v) => update({ classFeature: v })} rows={5} /></Section>
         </div>
-      </div>
-      <div className="pinned-wide">
-        <Section title="Class feature"><Notes label="Class feature notes" value={character.classFeature} onChange={(v) => update({ classFeature: v })} rows={5} /></Section>
-          <Section title="Pinned cards">
-            {pinnedCards.length === 0 ? (
-              <p className="pinned-empty">Pin cards from your inventory (the pin button on a card) to keep them in view here.
-                {' '}<button type="button" className="pinned-open" onClick={() => setInventoryOpen(true)}>Open inventory</button></p>
-            ) : (
-              <PinnedDeck cards={pinnedCards} grouped={character.pinnedGrouped}
-                onGroupedChange={(pinnedGrouped) => update({ pinnedGrouped })}
-                onReorder={(pinnedOrder) => update({ pinnedOrder })}
-                onUnpin={(card) => updateInventoryCard(card.id, { pinned: false })}
-                typeLabel={cardTypeLabelFor}
-                className={(card) => 'inventory-card inventory-card-' + card.kind + (card.catalogId ? ' inventory-card-catalog' : '')}
-                renderCard={(card) => <CardFace card={card} />} />
-            )}
-          </Section>
       </div>
     </div>
 

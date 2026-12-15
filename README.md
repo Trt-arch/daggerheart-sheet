@@ -64,9 +64,13 @@ The catalogue can be browsed without an external API. Its JSON file is part of t
 
 ## Inventory
 
-The main sheet opens a side inventory drawer. Players can create custom Ability, Item, and Weapon cards, or browse the SRD catalogue and add base records to the active character. Added cards are included in character/library JSON backups and remain stored locally.
+The right-side card drawer has four views: **Inventory**, **Card database**, **Vault**, and **Trash**. Cards added from the database are stored on the active character and included in JSON backups.
 
-Older character saves are migrated when loaded: legacy inventory text entries and inventory-weapon rows are converted into cards without deleting the original fields.
+- Use the quill/edit action on an inventory card to change its name, descriptive text, metadata, and mechanical feature text.
+- Move any card, including domain cards, into the Vault to keep it without showing it in the active inventory.
+- Delete moves a card to Trash instead of immediately erasing it. Cards can be restored or permanently deleted from Trash.
+- The former custom Ability, Item, and Weapon creation buttons have been removed. Existing custom cards from older saves are retained and remain editable.
+- Existing character saves are migrated when loaded. Older transformation cards are converted to feature-only cards and their transformation questions are removed; their existing card locations default to Inventory.
 
 ## Attribution and license
 

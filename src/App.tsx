@@ -32,8 +32,9 @@ type BaseCardCatalog = {
   source: { title: string; publisher: string; dataRepository: string; dataDirectory: string; srdUrl: string; license: string; licenseUrl: string; attribution: string };
   entries: BaseCardEntry[];
 };
+type InventoryCardLocation = 'inventory' | 'vault' | 'trash';
 type InventoryCard = {
-  id: string; kind: InventoryCardKind; name: string; subtitle: string; description: string;
+  id: string; kind: InventoryCardKind; location: InventoryCardLocation; name: string; subtitle: string; description;
   feature: string; traitRange: string; damage: string; quantity: string; equipped: boolean;
   catalogId?: string; catalogCategory?: BaseCardCategory; catalogFeatures?: CardFeature[];
   catalogSections?: CardSection[]; catalogDetails?: BaseCardDetail[]; catalogSource?: BaseCardSource;
@@ -75,7 +76,7 @@ function createInventoryCard(kind: InventoryCardKind, overrides: Partial<Invento
     transformation: 'Transformation', armor: 'Armor', consumable: 'Consumable',
   };
   return {
-    id: crypto.randomUUID(), kind, name: defaults[kind], subtitle: '', description: '',
+    id: crypto.randomUUID(), kind, location: 'inventory', name: defaults[kind], subtitle: '', description: '',
     feature: '', traitRange: '', damage: '', quantity: '1', equipped: false, ...overrides,
   };
 }
@@ -118,6 +119,7 @@ function isInventoryCard(value: unknown): value is InventoryCard {
     typeof card.description === 'string' && typeof card.feature === 'string' &&
     typeof card.traitRange === 'string' && typeof card.damage === 'string' &&
     typeof card.quantity === 'string' && typeof card.equipped === 'boolean' &&
+    (card.location === undefined || ['inventory', 'vault', 'trash'].includes(String(card.location))) &&
     (card.catalogFeatures === undefined || (Array.isArray(card.catalogFeatures) && card.catalogFeatures.every((item) =>
       !!item && typeof item.name === 'string' && typeof item.text === 'string'))) &&
     (card.catalogSections === undefined || (Array.isArray(card.catalogSections) && card.catalogSections.every((section) =>
@@ -128,9 +130,25 @@ function isInventoryCard(value: unknown): value is InventoryCard {
     (card.catalogSource === undefined || (!!card.catalogSource && typeof card.catalogSource.book === 'string' && typeof card.catalogSource.page === 'string'));
 }
 
+function transformationFeaturesFromText(value: string): CardFeature[] {
+  const section = value.match(/TRANSFORMATION FEATURES\\*{0,2}\\s*([\\s\\S]*?)(?=\\n\\s*\\*{0,2}TRANSFORMATION QUESTIONS|$)/i)?.[1] ?? '';
+  return [...section.matchAll(/\\*{3}([^*]+):\\*{3}\\s*([\\s\\S]*?)(?=\\n\\s*\\n\\s*\\*{3}[^*]+:\\*{3}|$)/g)]
+    .map((match) => ({ name: match[1].trim(), text: match[2].trim() }))
+    .filter((feature) => feature.name && feature.text);
+}
+
 function migrateInventoryCards(character: Character): InventoryCard[] {
   const existing = Array.isArray(character.inventoryCards)
-    ? character.inventoryCards.filter(isInventoryCard).map((card) => ({ ...card }))
+    ? character.inventoryCards.filter(isInventoryCard).map((card) => ({
+        ...card,
+        location: card.location ?? 'inventory',
+        ...(card.kind === 'transformation' ? {
+          description: '',
+          catalogFeatures: card.catalogFeatures?.length
+            ? card.catalogFeatures
+            : transformationFeaturesFromText(card.description),
+        } : {}),
+      }))
     : [];
   const existingNames = new Set(existing.map((card) => card.name.trim().toLowerCase()));
   const items = (character.inventory ?? [])
@@ -374,7 +392,8 @@ export default function App() {
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'error'>('saved');
   const [tab, setTab] = useState<'core' | 'gear'>('core');
   const [inventoryOpen, setInventoryOpen] = useState(false);
-  const [inventoryView, setInventoryView] = useState<'inventory' | 'catalog'>('inventory');
+  const [inventoryView, setInventoryView] = useState<'inventory' | 'catalog' | 'vault' | 'trash'>('inventory');
+  const [editingCardId, setEditingCardId] = useState<string | null>(null);
   const [inventoryFilter, setInventoryFilter] = useState<'all' | InventoryCardKind>('all');
   const [catalogFilter, setCatalogFilter] = useState<'all' | BaseCardCategory>('all');
   const [catalogSort, setCatalogSort] = useState<'level-asc' | 'level-desc' | 'name-asc' | 'name-desc'>('level-asc');
@@ -384,6 +403,14 @@ export default function App() {
   const [catalogError, setCatalogError] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
   const character = useMemo(() => store.characters.find((item) => item.id === store.activeId) ?? store.characters[0], [store]);
+  const inventoryCounts = useMemo(() => ({
+    inventory: character.inventoryCards.filter((card) => (card.location ?? 'inventory') === 'inventory').length,
+    vault: character.inventoryCards.filter((card) => card.location === 'vault').length,
+    trash: character.inventoryCards.filter((card) => card.location === 'trash').length,
+  }), [character.inventoryCards]);
+  const visibleInventoryCards = character.inventoryCards.filter((card) =>
+    (card.location ?? 'inventory') === inventoryView &&
+    (inventoryFilter === 'all' || card.kind === inventoryFilter));
   const visibleCatalogEntries = useMemo(() => {
     if (!catalogData) return [];
     const query = catalogSearch.trim().toLowerCase();
@@ -455,18 +482,36 @@ export default function App() {
   const toggleTraitMark = (trait: Trait) => update({ traitMarks: { ...character.traitMarks, [trait]: !character.traitMarks[trait] } });
   const updateWeapon = (key: 'primaryWeapon' | 'secondaryWeapon', value: Weapon) =>
     update(key === 'primaryWeapon' ? { primaryWeapon: value } : { secondaryWeapon: value });
-  const addInventoryCard = (kind: InventoryCardKind) => {
-    update({ inventoryCards: [...character.inventoryCards, createInventoryCard(kind)] });
-    setInventoryFilter(kind);
-  };
   const addBaseCardToInventory = (entry: BaseCardEntry) => {
     if (character.inventoryCards.some((card) => card.catalogId === entry.id)) return;
     update({ inventoryCards: [...character.inventoryCards, inventoryCardFromBase(entry)] });
   };
   const updateInventoryCard = (id: string, patch: Partial<InventoryCard>) =>
     update({ inventoryCards: character.inventoryCards.map((card) => card.id === id ? { ...card, ...patch } : card) });
-  const deleteInventoryCard = (id: string) =>
-    update({ inventoryCards: character.inventoryCards.filter((card) => card.id !== id) });
+  const moveInventoryCard = (id: string, location: InventoryCardLocation) => {
+    update({ inventoryCards: character.inventoryCards.map((card) => card.id === id ? { ...card, location } : card) });
+    setEditingCardId(null);
+  };
+  const restoreInventoryCard = (id: string) => moveInventoryCard(id, 'inventory');
+  const permanentlyDeleteInventoryCard = (id: string) => {
+    const card = character.inventoryCards.find((item) => item.id === id);
+    if (!card || !window.confirm(`Permanently delete “${card.name}”? This cannot be undone.`)) return;
+    update({ inventoryCards: character.inventoryCards.filter((item) => item.id !== id) });
+  };
+  const updateCatalogFeature = (card: InventoryCard, index: number, patch: Partial<CardFeature>) => {
+    const features = [...(card.catalogFeatures ?? [])];
+    features[index] = { ...features[index], ...patch };
+    updateInventoryCard(card.id, { catalogFeatures: features });
+  };
+  const updateCatalogSectionFeature = (card: InventoryCard, sectionIndex: number, featureIndex: number, patch: Partial<CardFeature>) => {
+    const sections = [...(card.catalogSections ?? [])];
+    const section = sections[sectionIndex];
+    if (!section) return;
+    const features = [...section.features];
+    features[featureIndex] = { ...features[featureIndex], ...patch };
+    sections[sectionIndex] = { ...section, features };
+    updateInventoryCard(card.id, { catalogSections: sections });
+  };
 
   const addCharacter = () => {
     const next = newCharacter(`Character ${store.characters.length + 1}`);

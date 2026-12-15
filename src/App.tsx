@@ -941,7 +941,7 @@ export default function App() {
                         {location === 'inventory' && <>
                           <button type="button" className="inventory-card-action edit" aria-label={'Edit ' + card.name} title="Edit card"
                             onClick={() => setEditingCardId(editingCardId === card.id ? null : card.id)}>
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16.8-.9 4.1 4.1-.9L19.4 7.8a2.5 2.5 0 0 0-3.5-3.5L4 16.8Z" /><path d="m14.8 5.4 3.6 3.6M4 17l3.5 3.5" /></svg>
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 3.8c-3.7-3.7-10.1.2-12.2 4.1C6 12.1 4.5 17.2 3 21c3.8-1.5 8.9-3 13.1-5 3.9-2.1 7.8-8.5 4.1-12.2Z" /><path d="M3 21c4.2-4.2 8.8-7.9 14.4-11.2M9.5 14.5l-1-3M13 12l-1-3" /></svg>
                           </button>
                           <button type="button" className="inventory-card-action vault" aria-label={'Move ' + card.name + ' to vault'} title="Move to vault"
                             onClick={() => moveInventoryCard(card.id, 'vault')}>

@@ -501,3 +501,284 @@ input[type="number"]::-webkit-outer-spin-button {
   }
   .hp-capacity-control select { min-height: 28px; }
 }
+
+
+/* Center section captions between matching divider rules. */
+.panel h2 {
+  justify-content: center;
+  text-align: center;
+  white-space: nowrap;
+}
+.panel h2::before,
+.panel h2::after {
+  content: "";
+  height: 1px;
+  flex: 1 1 0;
+  min-width: 12px;
+  background: linear-gradient(90deg, transparent, #806d4d88);
+}
+.panel h2::after {
+  background: linear-gradient(90deg, #806d4d88, transparent);
+}
+
+/* Overview row: Evasion + Armor + Armor marks, with Traits beside them. */
+.character-overview {
+  display: grid;
+  grid-template-columns: minmax(190px, .58fr) minmax(0, 1.42fr);
+  align-items: stretch;
+  gap: 10px;
+  margin: 12px 0;
+}
+.overview-defenses {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 9px 7px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+.overview-defenses .defenses {
+  width: 100%;
+  grid-template-columns: 56px 56px minmax(65px, 1fr);
+  gap: 5px;
+  align-items: center;
+  padding: 0;
+}
+.overview-defenses .stat-art {
+  width: 55px;
+  height: 58px;
+}
+.overview-defenses .stat-art input {
+  width: 31px;
+  min-height: 24px;
+  font-size: 14px;
+}
+.overview-defenses .stat-ribbon {
+  min-width: 54px;
+  padding: 4px 5px;
+  font-size: 7px;
+}
+.overview-defenses .track-wrap-shields {
+  min-width: 0;
+  margin: 0;
+  gap: 4px;
+}
+.overview-defenses .track-wrap-shields .track-title {
+  justify-content: center;
+}
+.overview-defenses .track-wrap-shields .track-title span {
+  color: #d9dce1;
+  font-size: 7px;
+  letter-spacing: .06em;
+  text-align: center;
+}
+.overview-defenses .track-shield {
+  grid-template-columns: repeat(3, 17px);
+  grid-template-rows: repeat(4, 20px);
+  gap: 1px 2px;
+}
+.overview-defenses .track-shield button,
+.overview-defenses .track-shield button svg {
+  width: 17px;
+  height: 20px;
+}
+.character-overview > .panel {
+  min-width: 0;
+  margin: 0;
+}
+
+/* PDF-inspired trait banners, circular checks, shield-shaped modifier fields. */
+.traits {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 5px;
+}
+.trait {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 2px;
+  padding: 3px 1px 1px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  text-align: center;
+}
+.trait-banner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 25px;
+  padding: 4px 14px 4px 6px;
+  color: #fff;
+  background: #41464e;
+  clip-path: polygon(0 0, 91% 0, 100% 50%, 91% 100%, 0 100%, 4% 50%);
+  text-align: left;
+}
+.trait-banner > span {
+  overflow: hidden;
+  color: #fff;
+  font-size: clamp(7px, .85vw, 11px);
+  line-height: 1;
+  letter-spacing: .015em;
+  font-weight: 900;
+  text-overflow: clip;
+  white-space: nowrap;
+}
+.trait-check {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  right: -2px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  transform: translateY(-50%);
+  border: 2px solid #9ea5b1;
+  border-radius: 50%;
+  background: #171a20;
+}
+.trait-check:hover { border-color: var(--gold-bright); background: #272b32; }
+.trait-check svg {
+  display: block;
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: #cbd0d8;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.trait-check.checked {
+  border-color: var(--gold-bright);
+  background: #8d754e;
+}
+.trait-check.checked svg { stroke: #fff8e9; }
+.trait-emblem {
+  position: relative;
+  width: min(100%, 74px);
+  height: 64px;
+  margin-top: -1px;
+}
+.trait-emblem svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: #aeb4bd;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.trait-emblem .trait-emblem-inner {
+  stroke: #626b77;
+  stroke-width: 1;
+}
+.trait-emblem input {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  width: 66%;
+  min-height: 27px;
+  padding: 2px 3px;
+  transform: translateX(-50%);
+  border: 1px solid #505965;
+  border-radius: 4px;
+  color: var(--gold-bright);
+  background: #171b21;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 800;
+}
+.trait-moves {
+  display: grid;
+  gap: 1px;
+  min-height: 33px;
+  margin-top: -1px;
+  color: var(--muted);
+  font-size: 7px;
+  line-height: 1.2;
+}
+.trait-moves span { color: inherit; font-weight: 500; }
+
+/* Twelve Health/Stress cells share the available width: no wrapping and no scrollbar. */
+.resource-track-row {
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr);
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-width: 0;
+  margin: 9px 0;
+  padding: 2px 1px;
+  overflow: hidden;
+}
+.resource-track-cells {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  gap: 4px;
+}
+.resource-cell {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  height: 29px;
+  min-height: 29px;
+  padding: 0;
+  border: 2px dashed #aeb4bd;
+  border-radius: 5px;
+}
+.resource-cell.dotted-outline { border-style: dashed; }
+.resource-cell.solid-outline { border-style: solid; }
+
+/* Responsive overview keeps the defensive symbols and tracker usable beside Traits. */
+@media (max-width: 760px) {
+  .character-overview {
+    grid-template-columns: minmax(178px, .58fr) minmax(0, 1.42fr);
+    gap: 7px;
+  }
+  .overview-defenses { padding: 7px 4px; }
+  .overview-defenses .defenses { grid-template-columns: 48px 48px minmax(55px, 1fr); gap: 3px; }
+  .overview-defenses .stat-art { width: 47px; height: 51px; }
+  .overview-defenses .stat-art input { width: 27px; min-height: 22px; font-size: 12px; }
+  .overview-defenses .stat-ribbon { min-width: 46px; font-size: 6px; }
+  .overview-defenses .track-shield { grid-template-columns: repeat(3, 15px); grid-template-rows: repeat(4, 18px); gap: 1px; }
+  .overview-defenses .track-shield button,
+  .overview-defenses .track-shield button svg { width: 15px; height: 18px; }
+  .traits { gap: 3px; }
+  .trait-banner { min-height: 22px; padding-left: 4px; padding-right: 11px; }
+  .trait-banner > span { font-size: 6.5px; }
+  .trait-check { width: 20px; height: 20px; min-width: 20px; min-height: 20px; }
+  .trait-check svg { width: 16px; height: 16px; }
+  .trait-emblem { height: 55px; }
+  .trait-emblem input { top: 10px; min-height: 23px; font-size: 12px; }
+  .trait-moves { font-size: 6px; min-height: 29px; }
+  .resource-track-row { grid-template-columns: 68px minmax(0, 1fr); gap: 5px; }
+  .resource-track-cells { gap: 3px; }
+  .resource-cell { height: 25px; min-height: 25px; border-width: 1.5px; }
+}
+@media (max-width: 560px) {
+  .character-overview { grid-template-columns: 1fr; }
+  .overview-defenses .defenses { grid-template-columns: 64px 64px minmax(80px, 1fr); gap: 8px; }
+  .overview-defenses .stat-art { width: 60px; height: 62px; }
+  .overview-defenses .stat-ribbon { min-width: 58px; font-size: 7px; }
+  .overview-defenses .track-shield { grid-template-columns: repeat(3, 18px); grid-template-rows: repeat(4, 21px); gap: 1px 3px; }
+  .overview-defenses .track-shield button,
+  .overview-defenses .track-shield button svg { width: 18px; height: 21px; }
+  .traits { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .trait-banner > span { font-size: 9px; }
+  .trait-check { width: 23px; height: 23px; min-width: 23px; min-height: 23px; }
+  .trait-emblem { width: 74px; height: 64px; }
+  .trait-emblem input { top: 12px; min-height: 27px; font-size: 15px; }
+  .trait-moves { font-size: 7px; min-height: 33px; }
+  .resource-track-row { grid-template-columns: 60px minmax(0, 1fr); gap: 4px; }
+  .resource-track-cells { gap: 2px; }
+  .resource-cell { height: 21px; min-height: 21px; border-radius: 3px; border-width: 1px; }
+}

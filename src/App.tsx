@@ -2,11 +2,13 @@ import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from '
 import './styles.css';
 import './characterMenu.css';
 import LevelUpDrawer from './LevelUpDrawer';
+import ConfirmButton from './ConfirmButton';
 import JournalDrawer from './JournalDrawer';
 import { BagIcon, ChestIcon, CoinsIcon } from './GoldIcons';
 import { emptyJournal, normalizeJournal, type Journal } from './journal';
 import './pinnedCards.css';
 import './badges.css';
+import './confirmButton.css';
 import { emptyLevelUpProgress, normalizeLevelUpProgress, type LevelUpProgress } from './levelUp';
 
 type Trait = 'Agility' | 'Strength' | 'Finesse' | 'Instinct' | 'Presence' | 'Knowledge';
@@ -703,9 +705,10 @@ export default function App() {
   const restoreInventoryCard = (id: string) => moveInventoryCard(id, 'inventory');
   const permanentlyDeleteInventoryCard = (id: string) => {
     const card = character.inventoryCards.find((item) => item.id === id);
-    if (!card || !window.confirm(`Permanently delete “${card.name}”? This cannot be undone.`)) return;
+    if (!card) return;
     update({ inventoryCards: character.inventoryCards.filter((item) => item.id !== id) });
   };
+  const emptyTrash = () => update({ inventoryCards: character.inventoryCards.filter((card) => card.location !== 'trash') });
   const updateCatalogFeature = (card: InventoryCard, index: number, patch: Partial<CardFeature>) => {
     const features = [...(card.catalogFeatures ?? [])];
     features[index] = { ...features[index], ...patch };
@@ -730,8 +733,7 @@ export default function App() {
     setStore((current) => ({ ...current, activeId: copy.id, characters: [...current.characters, copy] }));
   };
   const deleteCharacter = () => {
-    if (store.characters.length === 1) { window.alert('Keep at least one character.'); return; }
-    if (!window.confirm(`Delete ${character.name} from this browser?`)) return;
+    if (store.characters.length === 1) return;
     const remaining = store.characters.filter((item) => item.id !== character.id);
     setStore({ ...store, characters: remaining, activeId: remaining[0].id });
   };
@@ -795,12 +797,14 @@ export default function App() {
               <span className="custom-card-menu-symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2" /><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2" /></svg></span>
               <span>Duplicate</span>
             </button>
-            <button type="button" role="menuitem" className="danger" disabled={store.characters.length < 2}
+            <ConfirmButton role="menuitem" className="danger" disabled={store.characters.length < 2}
               title={store.characters.length < 2 ? 'Keep at least one character' : undefined}
-              onClick={() => { setCharacterMenuOpen(false); deleteCharacter(); }}>
+              armedLabel={`Click again to delete ${character.name || 'character'}`}
+              armedContent={<><span className="custom-card-menu-symbol danger"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3" /></svg></span><span>Click again to delete</span></>}
+              onConfirm={() => { setCharacterMenuOpen(false); deleteCharacter(); }}>
               <span className="custom-card-menu-symbol danger"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3" /></svg></span>
               <span>Delete character</span>
-            </button>
+            </ConfirmButton>
           </div>}
         </div>
         <button onClick={() => downloadJson(`${safeFilename(character.name)}.json`, { format: 'daggerheart-character', version: 1, character })}>Export character</button>
@@ -1164,6 +1168,14 @@ export default function App() {
                 <h3>{inventoryView === 'vault' ? 'Card vault' : inventoryView === 'trash' ? 'Trash' : 'My inventory'}</h3>
                 <p>{visibleInventoryCards.length} {visibleInventoryCards.length === 1 ? 'card' : 'cards'} shown</p>
               </div>
+              {inventoryView === 'trash' && visibleInventoryCards.length > 0 && (
+                <ConfirmButton className="trash-delete-all" armedLabel={`Click again to delete ${visibleInventoryCards.length === 1 ? 'it' : `all ${visibleInventoryCards.length}`}`}
+                  armedContent={<><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3" /></svg><span>{`Click again to delete ${visibleInventoryCards.length === 1 ? 'it' : `all ${visibleInventoryCards.length}`}`}</span></>}
+                  onConfirm={emptyTrash}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3" /></svg>
+                  <span>Delete all</span>
+                </ConfirmButton>
+              )}
             </div>
             {visibleInventoryCards.length === 0 ? (
               <div className="inventory-empty">
@@ -1221,10 +1233,10 @@ export default function App() {
                             onClick={() => restoreInventoryCard(card.id)}>
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5" /></svg>
                           </button>
-                          <button type="button" className="inventory-card-action delete-permanent" aria-label={'Permanently delete ' + card.name} title="Delete permanently"
-                            onClick={() => permanentlyDeleteInventoryCard(card.id)}>
+                          <ConfirmButton className="inventory-card-action delete-permanent" aria-label={'Permanently delete ' + card.name} title="Delete permanently"
+                            armedLabel="Click again to delete" onConfirm={() => permanentlyDeleteInventoryCard(card.id)}>
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3" /></svg>
-                          </button>
+                          </ConfirmButton>
                         </>}
                       </div>
                     </div>

@@ -3,6 +3,7 @@ import {
   JOURNAL_LIMITS, SECTION_COLORS, countWords, createPage, createSection, htmlToText, sanitizeHtml,
   type Journal, type JournalPage, type JournalSection,
 } from './journal';
+import ConfirmButton from './ConfirmButton';
 import './journalDrawer.css';
 
 type Props = {
@@ -92,7 +93,6 @@ export default function JournalDrawer({ characterName, journal, onChange, onClos
   };
   const deleteSection = () => {
     if (journal.sections.length <= 1) return;
-    if (section.pages.length && !window.confirm(`Delete the section “${section.name}” and its ${section.pages.length} page${section.pages.length === 1 ? '' : 's'}? This cannot be undone.`)) return;
     const index = journal.sections.findIndex((item) => item.id === section.id);
     const sections = journal.sections.filter((item) => item.id !== section.id);
     onChange({ sections, activeSectionId: sections[Math.max(0, index - 1)].id, activePageId: null });
@@ -119,8 +119,6 @@ export default function JournalDrawer({ characterName, journal, onChange, onClos
         : item)),
     });
   const deletePage = (target: JournalPage) => {
-    const label = target.title.trim() || 'Untitled page';
-    if (!window.confirm(`Delete the page “${label}”? This cannot be undone.`)) return;
     const pages = section.pages.filter((entry) => entry.id !== target.id);
     onChange({
       ...journal,
@@ -194,11 +192,13 @@ export default function JournalDrawer({ characterName, journal, onChange, onClos
                     onClick={() => patchSection(section.id, { color })} />
                 ))}
               </div>
-              <button type="button" role="menuitem" className="danger" disabled={journal.sections.length <= 1}
-                title={journal.sections.length <= 1 ? 'Keep at least one section' : undefined} onClick={deleteSection}>
+              <ConfirmButton role="menuitem" className="danger" disabled={journal.sections.length <= 1}
+                title={journal.sections.length <= 1 ? 'Keep at least one section' : undefined} onConfirm={deleteSection}
+                armedLabel={section.pages.length ? `Click again to delete section and ${section.pages.length} ${section.pages.length === 1 ? 'note' : 'notes'}` : 'Click again to delete section'}
+                armedContent={<><span className="custom-card-menu-symbol danger"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3" /></svg></span><span>{section.pages.length ? `Click again: delete + ${section.pages.length} ${section.pages.length === 1 ? 'note' : 'notes'}` : 'Click again to delete'}</span></>}>
                 <span className="custom-card-menu-symbol danger"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3" /></svg></span>
                 <span>Delete section</span>
-              </button>
+              </ConfirmButton>
             </div>}
           </div>
         </div>
@@ -333,9 +333,9 @@ function PageEditor({ page, fresh, onTitle, onSummary, onBody, onDelete, onClose
         <input ref={titleRef} className="jr-title" value={page.title} maxLength={JOURNAL_LIMITS.title}
           placeholder="Untitled page" aria-label="Page title" onChange={(event) => onTitle(event.target.value)}
           onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); summaryRef.current?.focus(); } }} />
-        <button type="button" className="jr-delete" onClick={onDelete} title="Delete page" aria-label="Delete page">
+        <ConfirmButton className="jr-delete" onConfirm={onDelete} title="Delete note" aria-label="Delete note" armedLabel="Click again to delete">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3" /></svg>
-        </button>
+        </ConfirmButton>
       </div>
       <div className="jr-summary-row">
         <input ref={summaryRef} className="jr-summary" value={page.summary} maxLength={JOURNAL_LIMITS.summary}

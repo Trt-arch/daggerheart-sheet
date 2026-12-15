@@ -23,6 +23,7 @@ export default function JournalDrawer({ characterName, journal, onChange, onClos
   const [menuOpen, setMenuOpen] = useState(false);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [freshPageId, setFreshPageId] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
   const toolsRef = useRef<HTMLDivElement>(null);
   const cancelRename = useRef(false);
@@ -32,8 +33,8 @@ export default function JournalDrawer({ characterName, journal, onChange, onClos
   const totalPages = journal.sections.reduce((total, item) => total + item.pages.length, 0);
 
   // Latest values for the long-lived key listener below, so it never re-subscribes (and never steals focus).
-  const latest = useRef({ onClose, menuOpen, renamingId });
-  latest.current = { onClose, menuOpen, renamingId };
+  const latest = useRef({ onClose, menuOpen, renamingId, editing });
+  latest.current = { onClose, menuOpen, renamingId, editing };
 
   useEffect(() => {
     const previousFocus = document.activeElement as HTMLElement | null;
@@ -42,6 +43,7 @@ export default function JournalDrawer({ characterName, journal, onChange, onClos
       if (event.key !== 'Escape') return;
       if (latest.current.renamingId) return;
       if (latest.current.menuOpen) setMenuOpen(false);
+      else if (latest.current.editing) setEditing(false);
       else latest.current.onClose();
     };
     window.addEventListener('keydown', onKeyDown);
@@ -79,6 +81,7 @@ export default function JournalDrawer({ characterName, journal, onChange, onClos
     const next = createSection(journal.sections.length);
     onChange({ ...journal, sections: [...journal.sections, next], activeSectionId: next.id, activePageId: null });
     setSearch('');
+    setEditing(false);
     setRenamingId(next.id);
   };
   const finishRename = (target: JournalSection, value: string) => {
@@ -106,6 +109,7 @@ export default function JournalDrawer({ characterName, journal, onChange, onClos
     });
     setSearch('');
     setFreshPageId(next.id);
+    setEditing(true);
   };
   const patchPage = (id: string, patch: Partial<Pick<JournalPage, 'title' | 'body'>>) =>
     onChange({
@@ -117,13 +121,13 @@ export default function JournalDrawer({ characterName, journal, onChange, onClos
   const deletePage = (target: JournalPage) => {
     const label = target.title.trim() || 'Untitled page';
     if (!window.confirm(`Delete the page “${label}”? This cannot be undone.`)) return;
-    const index = section.pages.findIndex((entry) => entry.id === target.id);
     const pages = section.pages.filter((entry) => entry.id !== target.id);
     onChange({
       ...journal,
       sections: journal.sections.map((item) => (item.id === section.id ? { ...item, pages } : item)),
-      activePageId: pages[Math.min(index, pages.length - 1)]?.id ?? null,
+      activePageId: null,
     });
+    setEditing(false);
   };
 
   const listing = query
@@ -159,8 +163,8 @@ export default function JournalDrawer({ characterName, journal, onChange, onClos
                       }} />
                   ) : (
                     <button type="button" role="tab" aria-selected={active} className="jr-tab-label"
-                      onClick={() => { setSearch(''); select(item.id, null); setMenuOpen(false); }}
-                      onDoubleClick={() => { select(item.id, null); setRenamingId(item.id); }}
+                      onClick={() => { setSearch(''); select(item.id, null); setMenuOpen(false); setEditing(false); }}
+                      onDoubleClick={() => { select(item.id, null); setEditing(false); setRenamingId(item.id); }}
                       title="Double-click to rename">
                       {item.name}<small>{item.pages.length}</small>
                     </button>
@@ -200,54 +204,56 @@ export default function JournalDrawer({ characterName, journal, onChange, onClos
         </div>
 
         <div className={`jr-main jr-color-${section.color}`}>
-          <aside className="jr-pages" aria-label="Pages">
-            <div className="jr-pages-head">
-              <input type="search" className="jr-search" placeholder="Search all notes…" value={search}
-                aria-label="Search all notes" onChange={(event) => setSearch(event.target.value)} />
-              {!query && <button type="button" className="primary jr-add-page" onClick={addPage}
-                disabled={section.pages.length >= JOURNAL_LIMITS.pages}>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>Add page
-              </button>}
-            </div>
-            {query && <p className="jr-result-count">{results.length} {results.length === 1 ? 'match' : 'matches'} across all sections</p>}
-            <ul className="jr-page-list">
-              {listing.map(({ owner, entry }) => {
-                const active = page?.id === entry.id && owner.id === section.id;
-                const preview = htmlToText(entry.body).slice(0, 90);
-                return (
-                  <li key={entry.id}>
-                    <button type="button" className={`jr-page${active ? ' active' : ''}`} aria-current={active ? 'page' : undefined}
-                      onClick={() => select(owner.id, entry.id)}>
-                      <strong>{entry.title.trim() || 'Untitled page'}</strong>
-                      <span className="jr-page-preview">{preview || 'No content yet'}</span>
-                      <small>
-                        {query && <><i className={`jr-dot jr-color-${owner.color}`} />{owner.name} · </>}
-                        {shortDate(entry.updatedAt)}
-                      </small>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-            {!listing.length && <p className="jr-list-empty">
-              {query ? 'Nothing matches your search.' : 'No pages in this section yet.'}
-            </p>}
-          </aside>
-
-          <section className="jr-editor" aria-label="Page">
-            {page ? (
+          {editing && page ? (
+            <section className="jr-editor" aria-label="Page">
               <PageEditor key={page.id} page={page} fresh={freshPageId === page.id}
                 onTitle={(title) => patchPage(page.id, { title })} onBody={(body) => patchPage(page.id, { body })}
-                onDelete={() => deletePage(page)} />
-            ) : (
-              <div className="jr-editor-empty">
-                <div className="jr-empty-mark">✎</div>
-                <h3>{section.pages.length ? 'Pick a page' : `Start “${section.name}”`}</h3>
-                <p>Sessions, NPCs, clues, loot, a running to-do list: sections keep them apart, pages keep them tidy.</p>
-                {!section.pages.length && <button type="button" className="primary" onClick={addPage}>Add the first page</button>}
+                onDelete={() => deletePage(page)} onClose={() => setEditing(false)} />
+            </section>
+          ) : (
+            <section className="jr-cards-view" aria-label="Notes">
+              <div className="jr-cards-head">
+                <input type="search" className="jr-search" placeholder="Search all notes…" value={search}
+                  aria-label="Search all notes" onChange={(event) => setSearch(event.target.value)} />
+                {!query && <button type="button" className="primary jr-add-page" onClick={addPage}
+                  disabled={section.pages.length >= JOURNAL_LIMITS.pages}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>New note
+                </button>}
               </div>
-            )}
-          </section>
+              {query && <p className="jr-result-count">{results.length} {results.length === 1 ? 'match' : 'matches'} across all sections</p>}
+              <ul className="jr-cards">
+                {listing.map(({ owner, entry }) => {
+                  const words = countWords(htmlToText(entry.body));
+                  return (
+                    <li key={entry.id}>
+                      <button type="button" className={`jr-card jr-color-${owner.color}`}
+                        onClick={() => { select(owner.id, entry.id); setEditing(true); }}>
+                        <span className="jr-card-fold" aria-hidden="true" />
+                        <strong>{entry.title.trim() || 'Untitled note'}</strong>
+                        <small className="jr-card-meta">
+                          {query && <span className="jr-card-section"><i className="jr-dot" />{owner.name}</span>}
+                          <span>{shortDate(entry.updatedAt)}</span>
+                          <span>{words} {words === 1 ? 'word' : 'words'}</span>
+                        </small>
+                      </button>
+                    </li>
+                  );
+                })}
+                {!query && section.pages.length > 0 && <li>
+                  <button type="button" className="jr-card jr-card-new" onClick={addPage}
+                    disabled={section.pages.length >= JOURNAL_LIMITS.pages}>
+                    <span aria-hidden="true">+</span>New note
+                  </button>
+                </li>}
+              </ul>
+              {!listing.length && <div className="jr-editor-empty">
+                <div className="jr-empty-mark">✎</div>
+                <h3>{query ? 'Nothing matches' : `Start “${section.name}”`}</h3>
+                <p>{query ? 'Try another word, or clear the search.' : 'Sessions, NPCs, clues, loot, a running to-do list: sections keep them apart, notes keep them tidy.'}</p>
+                {!query && <button type="button" className="primary" onClick={addPage}>Add the first note</button>}
+              </div>}
+            </section>
+          )}
         </div>
       </aside>
     </div>
@@ -258,8 +264,8 @@ type Formats = { bold: boolean; italic: boolean; underline: boolean; strike: boo
 const NO_FORMATS: Formats = { bold: false, italic: false, underline: false, strike: false, ul: false, ol: false, h2: false, h3: false };
 const bodyIsEmpty = (html: string) => htmlToText(html) === '' && !/<li[\s>]/i.test(html);
 
-function PageEditor({ page, fresh, onTitle, onBody, onDelete }: {
-  page: JournalPage; fresh: boolean; onTitle: (title: string) => void; onBody: (body: string) => void; onDelete: () => void;
+function PageEditor({ page, fresh, onTitle, onBody, onDelete, onClose }: {
+  page: JournalPage; fresh: boolean; onTitle: (title: string) => void; onBody: (body: string) => void; onDelete: () => void; onClose: () => void;
 }) {
   const bodyRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLInputElement>(null);
@@ -313,6 +319,14 @@ function PageEditor({ page, fresh, onTitle, onBody, onDelete }: {
 
   return (
     <div className="jr-page-editor">
+      <div className="jr-editor-bar">
+        <button type="button" className="jr-back" onClick={onClose} title="Close note (Esc)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>All notes
+        </button>
+        <button type="button" className="jr-close-note" onClick={onClose} aria-label="Close note" title="Close note (Esc)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>Close
+        </button>
+      </div>
       <div className="jr-title-row">
         <input ref={titleRef} className="jr-title" value={page.title} maxLength={JOURNAL_LIMITS.title}
           placeholder="Untitled page" aria-label="Page title" onChange={(event) => onTitle(event.target.value)}

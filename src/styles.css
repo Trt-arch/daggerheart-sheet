@@ -375,24 +375,24 @@ footer { display: flex; justify-content: space-between; gap: 12px; padding: 12px
 }
 
 
-/* Character-sheet resource boxes: wide rectangles, no repeated numeric counters. */
+/* Health and Stress: exactly one horizontal row of official-sheet-style boxes. */
 .resource-track-row {
   display: grid;
-  grid-template-columns: 112px minmax(0, 1fr);
+  grid-template-columns: 88px max-content;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   width: 100%;
   min-width: 0;
   margin: 9px 0;
   padding: 2px 1px;
   overflow-x: auto;
+  overflow-y: hidden;
   scrollbar-width: thin;
   scrollbar-color: #626975 transparent;
 }
 .resource-track-label {
   display: flex;
   align-items: center;
-  gap: 7px;
   min-width: 0;
 }
 .resource-track-label > span {
@@ -401,34 +401,25 @@ footer { display: flex; justify-content: space-between; gap: 12px; padding: 12px
   line-height: 1;
   letter-spacing: .08em;
   font-weight: 850;
-}
-.resource-track-capacity {
-  width: 42px;
-  min-height: 27px;
-  padding: 2px 4px;
-  border: 1px solid #686f79;
-  border-radius: 4px;
-  color: #f0ede7;
-  background: #171b21;
-  text-align: center;
-  font-size: 12px;
-  font-weight: 750;
+  white-space: nowrap;
 }
 .resource-track-cells {
   display: grid;
+  grid-auto-flow: column;
+  grid-auto-rows: 30px;
   align-items: center;
-  flex: initial;
-  min-width: max-content;
-  gap: 6px;
+  width: max-content;
+  min-width: 0;
+  gap: 5px;
 }
 .resource-cell {
   display: block;
-  width: 100%;
-  height: 31px;
-  min-width: 28px;
-  min-height: 31px;
+  width: var(--resource-cell-width, 43px);
+  height: 30px;
+  min-width: var(--resource-cell-width, 43px);
+  min-height: 30px;
   padding: 0;
-  border: 2px dotted #aeb4bd;
+  border: 2px dashed #aeb4bd;
   border-radius: 5px;
   background: transparent;
   cursor: pointer;
@@ -443,6 +434,39 @@ footer { display: flex; justify-content: space-between; gap: 12px; padding: 12px
 }
 .resource-cell.marked.solid-outline { border-style: solid; }
 
+/* Keep the HP capacity setting separate from the Health label and boxes. */
+.character-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.hp-capacity-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+}
+.hp-capacity-control > span {
+  font-size: 9px;
+  line-height: 1;
+  font-weight: 800;
+  letter-spacing: .1em;
+}
+.hp-capacity-control select {
+  width: 48px;
+  min-height: 32px;
+  padding: 3px 5px;
+  border: 1px solid #5b626c;
+  border-radius: 5px;
+  color: #eeeae1;
+  background: #1b1f26;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 750;
+}
+
 /* Native number inputs use a clean field without browser increment/decrement steppers. */
 input[type="number"] {
   appearance: textfield;
@@ -456,29 +480,24 @@ input[type="number"]::-webkit-outer-spin-button {
 
 @media (max-width: 760px) {
   .resource-track-row {
-    grid-template-columns: 80px max-content;
-    justify-content: start;
-    gap: 7px;
+    grid-template-columns: 72px max-content;
+    gap: 5px;
     margin: 8px 0;
+    --resource-cell-width: 29px;
   }
-  .resource-track-label { gap: 5px; }
   .resource-track-label > span { font-size: 9px; }
-  .resource-track-capacity { width: 36px; min-height: 24px; font-size: 10px; }
-  .resource-track-cells { gap: 4px; }
+  .resource-track-cells { grid-auto-rows: 24px; gap: 3px; }
   .resource-cell {
-    width: 30px;
-    min-width: 30px;
-    height: 26px;
-    min-height: 26px;
+    width: var(--resource-cell-width);
+    min-width: var(--resource-cell-width);
+    height: 24px;
+    min-height: 24px;
+    border-width: 1.5px;
     border-radius: 4px;
   }
-}
-
-
-/* Let the official-style HP / Stress boxes use the available desktop width. */
-.resource-track-row { grid-template-columns: 100px minmax(0, 1fr); }
-.resource-track-cells { width: 100%; min-width: 0; }
-@media (max-width: 760px) {
-  .resource-track-row { grid-template-columns: 80px max-content; }
-  .resource-track-cells { width: max-content; min-width: max-content; }
+  .character-actions {
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .hp-capacity-control select { min-height: 28px; }
 }

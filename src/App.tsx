@@ -373,7 +373,7 @@ function DamageThresholds({ thresholds, onChange }: {
 }
 
 function CardText({ value }: { value: string }) {
-  const parts = value.split(/(\\*\\*[^*]+\\*\\*|_[^_\\n]+_)/g);
+  const parts = value.split(/(\*\*[^*]+\*\*|_[^_\n]+_)/g);
   return <>{parts.map((part, index) => {
     const markdownBold = part.startsWith('**') && part.endsWith('**');
     const labelBold = part.startsWith('_') && part.endsWith('_');

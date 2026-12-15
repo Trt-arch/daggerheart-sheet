@@ -878,10 +878,10 @@ export default function App() {
               </div>
               <div className="trait-emblem">
                 <svg viewBox="0 0 100 94" aria-hidden="true">
-                  <path className="bd-fill" d="M50 4c11 6 26 8 40 8v34c0 22-16 38-40 46C26 84 10 68 10 46V12c14 0 29-2 40-8Z" />
-                  <path className="bd-rim" d="M50 4c11 6 26 8 40 8v34c0 22-16 38-40 46C26 84 10 68 10 46V12c14 0 29-2 40-8Z" />
-                  <path className="bd-line" d="M50 12c9 5 20 7 31 7v27c0 17-12 30-31 37-19-7-31-20-31-37V19c11 0 22-2 31-7Z" />
-                  <path className="bd-shine" d="M22 22c10 0 20-2 28-6" />
+                  <path className="bd-fill" d="M14 5H86V88L50 69 14 88Z" />
+                  <path className="bd-rim" d="M14 5H86V88L50 69 14 88Z" />
+                  <path className="bd-line" d="M21 12H79V74L50 58 21 74Z" />
+                  <path className="bd-shine" d="M21 12H58" />
                 </svg>
                 <input aria-label={`${trait} modifier`} value={character.traits[trait]} onChange={(event) => updateTrait(trait, event.target.value)} />
               </div>

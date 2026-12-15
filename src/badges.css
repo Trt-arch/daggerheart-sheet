@@ -38,7 +38,7 @@
 .trait .trait-emblem { width: min(100%, 84px); height: 79px; }
 .trait .trait-emblem svg { fill: none; stroke: none; filter: drop-shadow(0 3px 5px #0009); }
 .trait .trait-emblem input {
-  top: 22px; width: 60%; height: 36px; min-height: 36px; padding: 0;
+  top: 10px; width: 60%; height: 36px; min-height: 36px; padding: 0;
   border: 0; border-radius: 0; background: transparent; box-shadow: none;
   color: #f4dfae; text-shadow: 0 1px 3px #000, 0 0 8px #000a;
   font-family: Georgia, 'Times New Roman', serif; font-size: 22px;
@@ -50,6 +50,6 @@
   .trait .trait-check { right: 2px; width: 19px; height: 19px; min-width: 19px; min-height: 19px; }
   .trait .trait-check svg { width: 14px; height: 14px; }
   .trait .trait-emblem { width: min(100%, 64px); height: 60px; }
-  .trait .trait-emblem input { top: 16px; height: 28px; min-height: 28px; font-size: 16px; }
+  .trait .trait-emblem input { top: 8px; height: 28px; min-height: 28px; font-size: 16px; }
   .stat-art input, .overview-defenses .stat-art input { width: 36px; font-size: 17px; }
 }

@@ -538,7 +538,7 @@ function WeaponEditor({ title, weapon, onChange, showFlags = false }: {
       <Field label="Trait & range" value={weapon.traitRange} onChange={(v) => edit('traitRange', v)} />
       <Field label="Damage dice & type" value={weapon.damage} onChange={(v) => edit('damage', v)} />
     </div>
-    <Field label="Feature" value={weapon.feature} onChange={(v) => edit('feature', v)} />
+    <Notes label="Feature" value={weapon.feature} onChange={(v) => edit('feature', v)} rows={2} />
   </div>;
 }
 
@@ -1177,7 +1177,7 @@ export default function App() {
               <Field label="Base thresholds" value={character.armor.thresholds} onChange={(v) => update({ armor: { ...character.armor, thresholds: v } })} />
               <Field label="Base score" value={character.armor.score} onChange={(v) => update({ armor: { ...character.armor, score: v } })} />
             </div>
-            <Field label="Feature" value={character.armor.feature} onChange={(v) => update({ armor: { ...character.armor, feature: v } })} />
+            <Notes label="Feature" value={character.armor.feature} onChange={(v) => update({ armor: { ...character.armor, feature: v } })} rows={2} />
           </Section>
         </div>
       </div>

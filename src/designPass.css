@@ -91,3 +91,12 @@ html[data-theme="light"] .inventory-scrim { background: rgba(0, 0, 0, .35); }
 }
 /* Keep the tools and level group pinned to the right edge at every width */
 .level-box { justify-self: end; margin-left: auto; width: max-content; max-width: 100%; justify-content: flex-end; }
+
+/* Feature boxes: wrap long text and let the box be dragged taller */
+.weapon-block .field.notes textarea, .panel .field.notes textarea { white-space: pre-wrap; overflow-wrap: anywhere; }
+.weapon-block .field.notes textarea { min-height: 62px; resize: vertical; }
+
+/* Weapon and armor feature boxes: wrap long text and drag the corner to resize */
+.weapon-block .notes textarea, .panel > .notes textarea {
+  min-height: 58px; max-width: 100%; font: inherit; font-size: 14px; resize: both; overflow: auto; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere;
+}

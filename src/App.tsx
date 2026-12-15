@@ -210,7 +210,7 @@ function DamageThresholds({ thresholds, onChange }: {
           </div>
           {index < 2 && (
             <label className="damage-number-box">
-              <input type="text" inputMode="numeric"
+              <input type="number" inputMode="numeric" min="0" step="1"
                 aria-label={`${index === 0 ? 'Major' : 'Severe'} damage threshold`}
                 value={thresholds[index === 0 ? 'major' : 'severe']}
                 onChange={(event) => onChange(index === 0 ? 'major' : 'severe', event.target.value)} />
@@ -371,7 +371,7 @@ export default function App() {
             <DamageThresholds thresholds={character.thresholds}
               onChange={(key, value) => update({ thresholds: { ...character.thresholds, [key]: value } })} />
             <ResourceTrack
-              label="HIT POINTS"
+              label="HEALTH"
               values={character.hp}
               solid={character.hpSolid}
               slots={character.hpSlots}

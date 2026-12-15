@@ -708,6 +708,7 @@ export default function App() {
   const [rollerAbility, setRollerAbility] = useState<AbilityRequest | null>(null);
   const openAbility = (card: InventoryCard, ability: Ability) => {
     setRollerAbility({ ...ability, card: card.name, cardId: card.id, key: Date.now() });
+    setInventoryOpen(false); setJournalOpen(false); setRestOpen(false); // the drawers are modal and would cover the roller
     setRollerOpen(true);
   };
   const [characterMenuOpen, setCharacterMenuOpen] = useState(false);
@@ -845,8 +846,8 @@ export default function App() {
 
   const toggleInventory = () => { setJournalOpen(false); setInventoryOpen((open) => !open); };
   const toggleJournal = () => { setInventoryOpen(false); setJournalOpen((open) => !open); };
-  const toggleRoller = () => { setRestOpen(false); setRollerOpen((open) => !open); };
-  const toggleRest = () => { setRollerOpen(false); setRestOpen((open) => !open); };
+  const toggleRoller = () => { setRestOpen(false); setInventoryOpen(false); setJournalOpen(false); setRollerOpen((open) => !open); };
+  const toggleRest = () => { setRollerOpen(false); setInventoryOpen(false); setJournalOpen(false); setRestOpen((open) => !open); };
   const shortcutRef = useRef({ toggleInventory, toggleJournal, toggleRoller, toggleRest });
   shortcutRef.current = { toggleInventory, toggleJournal, toggleRoller, toggleRest };
   useEffect(() => {

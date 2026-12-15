@@ -92,7 +92,13 @@ export default function DiceRoller(props: RollerProps) {
   const [damage, setDamage] = useState<{ dice: number[]; sides: number; flat: number; crit: number; total: number; note: string } | null>(null);
   const timer = useRef<number | undefined>(undefined);
   const ticker = useRef<number | undefined>(undefined);
-  useEffect(() => () => { window.clearTimeout(timer.current); window.clearInterval(ticker.current); }, []);
+  const pendingDone = useRef<(() => void) | null>(null);
+  // Closing the roller mid-roll must not lose the result: finish it at once so Hope, Stress and costs still reach the sheet.
+  useEffect(() => () => {
+    window.clearTimeout(timer.current); window.clearInterval(ticker.current);
+    const finish = pendingDone.current; pendingDone.current = null;
+    if (finish) finish();
+  }, []);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
@@ -132,7 +138,8 @@ export default function DiceRoller(props: RollerProps) {
     setRollKind(kind); setRolling(true);
     if (kind === 'duality') setSpin((s) => s + 1); else setDmgSpin((s) => s + 1);
     ticker.current = window.setInterval(frame, 70);
-    timer.current = window.setTimeout(() => { window.clearInterval(ticker.current); setRolling(false); done(); }, reduced ? 250 : 1100);
+    pendingDone.current = done;
+    timer.current = window.setTimeout(() => { window.clearInterval(ticker.current); pendingDone.current = null; setRolling(false); done(); }, reduced ? 250 : 1100);
   };
 
   const rollDualityRef = useRef<() => void>(() => {});
@@ -173,8 +180,9 @@ export default function DiceRoller(props: RollerProps) {
       const left = latest.current.resources;
       let payNow = false;
       if (due.hope || due.stress || due.hp) {
-        if (next.success === false) setSuccessPay({ ...due, status: 'failed' });
-        else if (next.success === true) {
+        const knownSuccess = next.success ?? (crit && ability?.spellcast ? true : undefined); // a critical always succeeds, even against an unknown target
+        if (knownSuccess === false) setSuccessPay({ ...due, status: 'failed' });
+        else if (knownSuccess === true) {
           // success is known: pay the success costs right away, in the same sheet update as the roll's own Hope and Stress
           payNow = due.hope <= left.hope + net && due.stress <= left.stressFree + next.stressChange && due.hp <= left.hpFree;
           setSuccessPay({ ...due, status: payNow ? 'paid' : 'short' });
@@ -237,6 +245,7 @@ export default function DiceRoller(props: RollerProps) {
     });
   };
 
+  const noRoll = !!ability && !ability.spellcast; // abilities without a Spellcast Roll are only paid for, never rolled
   const outcomeText = result ? (result.crit ? 'Critical success!' : result.outcome === 'hope' ? 'With Hope' : 'With Fear') : '';
   const changes = result ? [
     result.hopeGain ? '+1 Hope' : '',
@@ -298,11 +307,11 @@ export default function DiceRoller(props: RollerProps) {
             ? <p className="roller-cast-trait">Spellcast trait <b>★ {spellcastTrait} {signed(num(traits[spellcastTrait]))}</b>{ability.difficulty ? <> · Difficulty <b>{ability.difficulty}</b></> : <> · against the target</>}</p>
             : <p className="roller-note">Pick your Spellcast trait: click the ★ next to a trait name on the sheet.</p>)}
         </div>}
-        <div className="roller-stage" aria-live="polite">
+        {!noRoll && <div className="roller-stage" aria-live="polite">
           <div className="die-wrap"><D12 kind="hope" value={dualityRolling ? shown.hope : result?.hope ?? 0} rolling={dualityRolling} crit={!!result?.crit} spin={spin} /><span className="die-label hope">Hope</span></div>
           <div className="die-wrap"><D12 kind="fear" value={dualityRolling ? shown.fear : result?.fear ?? 0} rolling={dualityRolling} crit={!!result?.crit} spin={spin} /><span className="die-label fear">Fear</span></div>
-        </div>
-        {result && !dualityRolling ? <div className={`roller-result ${result.outcome}`}>
+        </div>}
+        {noRoll ? null : result && !dualityRolling ? <div className={`roller-result ${result.outcome}`}>
           <div className="roller-total">{result.total}</div>
           <div className="roller-outcome">{outcomeText}</div>
           {result.success !== undefined && <div className={'roller-verdict ' + (result.success ? 'ok' : 'bad')}>{result.success ? 'Success' : 'Failure'} <small>vs {result.difficulty}</small></div>}
@@ -318,7 +327,7 @@ export default function DiceRoller(props: RollerProps) {
           {successPay?.status === 'failed' && <p className="roller-note">Failed: the success cost was not spent.</p>}
           {successPay?.status === 'short' && <p className="roller-note">Not enough resources left to pay the success cost.</p>}
         </div> : <div className="roller-result idle">{dualityRolling ? 'Rolling…' : 'Choose a trait and roll.'}</div>}
-        {ability?.damage && result && !rolling && result.success !== false && <button type="button" className="roller-go secondary" onClick={rollAbilityDamage}>
+        {ability?.damage && !rolling && (noRoll ? !!usedNote : !!result && result.success !== false) && <button type="button" className="roller-go secondary" onClick={rollAbilityDamage}>
           Roll damage: {ability.damage.useProficiency ? Math.max(1, proficiency) : ability.damage.count}d{ability.damage.sides}{ability.damage.flat ? '+' + ability.damage.flat : ''} {ability.damage.note}</button>}
         {ability?.damage && damage && <div className="roller-damage" aria-live="polite">
           {damage.dice.map((value, i) => <div className={'dmg-die' + (rolling ? ' rolling' : '')} key={i + '-' + dmgSpin}><span>{value}</span><small>d{damage.sides}</small></div>)}
@@ -328,7 +337,7 @@ export default function DiceRoller(props: RollerProps) {
           <div className="roller-breakdown">{damage.dice.join(' + ')}{damage.flat ? ` + ${damage.flat}` : ''}{damage.crit ? ` + ${damage.crit} crit` : ''}</div></div>}
         {usedNote && <p className="roller-applied">{usedNote}</p>}
 
-        {!(ability?.spellcast) && <div className="roller-group">
+        {!ability && <div className="roller-group">
           <span className="roller-label">Trait</span>
           <div className="roller-chips">
             <button type="button" className={trait === '' ? 'on' : ''} onClick={() => chooseTrait('')}>None</button>
@@ -336,7 +345,7 @@ export default function DiceRoller(props: RollerProps) {
               {name.slice(0, 3)}{spellcastTrait === name ? ' ★' : ''} <b>{signed(num(traits[name]))}</b></button>)}
           </div>
         </div>}
-        {liveExperiences.length > 0 && <div className="roller-group">
+        {liveExperiences.length > 0 && !noRoll && <div className="roller-group">
           <label className={'roller-check roller-exp' + (hopeCount < 1 ? ' disabled' : '')}>
             <input type="checkbox" checked={useExp && hopeCount > 0} disabled={hopeCount < 1} onChange={(event) => setUseExp(event.target.checked)} />
             Use an experience <small>(spend 1 Hope{hopeCount < 1 ? ' · you have none' : ''})</small>
@@ -347,7 +356,7 @@ export default function DiceRoller(props: RollerProps) {
               {exp.name || 'Experience ' + (index + 1)} <b>{signed(num(exp.modifier))}</b></button>)}
           </div>}
         </div>}
-        <div className="roller-row">
+        {!noRoll && <div className="roller-row">
           <div className="roller-group">
             <span className="roller-label">Roll with</span>
             <div className="roller-chips">
@@ -357,7 +366,7 @@ export default function DiceRoller(props: RollerProps) {
           </div>
           <label className="roller-group roller-manual"><span className="roller-label">Modifier</span>
             <input type="number" value={manual} onChange={(event) => setManual(event.target.value)} /></label>
-        </div>
+        </div>}
         {ability && !ability.spellcast
           ? <button type="button" className="roller-go" onClick={useAbilityOnly} disabled={cantPay}>{cantPay ? 'Cannot pay the cost' : 'Use ' + ability.name}</button>
           : <button type="button" className="roller-go" onClick={rollDuality} disabled={rolling || cantPay || (!!ability && !castTrait)}>

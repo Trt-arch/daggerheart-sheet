@@ -58,6 +58,8 @@ type InventoryCard = {
   artwork?: string;
   /** Shown as a card on the main sheet (only while the card is in the inventory). */
   pinned?: boolean;
+  /** Which weapon slot an equipped weapon card fills on the sheet. */
+  equippedSlot?: 'primary' | 'secondary';
 };
 type Character = {
   id: string; name: string; pronouns: string; heritage: string; classSubclass: string; level: string; evasion: string; armorValue: string;
@@ -135,6 +137,27 @@ function inventoryCardFromBase(entry: BaseCardEntry): InventoryCard {
       spellcastTrait: entry.spellcastTrait,
     },
   });
+}
+
+const detailOf = (card: InventoryCard, label: string) =>
+  card.catalogDetails?.find((detail) => detail.label.toLowerCase() === label.toLowerCase())?.value.trim() ?? '';
+const featureText = (card: InventoryCard) => {
+  const parts = (card.catalogFeatures ?? []).filter((f) => f.name || f.text).map((f) => f.name && f.text ? `${f.name}: ${f.text}` : f.name || f.text);
+  if (card.feature.trim()) parts.push(card.feature.trim());
+  if (!parts.length && card.description.trim()) parts.push(card.description.trim());
+  return parts.join(' · ');
+};
+/** What a weapon card fills in on the sheet; every field stays editable there afterwards. */
+function weaponFromCard(card: InventoryCard): Weapon {
+  const trait = detailOf(card, 'Trait'), range = detailOf(card, 'Range'), damage = detailOf(card, 'Damage');
+  return {
+    ...emptyWeapon(), name: card.name,
+    traitRange: [trait, range].filter(Boolean).join(' · ') || card.traitRange,
+    damage: damage || card.damage, feature: featureText(card),
+  };
+}
+function armorFromCard(card: InventoryCard): Character['armor'] {
+  return { name: card.name, thresholds: detailOf(card, 'Base thresholds'), score: detailOf(card, 'Base score'), feature: featureText(card) };
 }
 
 function isInventoryCard(value: unknown): value is InventoryCard {
@@ -490,7 +513,7 @@ function CardFace({ card, part = 'all' }: { card: InventoryCard; part?: 'all' | 
   const cardTypeLabel = cardTypeLabelFor(card);
   const showTop = part !== 'rest';
   const showMore = part !== 'summary';
-  const hasMore = !!(card.description || card.catalogFeatures?.length || card.catalogSections?.length || card.feature || card.catalogSource || (card.kind === 'weapon' && card.equipped));
+  const hasMore = !!(card.description || card.catalogFeatures?.length || card.catalogSections?.length || card.feature || card.catalogSource || ((card.kind === 'weapon' || card.kind === 'armor') && card.equipped));
   if (part === 'rest' && !hasMore) return null;
   return (
   <div className={'inventory-card-content' + (card.artwork ? ' has-custom-artwork' : '')}>
@@ -529,7 +552,7 @@ function CardFace({ card, part = 'all' }: { card: InventoryCard; part?: 'all' | 
       </div>
     )}
     {showMore && card.feature && <div className="base-card-feature"><p><CardText value={card.feature} /></p></div>}
-    {showMore && card.kind === 'weapon' && card.equipped && <div className="base-card-footnote">Equipped</div>}
+    {showMore && (card.kind === 'weapon' || card.kind === 'armor') && card.equipped && <div className="base-card-footnote">Equipped{card.kind === 'weapon' && card.equippedSlot ? ' · ' + card.equippedSlot : ''}</div>}
     {showMore && card.catalogSource && <div className="base-card-source">{card.catalogSource.book}</div>}
   </div>
   );
@@ -756,8 +779,25 @@ export default function App() {
   };
   const updateInventoryCard = (id: string, patch: Partial<InventoryCard>) =>
     update({ inventoryCards: character.inventoryCards.map((card) => card.id === id ? { ...card, ...patch } : card) });
+  const equipWeapon = (card: InventoryCard, slot: 'primary' | 'secondary') => {
+    const cards = character.inventoryCards.map((other) => {
+      if (other.id === card.id) return { ...other, equipped: true, equippedSlot: slot };
+      if (other.kind === 'weapon' && other.equippedSlot === slot) return { ...other, equipped: false, equippedSlot: undefined };
+      return other;
+    });
+    const moved = card.equipped && card.equippedSlot && card.equippedSlot !== slot;
+    const patch: Partial<Character> = slot === 'primary' ? { primaryWeapon: weaponFromCard(card) } : { secondaryWeapon: weaponFromCard(card) };
+    if (moved) Object.assign(patch, slot === 'primary' ? { secondaryWeapon: emptyWeapon() } : { primaryWeapon: emptyWeapon() });
+    update({ inventoryCards: cards, ...patch });
+  };
+  const equipArmor = (card: InventoryCard) => update({
+    inventoryCards: character.inventoryCards.map((other) =>
+      other.id === card.id ? { ...other, equipped: true } : other.kind === 'armor' ? { ...other, equipped: false } : other),
+    armor: armorFromCard(card),
+  });
+  const unequipCard = (card: InventoryCard) => updateInventoryCard(card.id, { equipped: false, equippedSlot: undefined });
   const moveInventoryCard = (id: string, location: InventoryCardLocation) => {
-    update({ inventoryCards: character.inventoryCards.map((card) => card.id === id ? { ...card, location, ...(location === 'inventory' ? {} : { pinned: false }) } : card) });
+    update({ inventoryCards: character.inventoryCards.map((card) => card.id === id ? { ...card, location, ...(location === 'inventory' ? {} : { pinned: false, equipped: false, equippedSlot: undefined }) } : card) });
     setEditingCardId(null);
   };
   const restoreInventoryCard = (id: string) => moveInventoryCard(id, 'inventory');
@@ -1360,14 +1400,27 @@ export default function App() {
                               onChange={(value) => updateCatalogSectionFeature(card, sectionIndex, featureIndex, { text: value })} rows={3} />
                           </div>)}
                         </div>)}
-                        {card.kind === 'weapon' && <label className="inventory-equipped">
-                          <input type="checkbox" checked={card.equipped} onChange={(event) => updateInventoryCard(card.id, { equipped: event.target.checked })} />
-                          <span>Equipped</span>
-                        </label>}
+                        
                       </div>
                     ) : (
                       <CardFace card={card} />
                     )}
+                    {location === 'inventory' && (card.kind === 'weapon' || card.kind === 'armor') && <div className="equip-row">
+                      {card.kind === 'weapon' ? (['primary', 'secondary'] as const).map((slot) => {
+                        const on = card.equipped && card.equippedSlot === slot;
+                        return <button type="button" key={slot} className={'equip-btn' + (on ? ' on' : '')} aria-pressed={on}
+                          title={on ? 'Remove the equipped mark (the sheet keeps its text)' : 'Fill the ' + slot + ' weapon on the sheet from this card'}
+                          onClick={() => on ? unequipCard(card) : equipWeapon(card, slot)}>
+                          {on ? 'Equipped · ' : 'Equip as '}{slot}
+                        </button>;
+                      }) : (
+                        <button type="button" className={'equip-btn' + (card.equipped ? ' on' : '')} aria-pressed={card.equipped}
+                          title={card.equipped ? 'Remove the equipped mark (the sheet keeps its text)' : 'Fill the active armor on the sheet from this card'}
+                          onClick={() => card.equipped ? unequipCard(card) : equipArmor(card)}>
+                          {card.equipped ? 'Equipped' : 'Equip armor'}
+                        </button>
+                      )}
+                    </div>}
                   </article>;
                 })}
               </div>

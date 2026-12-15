@@ -6,7 +6,7 @@ type Character = {
   id: string; name: string; pronouns: string; heritage: string; classSubclass: string; level: string; evasion: string; armorValue: string;
   traits: Record<Trait, string>; armorMarks: boolean[]; proficiency: boolean[];
   thresholds: { minor: string; major: string; severe: string };
-  hp: boolean[]; stress: boolean[]; hope: boolean[]; hopeFeature: string;
+  hp: boolean[]; hpSolid: boolean[]; hpSlots: number; stress: boolean[]; stressSolid: boolean[]; hope: boolean[]; hopeFeature: string;
   experiences: { name: string; modifier: string }[];
   gold: { handfuls: boolean[]; bags: boolean[]; chest: boolean };
   classFeature: string; primaryWeapon: Weapon; secondaryWeapon: Weapon;
@@ -34,7 +34,8 @@ function newCharacter(name = 'Unnamed character'): Character {
     traits: { Agility: '', Strength: '', Finesse: '', Instinct: '', Presence: '', Knowledge: '' },
     armorMarks: Array(12).fill(false), proficiency: Array(6).fill(false),
     thresholds: { minor: '', major: '', severe: '' },
-    hp: Array(12).fill(false), stress: Array(12).fill(false), hope: Array(6).fill(false),
+    hp: Array(12).fill(false), hpSolid: Array(12).fill(false), hpSlots: 12,
+    stress: Array(12).fill(false), stressSolid: Array(12).fill(false), hope: Array(6).fill(false),
     hopeFeature: '', experiences: Array.from({ length: 5 }, () => ({ name: '', modifier: '' })),
     gold: { handfuls: Array(9).fill(false), bags: Array(9).fill(false), chest: false }, classFeature: '',
     primaryWeapon: emptyWeapon(), secondaryWeapon: emptyWeapon(),
@@ -57,6 +58,11 @@ function loadStore(): Store {
     const characters = parsed.characters.filter(isCharacter).map((item) => ({
       ...item,
       armorMarks: Array.from({ length: 12 }, (_, index) => item.armorMarks[index] ?? false),
+      hp: Array.from({ length: 12 }, (_, index) => item.hp[index] ?? false),
+      hpSolid: Array.from({ length: 12 }, (_, index) => item.hpSolid?.[index] ?? false),
+      hpSlots: Math.min(12, Math.max(1, Number.isInteger(item.hpSlots) ? item.hpSlots! : 12)),
+      stress: Array.from({ length: 12 }, (_, index) => item.stress[index] ?? false),
+      stressSolid: Array.from({ length: 12 }, (_, index) => item.stressSolid?.[index] ?? false),
     }));
     if (!characters.length) return freshStore();
     const activeId = characters.some((item) => item.id === parsed.activeId) ? parsed.activeId! : characters[0].id;
@@ -111,6 +117,57 @@ function Track({ label, values, onChange, shape = 'square' }: {
   </div>;
 }
 
+function ResourceTrack({ label, values, solid, onChange, onSolidChange, slots, onSlotsChange }: {
+  label: string;
+  values: boolean[];
+  solid: boolean[];
+  onChange: (values: boolean[]) => void;
+  onSolidChange: (values: boolean[]) => void;
+  slots?: number;
+  onSlotsChange?: (slots: number) => void;
+}) {
+  const visibleSlots = slots ?? values.length;
+  const toggleMark = (index: number) =>
+    onChange(values.map((value, i) => i === index ? !value : value));
+  const toggleOutline = (index: number) =>
+    onSolidChange(solid.map((value, i) => i === index ? !value : value));
+
+  return <div className="resource-track-row">
+    <div className="resource-track-label">
+      <span>{label}</span>
+      {onSlotsChange && <select
+        className="resource-track-capacity"
+        aria-label="Number of hit point boxes"
+        title="Choose the character's maximum hit points"
+        value={visibleSlots}
+        onChange={(event) => onSlotsChange(Number(event.target.value))}
+      >
+        {Array.from({ length: 12 }, (_, index) => index + 1).map((count) =>
+          <option value={count} key={count}>{count}</option>)}
+      </select>}
+    </div>
+    <div className="resource-track-cells">
+      {Array.from({ length: visibleSlots }, (_, index) => {
+        const marked = values[index] ?? false;
+        const solidOutline = solid[index] ?? false;
+        return <button
+          key={index}
+          type="button"
+          className={`resource-cell ${marked ? 'marked' : ''} ${solidOutline ? 'solid-outline' : 'dotted-outline'}`}
+          aria-pressed={marked}
+          aria-label={`${label} box ${index + 1}. Left click to mark; right click to toggle solid outline.`}
+          title="Left-click to mark. Right-click to switch dotted/solid outline."
+          onClick={() => toggleMark(index)}
+          onContextMenu={(event) => { event.preventDefault(); toggleOutline(index); }}
+        />;
+      })}
+    </div>
+    <small className="resource-track-count">
+      {values.slice(0, visibleSlots).filter(Boolean).length}/{visibleSlots}
+    </small>
+  </div>;
+}
+
 function StatWidget({ label, value, onChange, kind }: {
   label: string; value: string; onChange: (value: string) => void; kind: 'evasion' | 'armor';
 }) {
@@ -152,18 +209,12 @@ function DamageThresholds({ thresholds, onChange }: {
             <span className="damage-instruction">{level.instruction}</span>
           </div>
           {index < 2 && (
-            <div className="damage-transition">
-              <svg className="damage-arrow" viewBox="0 0 26 42" aria-hidden="true">
-                <path d="M1 21h13V8l11 13-11 13V21" />
-              </svg>
-              <label className="damage-value">
-                <span>{index === 0 ? 'Major' : 'Severe'}</span>
-                <input type="text" inputMode="numeric"
-                  aria-label={`${index === 0 ? 'Major' : 'Severe'} damage threshold`}
-                  value={thresholds[index === 0 ? 'major' : 'severe']}
-                  onChange={(event) => onChange(index === 0 ? 'major' : 'severe', event.target.value)} />
-              </label>
-            </div>
+            <label className="damage-number-box">
+              <input type="text" inputMode="numeric"
+                aria-label={`${index === 0 ? 'Major' : 'Severe'} damage threshold`}
+                value={thresholds[index === 0 ? 'major' : 'severe']}
+                onChange={(event) => onChange(index === 0 ? 'major' : 'severe', event.target.value)} />
+            </label>
           )}
         </Fragment>
       ))}
@@ -252,6 +303,11 @@ export default function App() {
         ...item,
         id: crypto.randomUUID(),
         armorMarks: Array.from({ length: 12 }, (_, index) => item.armorMarks[index] ?? false),
+        hp: Array.from({ length: 12 }, (_, index) => item.hp[index] ?? false),
+        hpSolid: Array.from({ length: 12 }, (_, index) => item.hpSolid?.[index] ?? false),
+        hpSlots: Math.min(12, Math.max(1, Number.isInteger(item.hpSlots) ? item.hpSlots! : 12)),
+        stress: Array.from({ length: 12 }, (_, index) => item.stress[index] ?? false),
+        stressSolid: Array.from({ length: 12 }, (_, index) => item.stressSolid?.[index] ?? false),
       }));
       setStore((current) => ({ ...current, activeId: copies[0].id, characters: [...current.characters, ...copies] }));
       window.alert(`Imported ${copies.length} character(s).`);
@@ -314,8 +370,22 @@ export default function App() {
           <Section title="Damage & health">
             <DamageThresholds thresholds={character.thresholds}
               onChange={(key, value) => update({ thresholds: { ...character.thresholds, [key]: value } })} />
-            <Track label="Hit points" values={character.hp} onChange={(v) => update({ hp: v })} />
-            <Track label="Stress" values={character.stress} onChange={(v) => update({ stress: v })} />
+            <ResourceTrack
+              label="HIT POINTS"
+              values={character.hp}
+              solid={character.hpSolid}
+              slots={character.hpSlots}
+              onSlotsChange={(slots) => update({ hpSlots: slots })}
+              onChange={(v) => update({ hp: v })}
+              onSolidChange={(v) => update({ hpSolid: v })}
+            />
+            <ResourceTrack
+              label="STRESS"
+              values={character.stress}
+              solid={character.stressSolid}
+              onChange={(v) => update({ stress: v })}
+              onSolidChange={(v) => update({ stressSolid: v })}
+            />
           </Section>
           <Section title="Hope"><Track label="Hope" values={character.hope} onChange={(v) => update({ hope: v })} shape="diamond" />
             <Notes label="Hope feature" value={character.hopeFeature} onChange={(v) => update({ hopeFeature: v })} rows={2} /></Section>
@@ -383,7 +453,10 @@ function isCharacter(value: unknown): value is Character {
     record(item.thresholds) && typeof item.thresholds.minor === 'string' &&
     typeof item.thresholds.major === 'string' && typeof item.thresholds.severe === 'string' &&
     Array.isArray(item.hp) && item.hp.every((mark) => typeof mark === 'boolean') &&
+    (item.hpSlots === undefined || (typeof item.hpSlots === 'number' && Number.isInteger(item.hpSlots))) &&
+    (item.hpSolid === undefined || (Array.isArray(item.hpSolid) && item.hpSolid.every((mark) => typeof mark === 'boolean'))) &&
     Array.isArray(item.stress) && item.stress.every((mark) => typeof mark === 'boolean') &&
+    (item.stressSolid === undefined || (Array.isArray(item.stressSolid) && item.stressSolid.every((mark) => typeof mark === 'boolean'))) &&
     Array.isArray(item.hope) && item.hope.every((mark) => typeof mark === 'boolean') &&
     typeof item.hopeFeature === 'string' &&
     Array.isArray(item.experiences) && item.experiences.every((entry) =>

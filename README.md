@@ -42,21 +42,21 @@ In repository settings, choose **Settings → Pages → Build and deployment →
 
 The app bundles a normalized JSON catalogue based on the Daggerheart System Reference Document 2.0 (August 25, 2026), using the structured transcription in [JHerrin00/daggerheart-srd-2.0](https://github.com/JHerrin00/daggerheart-srd-2.0).
 
-The current catalogue contains **919 records**:
+The current catalogue contains **918 records**:
 
 | Category | Records |
 |---|---:|
 | Domain cards (including Dread) | 210 |
 | Classes | 13 |
 | Subclasses | 26 |
-| Ancestries | 25 |
+| Ancestries | 24 |
 | Communities | 15 |
 | Transformations | 6 |
 | Weapons | 315 |
 | Armor | 69 |
 | Items | 120 |
 | Consumables | 120 |
-| **Total** | **919** |
+| **Total** | **918** |
 
 Each subclass record groups its Foundation, Specialization, and Mastery progression features together. Domain cards can be sorted by level ascending, level descending, or alphabetically (A–Z / Z–A). All catalogue categories can be searched by name, rules text, domain, class, trait, feature, and relevant metadata.
 

@@ -5,6 +5,7 @@ import LevelUpDrawer from './LevelUpDrawer';
 import ConfirmButton from './ConfirmButton';
 import PinnedDeck from './PinnedDeck';
 import DiceRoller from './DiceRoller';
+import { abilitiesOf, type Ability, type AbilityRequest } from './abilities';
 import VitalsStrip from './VitalsStrip';
 import JournalDrawer from './JournalDrawer';
 import { BagIcon, ChestIcon, CoinsIcon } from './GoldIcons';
@@ -550,7 +551,20 @@ function cardTypeLabelFor(card: InventoryCard): string {
 }
 
 /** The read-only face of a card; shared by the inventory drawer and the pinned cards on the sheet. */
-function CardFace({ card, part = 'all' }: { card: InventoryCard; part?: 'all' | 'summary' | 'rest' }) {
+function AbilityList({ card, onAbility }: { card: InventoryCard; onAbility: (card: InventoryCard, ability: Ability) => void }) {
+  const abilities = abilitiesOf(card);
+  const several = abilities.length > 1;
+  return <div className="ability-list">{abilities.map((ability, index) => <div className="ability" key={index}>
+    <button type="button" className="ability-roll" draggable={false} onClick={(event) => { event.stopPropagation(); onAbility(card, ability); }}
+      title={'Roll or use ' + ability.name + ' with the dice roller'}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 20.2 8v8L12 21.2 3.8 16V8zM12 2.8v6.4M3.8 8l8.2 1.2L20.2 8M12 9.2 8.4 16.4h7.2z" /></svg>
+      {several ? ability.name : 'Use this ability'}
+    </button>
+    <p className="base-card-description"><CardText value={several ? ability.raw : card.description} /></p>
+  </div>)}</div>;
+}
+
+function CardFace({ card, part = 'all', onAbility }: { card: InventoryCard; part?: 'all' | 'summary' | 'rest'; onAbility?: (card: InventoryCard, ability: Ability) => void }) {
   const cardTypeLabel = cardTypeLabelFor(card);
   const showTop = part !== 'rest';
   const showMore = part !== 'summary';
@@ -574,7 +588,9 @@ function CardFace({ card, part = 'all' }: { card: InventoryCard; part?: 'all' | 
       </>
     ))}
     {showTop && card.catalogDetails?.map((detail, index) => <div className="base-card-detail" key={detail.label + '-' + index}><strong>{detail.label}:</strong> {detail.value}</div>)}
-    {showMore && card.description && <p className="base-card-description"><CardText value={card.description} /></p>}
+    {showMore && card.description && (card.kind === 'domain' && onAbility && abilitiesOf(card).length
+      ? <AbilityList card={card} onAbility={onAbility} />
+      : <p className="base-card-description"><CardText value={card.description} /></p>)}
     {showTop && card.catalogMeta?.personalities?.length ? <div className="base-card-tags">{card.catalogMeta.personalities.map((tag) => <span key={tag}>{tag}</span>)}</div> : null}
     {showMore && card.catalogFeatures?.map((feature, index) => <div className="base-card-feature" key={index}>
       {feature.name && <strong>{feature.name}</strong>}{feature.text && <p><CardText value={feature.text} /></p>}
@@ -606,6 +622,11 @@ export default function App() {
   const [levelUpOpen, setLevelUpOpen] = useState(false);
   const [journalOpen, setJournalOpen] = useState(false);
   const [rollerOpen, setRollerOpen] = useState(false);
+  const [rollerAbility, setRollerAbility] = useState<AbilityRequest | null>(null);
+  const openAbility = (card: InventoryCard, ability: Ability) => {
+    setRollerAbility({ ...ability, card: card.name, key: Date.now() });
+    setRollerOpen(true);
+  };
   const [characterMenuOpen, setCharacterMenuOpen] = useState(false);
   const characterMenuRef = useRef<HTMLDivElement>(null);
   const [inventoryOpen, setInventoryOpen] = useState(false);
@@ -1169,7 +1190,7 @@ export default function App() {
                   onUnpin={(card) => updateInventoryCard(card.id, { pinned: false })}
                   typeLabel={cardTypeLabelFor}
                   className={(card) => 'inventory-card inventory-card-' + card.kind + (card.catalogId ? ' inventory-card-catalog' : '')}
-                  renderCard={(card, part) => <CardFace card={card} part={part} />} />
+                  renderCard={(card, part) => <CardFace card={card} part={part} onAbility={openAbility} />} />
               )}
             </Section>
           <Section title="Active weapons">
@@ -1197,12 +1218,19 @@ export default function App() {
         { label: 'Primary', name: character.primaryWeapon.name, damage: character.primaryWeapon.damage },
         { label: 'Secondary', name: character.secondaryWeapon.name, damage: character.secondaryWeapon.damage },
       ]}
-      onApply={({ hope, stress }) => {
+      resources={{
+        hope: character.hope.filter(Boolean).length,
+        stressFree: character.stress.length - character.stress.filter(Boolean).length,
+        hpFree: character.hpSlots - character.hp.slice(0, character.hpSlots).filter(Boolean).length,
+      }}
+      ability={rollerAbility} onClearAbility={() => setRollerAbility(null)}
+      onApply={({ hope, stress, hp }) => {
         const count = (values: boolean[]) => values.filter(Boolean).length;
-        const fill = (values: boolean[], n: number) => values.map((_, i) => i < Math.max(0, Math.min(values.length, n)));
+        const fill = (values: boolean[], n: number, cap = values.length) => values.map((_, i) => i < Math.max(0, Math.min(cap, n)));
         update({
           ...(hope ? { hope: fill(character.hope, count(character.hope) + hope) } : {}),
-          ...(stress ? { stress: fill(character.stress, count(character.stress) - stress) } : {}),
+          ...(stress ? { stress: fill(character.stress, count(character.stress) + stress) } : {}),
+          ...(hp ? { hp: fill(character.hp, count(character.hp) + hp, character.hpSlots) } : {}),
         });
       }}
       onClose={() => setRollerOpen(false)} />}
@@ -1528,7 +1556,7 @@ export default function App() {
                         
                       </div>
                     ) : (
-                      <CardFace card={card} />
+                      <CardFace card={card} onAbility={openAbility} />
                     )}
                     {location === 'inventory' && (card.kind === 'weapon' || card.kind === 'armor') && <div className="equip-row">
                       {card.kind === 'weapon' ? (['primary', 'secondary'] as const).map((slot) => {

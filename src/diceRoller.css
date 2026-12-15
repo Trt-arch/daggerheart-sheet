@@ -109,3 +109,30 @@
 .roller-exp.disabled { opacity: .6; }
 .roller-applied { margin: 2px 0 0; color: #f3d99a; font-size: 12.5px; font-weight: 800; }
 .roller-applied small { color: #8d96a4; font-weight: 600; }
+
+/* Ability panel inside the roller */
+.roller-ability { display: grid; gap: 8px; padding: 10px 11px; border: 1px solid #806d4d; border-radius: 10px; background: linear-gradient(180deg, #2c261a, #1d1f25); }
+.roller-ability-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.roller-ability-head strong { display: block; color: #fff0d5; font: 700 16px/1.2 Georgia, "Times New Roman", serif; }
+.roller-ability-head small { color: #a99c7e; font-size: 11px; }
+.roller-ability-clear { width: 26px; height: 26px; padding: 0; font-size: 16px; line-height: 1; }
+.roller-ability-text { max-height: 96px; margin: 0; overflow: auto; color: #c9cfd9; font-size: 12.5px; line-height: 1.5; }
+.roller-costs { display: grid; gap: 5px; }
+.roller-diff { display: flex; align-items: center; gap: 10px; }
+.roller-diff input { width: 90px; min-height: 30px; padding: 0 8px; text-align: center; color: #fff0d5; }
+.roller-verdict { padding: 2px 12px; font-size: 12px; font-weight: 900; letter-spacing: .1em; text-transform: uppercase; border-radius: 999px; }
+.roller-verdict small { font-weight: 600; letter-spacing: 0; opacity: .8; }
+.roller-verdict.ok { color: #14281a; background: #86d29a; }
+.roller-verdict.bad { color: #2b1114; background: #e08a93; }
+.roller-go.secondary { min-height: 38px; font-size: 13px; background: linear-gradient(180deg, #4b5fa8, #2c3b78); color: #f3d99a; border-color: #8aa2f0; }
+
+/* Clickable abilities on domain cards */
+.ability-list { display: grid; gap: 10px; }
+.ability { display: grid; gap: 4px; }
+.ability-roll {
+  display: inline-flex; align-items: center; gap: 7px; justify-self: start; min-height: 30px; padding: 0 11px; color: #fff0d5; font: 700 14px/1 Georgia, "Times New Roman", serif;
+  border: 1px solid #c6a873; border-radius: 8px; background: linear-gradient(180deg, #3d3524, #2a2619);
+}
+.ability-roll svg { width: 17px; height: 17px; fill: none; stroke: #e2c78f; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.ability-roll:hover { border-color: #f0d9a3; background: linear-gradient(180deg, #4d422b, #342d1d); transform: translateY(-1px); }
+.ability .base-card-description { margin: 0; }

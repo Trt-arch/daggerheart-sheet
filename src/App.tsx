@@ -38,7 +38,7 @@ function newCharacter(name = 'Unnamed character'): Character {
     hp: Array(12).fill(false), hpSolid: Array(12).fill(false), hpSlots: 12,
     stress: Array(12).fill(false), stressSolid: Array(12).fill(false), hope: Array(6).fill(false),
     hopeFeature: '', experiences: Array.from({ length: 5 }, () => ({ name: '', modifier: '' })),
-    gold: { handfuls: Array(9).fill(false), bags: Array(9).fill(false), chest: false }, classFeature: '',
+    gold: { handfuls: Array(10).fill(false), bags: Array(10).fill(false), chest: false }, classFeature: '',
     primaryWeapon: emptyWeapon(), secondaryWeapon: emptyWeapon(),
     armor: { name: '', thresholds: '', score: '', feature: '' },
     inventory: Array(5).fill(''), inventoryWeapons: [emptyWeapon(), emptyWeapon()],
@@ -65,6 +65,11 @@ function loadStore(): Store {
       hpSlots: Math.min(12, Math.max(1, Number.isInteger(item.hpSlots) ? item.hpSlots! : 12)),
       stress: Array.from({ length: 12 }, (_, index) => item.stress[index] ?? false),
       stressSolid: Array.from({ length: 12 }, (_, index) => item.stressSolid?.[index] ?? false),
+      gold: {
+        ...item.gold,
+        handfuls: Array.from({ length: 10 }, (_, index) => item.gold.handfuls[index] ?? false),
+        bags: Array.from({ length: 10 }, (_, index) => item.gold.bags[index] ?? false),
+      },
     }));
     if (!characters.length) return freshStore();
     const activeId = characters.some((item) => item.id === parsed.activeId) ? parsed.activeId! : characters[0].id;
@@ -113,6 +118,16 @@ function Track({ label, values, onChange, shape = 'square' }: {
         {shape === 'shield' && <svg viewBox="0 0 24 28" aria-hidden="true">
           <path className="shield-shape" d="M12 1.5 21.5 5v8.2c0 6-4.1 10.4-9.5 13.3C6.6 23.6 2.5 19.2 2.5 13.2V5L12 1.5Z" />
           <path className="shield-detail" d="M12 5v16.7M5.4 8.2 12 10.5l6.6-2.3" />
+        </svg>}
+        {shape === 'hand' && <svg viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M8.1 15.2 5.8 12.8a2.1 2.1 0 0 0-3 3l7.7 10.1c.8 1 2 1.6 3.3 1.6h7.1c1.8 0 3.4-1.2 3.9-2.9l3.4-9.8a2 2 0 0 0-3.8-1.3l-1.3 3.2V5.5a2 2 0 0 0-4 0v10.2-12a2 2 0 0 0-4 0v11.8-9.1a2 2 0 0 0-4 0v11l-1-2.2Z" />
+          <circle cx="23.5" cy="6.7" r="5" />
+          <path d="M23.5 3.8v5.8m-2-4.4h3.3" />
+        </svg>}
+        {shape === 'bag' && <svg viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M10 8.5c1.8 2.2 10.2 2.2 12 0l-1.2-4.2H11.2L10 8.5Z" />
+          <path d="M10 8.5c-1.8 3.4-4.2 7-4.2 13.3 0 5.1 4.3 7.7 10.2 7.7s10.2-2.6 10.2-7.7c0-6.3-2.4-9.9-4.2-13.3-2.9 2-9.1 2-12 0Z" />
+          <path d="M11 9.2 16 14l5-4.8M16 14v14" />
         </svg>}
       </button>)}</div>
   </div>;
@@ -298,6 +313,11 @@ export default function App() {
         stress: Array.from({ length: 12 }, (_, index) => item.stress[index] ?? false),
         stressSolid: Array.from({ length: 12 }, (_, index) => item.stressSolid?.[index] ?? false),
         traitMarks: Object.fromEntries(TRAITS.map((trait) => [trait, item.traitMarks?.[trait] ?? false])) as Record<Trait, boolean>,
+        gold: {
+          ...item.gold,
+          handfuls: Array.from({ length: 10 }, (_, index) => item.gold.handfuls[index] ?? false),
+          bags: Array.from({ length: 10 }, (_, index) => item.gold.bags[index] ?? false),
+        },
       }));
       setStore((current) => ({ ...current, activeId: copies[0].id, characters: [...current.characters, ...copies] }));
       window.alert(`Imported ${copies.length} character(s).`);
@@ -421,18 +441,39 @@ export default function App() {
               onSolidChange={(v) => update({ stressSolid: v })}
             />
           </Section>
-          <Section title="Hope"><Track label="Hope" values={character.hope} onChange={(v) => update({ hope: v })} shape="diamond" />
-            <Notes label="Hope feature" value={character.hopeFeature} onChange={(v) => update({ hopeFeature: v })} rows={2} /></Section>
+          <Section title="Hope">
+            <div className="hope-content">
+              <div className="hope-marks">
+                <div className="hope-label">HOPE</div>
+                <Track label="" values={character.hope} onChange={(v) => update({ hope: v })} shape="diamond" />
+              </div>
+              <div className="hope-feature">
+                <Notes label="Hope feature" value={character.hopeFeature} onChange={(v) => update({ hopeFeature: v })} rows={2} />
+              </div>
+            </div>
+          </Section>
           <Section title="Experience"><div className="experience-list">
             {character.experiences.map((item, i) => <div className="experience-row" key={i}>
               <Field label={`Experience ${i + 1}`} value={item.name} onChange={(v) => update({ experiences: character.experiences.map((x, n) => n === i ? { ...x, name: v } : x) })} />
               <Field label="Modifier" value={item.modifier} onChange={(v) => update({ experiences: character.experiences.map((x, n) => n === i ? { ...x, modifier: v } : x) })} />
             </div>)}</div></Section>
-          <Section title="Gold"><div className="gold-tracks">
-            <Track label="Handfuls" values={character.gold.handfuls} onChange={(v) => update({ gold: { ...character.gold, handfuls: v } })} shape="circle" />
-            <Track label="Bags" values={character.gold.bags} onChange={(v) => update({ gold: { ...character.gold, bags: v } })} shape="bag" />
-            <label className="chest-mark"><span>Chest</span><input type="checkbox" checked={character.gold.chest} onChange={(e) => update({ gold: { ...character.gold, chest: e.target.checked } })} /></label>
-          </div></Section>
+          <Section title="Gold">
+            <div className="gold-tracks">
+              <Track label="Handfuls of gold" values={character.gold.handfuls} onChange={(v) => update({ gold: { ...character.gold, handfuls: v } })} shape="hand" />
+              <Track label="Bags of gold" values={character.gold.bags} onChange={(v) => update({ gold: { ...character.gold, bags: v } })} shape="bag" />
+              <div className="gold-chest">
+                <span>Chest of gold</span>
+                <button type="button" className={character.gold.chest ? 'gold-token marked' : 'gold-token'}
+                  aria-pressed={character.gold.chest} aria-label="Chest of gold"
+                  onClick={() => update({ gold: { ...character.gold, chest: !character.gold.chest } })}>
+                  <svg viewBox="0 0 40 34" aria-hidden="true">
+                    <path d="M4 13h32v17H4zM3 10h34v6H3zM8 10V6h24v4M16 17h8v6h-8zM8 16v12m24-12v12" />
+                    <path d="M4 13 9 17h22l5-4M20 4v4" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </Section>
           <Section title="Class feature"><Notes label="Class feature notes" value={character.classFeature} onChange={(v) => update({ classFeature: v })} rows={6} /></Section>
         </div>
 

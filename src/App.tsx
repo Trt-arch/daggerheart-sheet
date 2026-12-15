@@ -652,8 +652,17 @@ export default function App() {
         </div>
       </div>
     </div>
-    <footer><span>Unofficial fan-made character sheet · Not affiliated with Darrington Press or Critical Role.</span>
-      <span>Character data stays in this browser unless exported.</span></footer>
+    <footer className="app-footer">
+      <span>Unofficial fan-made character sheet · Not affiliated with Darrington Press or Critical Role.</span>
+      <span>Character data stays in this browser unless exported.</span>
+      <span className="app-attribution">
+        This product includes materials from the Daggerheart System Reference Document 1.0, © Critical Role, LLC. under the terms of the Darrington Press Community Gaming License.
+        <a href="https://www.daggerheart.com/srd/" target="_blank" rel="noreferrer"> SRD source</a> ·
+        <a href="https://darringtonpress.com/license/" target="_blank" rel="noreferrer"> DPCGL 2.0</a> ·
+        <a href="https://github.com/daggersearch/daggerheart-data" target="_blank" rel="noreferrer"> card data source</a>.
+        Card text is normalized for this app; the upstream dataset states there are no previous modifications by others. Official card artwork and trade dress are not included.
+      </span>
+    </footer>
 
     {inventoryOpen && <div className="inventory-scrim" onMouseDown={() => setInventoryOpen(false)}>
       <aside className="inventory-drawer" role="dialog" aria-modal="true" aria-label="Character inventory"

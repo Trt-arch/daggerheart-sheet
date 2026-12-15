@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import './diceRoller.css';
+import { playOutcome, playRoll, setSoundEnabled, soundEnabled } from './diceSound';
 
 type Trait = 'Agility' | 'Strength' | 'Finesse' | 'Instinct' | 'Presence' | 'Knowledge';
 const TRAITS: Trait[] = ['Agility', 'Strength', 'Finesse', 'Instinct', 'Presence', 'Knowledge'];
@@ -8,6 +9,7 @@ export type RollerProps = {
   traits: Record<Trait, string>;
   experiences: { name: string; modifier: string }[];
   proficiency: number;
+  hopeCount: number;
   weapons: { label: string; name: string; damage: string }[];
   onApply: (change: { hope: number; stress: number }) => void;
   onClose: () => void;
@@ -16,7 +18,7 @@ export type RollerProps = {
 type Mode = 'normal' | 'advantage' | 'disadvantage';
 type Duality = {
   id: number; hope: number; fear: number; extra: number | null; mods: { label: string; value: number }[];
-  total: number; crit: boolean; outcome: 'hope' | 'fear' | 'crit'; hopeChange: number; stressChange: number; applied: boolean; title: string;
+  total: number; crit: boolean; outcome: 'hope' | 'fear' | 'crit'; hopeGain: number; hopeSpent: number; stressChange: number; title: string;
 };
 
 const roll = (sides: number) => 1 + Math.floor(Math.random() * sides);
@@ -56,11 +58,16 @@ function parseDamage(text: string): { sides: number; flat: number; note: string 
   return { sides: Number(match[2]), flat: match[3] ? Number(match[3].replace(/\s/g, '')) : 0, note: match[4].trim() };
 }
 
-export default function DiceRoller({ traits, experiences, proficiency, weapons, onApply, onClose }: RollerProps) {
+export default function DiceRoller(props: RollerProps) {
+  const { traits, experiences, proficiency, hopeCount, weapons, onClose } = props;
+  const latest = useRef(props);
+  latest.current = props;
+  const [sound, setSound] = useState(soundEnabled);
   const [tab, setTab] = useState<'duality' | 'damage'>('duality');
   const [trait, setTrait] = useState<Trait | ''>('');
   const [manual, setManual] = useState('0');
-  const [usedExp, setUsedExp] = useState<number[]>([]);
+  const [useExp, setUseExp] = useState(false);
+  const [expIndex, setExpIndex] = useState(0);
   const [mode, setMode] = useState<Mode>('normal');
   const [rolling, setRolling] = useState(false);
   const [shown, setShown] = useState({ hope: 0, fear: 0, extra: 0 });
@@ -93,23 +100,28 @@ export default function DiceRoller({ traits, experiences, proficiency, weapons, 
     const extra = mode === 'normal' ? null : roll(6);
     const mods: { label: string; value: number }[] = [];
     if (trait) mods.push({ label: trait, value: num(traits[trait]) });
-    const exps = usedExp.map((i) => experiences[i]).filter(Boolean);
-    exps.forEach((exp) => mods.push({ label: exp.name || 'Experience', value: num(exp.modifier) }));
+    const exp = useExp ? experiences[expIndex] : undefined;
+    if (exp) mods.push({ label: exp.name || 'Experience', value: num(exp.modifier) });
     if (num(manual)) mods.push({ label: 'Modifier', value: num(manual) });
     const bonus = extra === null ? 0 : mode === 'advantage' ? extra : -extra;
     const total = hope + fear + bonus + mods.reduce((sum, m) => sum + m.value, 0);
     const crit = hope === fear;
     const outcome = crit ? 'crit' : hope > fear ? 'hope' : 'fear';
-    const hopeChange = (outcome === 'fear' ? 0 : 1) - exps.length;
     const next: Duality = {
-      id: Date.now(), hope, fear, extra, mods, total, crit, outcome, hopeChange, stressChange: crit ? 1 : 0, applied: false,
+      id: Date.now(), hope, fear, extra, mods, total, crit, outcome,
+      hopeGain: outcome === 'fear' ? 0 : 1, hopeSpent: exp ? 1 : 0, stressChange: crit ? 1 : 0,
       title: [trait || 'Duality roll', mode !== 'normal' ? mode : ''].filter(Boolean).join(' · '),
     };
+    playRoll(reduced ? 250 : 950);
+    setUseExp(false);
     setResult(null);
     animate(() => setShown({ hope: roll(12), fear: roll(12), extra: roll(6) }), () => {
       setShown({ hope, fear, extra: extra ?? 0 });
       setResult(next);
-      setHistory((h) => [`${next.title}: ${total} ${crit ? 'critical success' : outcome === 'hope' ? 'with Hope' : 'with Fear'} (${hope}+${fear})`, ...h].slice(0, 8));
+      playOutcome(outcome);
+      const net = next.hopeGain - next.hopeSpent;
+      if (net || next.stressChange) latest.current.onApply({ hope: net, stress: next.stressChange });
+      setHistory((h) => [`${next.title}: ${total} ${crit ? 'critical success' : outcome === 'hope' ? 'with Hope' : 'with Fear'} (${hope}+${fear})`, ...h].slice(0, 3));
     });
   };
 
@@ -123,23 +135,19 @@ export default function DiceRoller({ traits, experiences, proficiency, weapons, 
     const crit = critDamage ? parsed.sides : 0;
     const total = dice.reduce((a, b) => a + b, 0) + parsed.flat + crit;
     setDamage(null);
+    playRoll(reduced ? 250 : 950);
     animate(() => setDamage({ dice: dice.map(() => roll(parsed.sides)), sides: parsed.sides, flat: parsed.flat, crit, total: 0, note: parsed.note }), () => {
       setDamage({ dice, sides: parsed.sides, flat: parsed.flat, crit, total, note: parsed.note });
-      setHistory((h) => [`${weapon.name || weapon.label} damage: ${total}${parsed.note ? ' ' + parsed.note : ''}`, ...h].slice(0, 8));
+      setHistory((h) => [`${weapon.name || weapon.label} damage: ${total}${parsed.note ? ' ' + parsed.note : ''}`, ...h].slice(0, 3));
     });
   };
 
-  const apply = () => {
-    if (!result || result.applied) return;
-    onApply({ hope: result.hopeChange, stress: result.stressChange });
-    setResult({ ...result, applied: true });
-  };
-
   const outcomeText = result ? (result.crit ? 'Critical success!' : result.outcome === 'hope' ? 'With Hope' : 'With Fear') : '';
-  const applyText = result ? [
-    result.hopeChange ? `${result.hopeChange > 0 ? '+' : '−'}${Math.abs(result.hopeChange)} Hope` : '',
-    result.stressChange ? 'clear 1 Stress' : '',
-  ].filter(Boolean).join(', ') : '';
+  const changes = result ? [
+    result.hopeGain ? '+1 Hope' : '',
+    result.hopeSpent ? '−1 Hope (experience)' : '',
+    result.stressChange ? 'Stress −1' : '',
+  ].filter(Boolean) : [];
   const weapon = weapons[weaponIndex];
   const parsedDamage = weapon ? parseDamage(weapon.damage) : null;
   const liveExperiences = experiences.map((exp, index) => ({ exp, index })).filter(({ exp }) => exp.name.trim() || exp.modifier.trim());
@@ -151,7 +159,13 @@ export default function DiceRoller({ traits, experiences, proficiency, weapons, 
           <button type="button" role="tab" aria-selected={tab === 'duality'} className={tab === 'duality' ? 'on' : ''} onClick={() => setTab('duality')}>Duality roll</button>
           <button type="button" role="tab" aria-selected={tab === 'damage'} className={tab === 'damage' ? 'on' : ''} onClick={() => setTab('damage')}>Damage</button>
         </div>
-        <button type="button" className="roller-close" onClick={onClose} aria-label="Close dice roller" title="Close (R)">×</button>
+        <div className="roller-head-actions">
+          <button type="button" className={'roller-sound' + (sound ? ' on' : '')} aria-pressed={sound} aria-label={sound ? 'Mute dice sounds' : 'Turn dice sounds on'} title={sound ? 'Sound on' : 'Sound off'}
+            onClick={() => { const next = !sound; setSound(next); setSoundEnabled(next); }}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />{!sound && <path d="M3 3l18 18" />}</svg>
+          </button>
+          <button type="button" className="roller-close" onClick={onClose} aria-label="Close dice roller" title="Close (R)">×</button>
+        </div>
       </header>
 
       {tab === 'duality' ? <>
@@ -167,9 +181,8 @@ export default function DiceRoller({ traits, experiences, proficiency, weapons, 
             {result.extra !== null && <> {result.extra && mode !== 'disadvantage' ? '+' : '−'} {result.extra}<small> d6</small></>}
             {result.mods.map((m, i) => <span key={i}> {m.value >= 0 ? '+' : '−'} {Math.abs(m.value)}<small> {m.label}</small></span>)}
           </div>
-          {applyText
-            ? <button type="button" className="roller-apply" disabled={result.applied} onClick={apply}>{result.applied ? 'Applied to sheet' : 'Apply to sheet: ' + applyText}</button>
-            : <p className="roller-note">{result.outcome === 'fear' ? 'The GM gains a Fear.' : ''}</p>}
+          {changes.length > 0 && <p className="roller-applied">{changes.join(' · ')} <small>added to your sheet</small></p>}
+          {result.outcome === 'fear' && <p className="roller-note">The GM gains a Fear.</p>}
         </div> : <div className="roller-result idle">{rolling ? 'Rolling…' : 'Choose a trait and roll.'}</div>}
 
         <div className="roller-group">
@@ -181,12 +194,15 @@ export default function DiceRoller({ traits, experiences, proficiency, weapons, 
           </div>
         </div>
         {liveExperiences.length > 0 && <div className="roller-group">
-          <span className="roller-label">Experiences <small>(each costs 1 Hope)</small></span>
-          <div className="roller-chips">
-            {liveExperiences.map(({ exp, index }) => <button type="button" key={index} className={usedExp.includes(index) ? 'on' : ''}
-              aria-pressed={usedExp.includes(index)} onClick={() => setUsedExp((cur) => cur.includes(index) ? cur.filter((i) => i !== index) : [...cur, index])}>
+          <label className={'roller-check roller-exp' + (hopeCount < 1 ? ' disabled' : '')}>
+            <input type="checkbox" checked={useExp && hopeCount > 0} disabled={hopeCount < 1} onChange={(event) => setUseExp(event.target.checked)} />
+            Use an experience <small>(spend 1 Hope{hopeCount < 1 ? ' · you have none' : ''})</small>
+          </label>
+          {useExp && <div className="roller-chips">
+            {liveExperiences.map(({ exp, index }) => <button type="button" key={index} className={expIndex === index ? 'on' : ''}
+              aria-pressed={expIndex === index} onClick={() => setExpIndex(index)}>
               {exp.name || 'Experience ' + (index + 1)} <b>{signed(num(exp.modifier))}</b></button>)}
-          </div>
+          </div>}
         </div>}
         <div className="roller-row">
           <div className="roller-group">

@@ -1192,6 +1192,7 @@ export default function App() {
     {rollerOpen && <DiceRoller
       traits={character.traits} experiences={character.experiences}
       proficiency={character.proficiency.filter(Boolean).length}
+      hopeCount={character.hope.filter(Boolean).length}
       weapons={[
         { label: 'Primary', name: character.primaryWeapon.name, damage: character.primaryWeapon.damage },
         { label: 'Secondary', name: character.secondaryWeapon.name, damage: character.secondaryWeapon.damage },

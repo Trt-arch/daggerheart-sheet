@@ -135,3 +135,18 @@ html[data-theme="light"] .inventory-scrim { background: rgba(0, 0, 0, .35); }
 .pinned-card .inventory-card-type { white-space: nowrap; }
 .pinned-card .inventory-card-actions { margin-left: auto; flex: none; }
 .inventory-secondary-view .pinned-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); }
+
+/* Character portrait */
+.identity { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 16px; }
+@media (max-width: 760px) { .identity { grid-template-columns: auto minmax(0, 1fr); } .identity .level-box { grid-column: 1 / -1; } }
+.portrait-wrap { position: relative; width: 112px; height: 112px; }
+.portrait { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; overflow: hidden; cursor: pointer; box-sizing: border-box;
+  border: 2px solid var(--gold, #c9a24b); background: radial-gradient(circle at 35% 30%, #2a2f3a, #14171d); box-shadow: 0 0 0 4px #0008, inset 0 0 18px #0009; transition: box-shadow .15s, transform .15s; }
+.portrait:hover, .portrait:focus-within { box-shadow: 0 0 0 4px #c9a24b55, inset 0 0 18px #0009; transform: scale(1.02); }
+.portrait img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.portrait input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+.portrait-empty { display: grid; justify-items: center; gap: 2px; color: #b9a572; }
+.portrait-empty svg { width: 40px; height: 40px; fill: none; stroke: currentColor; stroke-width: 1.4; }
+.portrait-empty small { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; }
+.portrait-remove { position: absolute; top: 2px; right: 2px; width: 24px; height: 24px; padding: 0; border-radius: 50%; line-height: 1; font-size: 16px; cursor: pointer; opacity: 0; transition: opacity .15s; }
+.portrait-wrap:hover .portrait-remove, .portrait-remove:focus-visible { opacity: 1; }

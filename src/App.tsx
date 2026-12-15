@@ -78,7 +78,7 @@ type Character = {
   armor: { name: string; thresholds: string; score: string; feature: string };
   inventory: string[]; inventoryWeapons: Weapon[]; inventoryCards: InventoryCard[]; levelUp: LevelUpProgress; journal: Journal;
   /** Order of the pinned cards on the sheet (card ids), and whether they are grouped by type. */
-  pinnedOrder: string[]; pinnedGrouped: boolean; inventoryGrouped?: boolean;
+  pinnedOrder: string[]; pinnedGrouped: boolean; inventoryGrouped?: boolean; /** Character portrait (square WebP data URL). */ portrait?: string;
 };
 type Store = { version: 1; activeId: string; characters: Character[] };
 
@@ -271,6 +271,33 @@ function migrateInventoryCards(character: Character): InventoryCard[] {
 }
 
 
+/** Crops the image to a centred square and shrinks it to a small WebP for the character portrait. */
+async function compressPortrait(file: File): Promise<string> {
+  if (!file.type.startsWith('image/')) throw new Error('Choose an image file.');
+  if (file.size > 12 * 1024 * 1024) throw new Error('Choose an image smaller than 12 MB.');
+  const bitmap = await createImageBitmap(file);
+  const side = Math.min(bitmap.width, bitmap.height);
+  const size = Math.min(360, side);
+  const canvas = document.createElement('canvas');
+  canvas.width = size; canvas.height = size;
+  const context = canvas.getContext('2d');
+  if (!context) { bitmap.close(); throw new Error('This browser could not prepare the image.'); }
+  context.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, size, size);
+  bitmap.close();
+  for (const quality of [0.85, 0.75, 0.65, 0.5]) {
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', quality));
+    if (blob && blob.size <= 150 * 1024) {
+      return await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(new Error('Could not read the image.'));
+        reader.readAsDataURL(blob);
+      });
+    }
+  }
+  throw new Error('This image is too detailed to fit local storage. Try a smaller image.');
+}
+
 async function compressCardArtwork(file: File): Promise<string> {
   if (!file.type.startsWith('image/')) throw new Error('Choose an image file.');
   if (file.size > 12 * 1024 * 1024) throw new Error('Choose an image smaller than 12 MB.');
@@ -352,6 +379,7 @@ function loadStore(): Store {
       pinnedOrder: Array.isArray(item.pinnedOrder) ? item.pinnedOrder.filter((id): id is string => typeof id === 'string') : [],
       pinnedGrouped: item.pinnedGrouped === true,
       inventoryGrouped: item.inventoryGrouped === true,
+      portrait: typeof item.portrait === 'string' && item.portrait.startsWith('data:image/') ? item.portrait : undefined,
       gold: {
         ...item.gold,
         handfuls: Array.from({ length: 10 }, (_, index) => item.gold.handfuls[index] ?? false),
@@ -1034,6 +1062,7 @@ export default function App() {
       pinnedOrder: Array.isArray(item.pinnedOrder) ? item.pinnedOrder.filter((id): id is string => typeof id === 'string') : [],
       pinnedGrouped: item.pinnedGrouped === true,
       inventoryGrouped: item.inventoryGrouped === true,
+      portrait: typeof item.portrait === 'string' && item.portrait.startsWith('data:image/') ? item.portrait : undefined,
         traitMarks: Object.fromEntries(TRAITS.map((trait) => [trait, item.traitMarks?.[trait] ?? false])) as Record<Trait, boolean>,
         spellcastTrait: TRAITS.includes(item.spellcastTrait as Trait) ? item.spellcastTrait : '',
         gold: {
@@ -1111,6 +1140,20 @@ export default function App() {
 
     <div className="sheet">
       <div className="identity">
+        <div className="portrait-wrap">
+          <label className={'portrait' + (character.portrait ? ' has-image' : '')} title={character.portrait ? 'Change portrait' : 'Add a portrait'}>
+            {character.portrait
+              ? <img src={character.portrait} alt={(character.name || 'Character') + ' portrait'} />
+              : <span className="portrait-empty"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="4" /><path d="M4.5 21c.8-4.2 3.9-6.5 7.5-6.5s6.7 2.3 7.5 6.5" /></svg><small>Add portrait</small></span>}
+            <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" aria-label="Upload character portrait" onChange={async (event) => {
+              const file = event.currentTarget.files?.[0];
+              event.currentTarget.value = '';
+              if (!file) return;
+              try { update({ portrait: await compressPortrait(file) }); } catch (error) { tell(error instanceof Error ? error.message : 'Could not add the portrait.', 'error'); }
+            }} />
+          </label>
+          {character.portrait && <button type="button" className="portrait-remove" aria-label="Remove portrait" title="Remove portrait" onClick={() => update({ portrait: undefined })}>×</button>}
+        </div>
         <div className="identity-grid">
           <Field label="Name" value={character.name} onChange={(v) => update({ name: v })} />
           <Field label="Pronouns" value={character.pronouns} onChange={(v) => update({ pronouns: v })} />

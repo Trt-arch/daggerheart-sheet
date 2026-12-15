@@ -869,10 +869,13 @@ export default function App() {
       </div>
     </div>
 
-    <nav className="mobile-tabs"><button className={tab === 'core' ? 'active' : ''} onClick={() => setTab('core')}>Core sheet</button>
-      <button className={tab === 'gear' ? 'active' : ''} onClick={() => setTab('gear')}>Equipment</button></nav>
+    <nav className="mobile-tabs" aria-label="Character sheet pages">
+      <button className={tab === 'core' ? 'active' : ''} onClick={() => setTab('core')}>Core sheet</button>
+      <button className={tab === 'gear' ? 'active' : ''} onClick={() => setTab('gear')}>Equipment</button>
+      <button className={tab === 'levelup' ? 'active' : ''} onClick={() => setTab('levelup')}>Level Up</button>
+    </nav>
 
-    <div className="sheet">
+    <div className={`sheet ${tab === 'levelup' ? 'mobile-hide' : ''}`}>
       <div className="identity">
         <div className="identity-grid">
           <Field label="Name" value={character.name} onChange={(v) => update({ name: v })} />
@@ -998,6 +1001,148 @@ export default function App() {
         </div>
       </div>
     </div>
+
+    <div className={`level-up-page ${tab !== 'levelup' ? 'mobile-hide' : ''}`}>
+      <header className="level-up-page-header">
+        <div>
+          <span>CHARACTER PROGRESSION</span>
+          <h2>Level Up</h2>
+          <p>Record the benefits and choose two advancements at each tier. Your selections are saved with this character.</p>
+        </div>
+        <div className="level-up-current-level">CURRENT LEVEL <strong>{character.level || '—'}</strong></div>
+      </header>
+
+      <div className="level-up-tier-grid">
+        {LEVEL_UP_TIERS.map((tier) => {
+          const progress = character.levelUp[tier.key];
+          const tierFull = progress.selectedOptions.length >= 2;
+          return <section className="level-up-tier" key={tier.key}>
+            <header className="level-up-tier-header">
+              <div className="level-up-tier-ribbon">
+                <strong>{tier.label}</strong>
+                <span>{tier.levels}</span>
+              </div>
+              <p>{tier.header}</p>
+            </header>
+
+            <div className="level-up-tier-body">
+              <div className="level-up-benefits">
+                <label className="level-up-experience">
+                  <span>ADDITIONAL EXPERIENCE · +2</span>
+                  <input
+                    value={progress.bonusExperienceName}
+                    placeholder="Name the new Experience"
+                    onChange={(event) => updateLevelUpTier(tier.key, { bonusExperienceName: event.target.value })}
+                  />
+                </label>
+                <label className="level-up-benefit-check">
+                  <input type="checkbox" checked={progress.proficiencyBonusApplied}
+                    onChange={(event) => updateLevelUpTier(tier.key, { proficiencyBonusApplied: event.target.checked })} />
+                  <span><strong>+1 Proficiency</strong><small>Mark when recorded on your character.</small></span>
+                </label>
+                {tier.key !== 'tier2' && (
+                  <div className="level-up-clear-traits">
+                    <div>
+                      <strong>Clear all character trait marks</strong>
+                      <small>{progress.traitMarksCleared ? 'Trait marks cleared for this tier.' : 'Required at this level.'}</small>
+                    </div>
+                    <button type="button" disabled={progress.traitMarksCleared}
+                      onClick={() => clearTraitMarksForTier(tier.key)}>
+                      {progress.traitMarksCleared ? 'Cleared' : 'Clear marks'}
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <div className="level-up-choice-heading">
+                <span>{tier.chooseText}</span>
+                <strong>{progress.selectedOptions.length}/2</strong>
+              </div>
+
+              <div className="level-up-options">
+                {tier.options.map((option) => {
+                  const selected = progress.selectedOptions.includes(option.id);
+                  const crossedOut = levelUpOptionCrossedOut(tier.key, option.id);
+                  const blockedByLimit = !selected && tierFull;
+                  const disabled = crossedOut || blockedByLimit;
+                  return <div className={`level-up-option ${selected ? 'selected' : ''} ${crossedOut ? 'crossed-out' : ''} ${blockedByLimit ? 'limit-reached' : ''}`} key={option.id}>
+                    <label className="level-up-option-main">
+                      <input type="checkbox" checked={selected} disabled={disabled}
+                        onChange={() => toggleLevelUpOption(tier.key, option.id)} />
+                      <span className="level-up-option-text">
+                        <strong>{option.text}</strong>
+                        {option.note && <small>{option.note}</small>}
+                      </span>
+                    </label>
+
+                    {selected && option.id === 'traits' && (
+                      <div className="level-up-option-details">
+                        {[0, 1].map((index) => (
+                          <label key={index}>
+                            <span>Trait {index + 1}</span>
+                            <select value={progress.traitChoices[index] ?? ''}
+                              onChange={(event) => {
+                                const choices = [...progress.traitChoices];
+                                choices[index] = event.target.value;
+                                updateLevelUpTier(tier.key, { traitChoices: choices.slice(0, 2) });
+                              }}>
+                              <option value="">Choose trait</option>
+                              {TRAITS.map((trait) => <option key={trait} value={trait}
+                                disabled={index === 1 && progress.traitChoices[0] === trait}>{trait}</option>)}
+                            </select>
+                          </label>
+                        ))}
+                      </div>
+                    )}
+
+                    {selected && option.id === 'experiences' && (
+                      <div className="level-up-option-details">
+                        {[0, 1].map((index) => (
+                          <label key={index}>
+                            <span>Experience {index + 1}</span>
+                            <input value={progress.experienceChoices[index] ?? ''} placeholder="Experience name"
+                              onChange={(event) => {
+                                const choices = [...progress.experienceChoices];
+                                choices[index] = event.target.value;
+                                updateLevelUpTier(tier.key, { experienceChoices: choices.slice(0, 2) });
+                              }} />
+                          </label>
+                        ))}
+                      </div>
+                    )}
+
+                    {selected && option.id === 'domain-card' && (
+                      <div className="level-up-option-details">
+                        <label><span>Card name</span><input value={progress.domainCardName} placeholder="Domain card"
+                          onChange={(event) => updateLevelUpTier(tier.key, { domainCardName: event.target.value })} /></label>
+                        <label><span>Domain</span><input value={progress.domainName} placeholder="Domain"
+                          onChange={(event) => updateLevelUpTier(tier.key, { domainName: event.target.value })} /></label>
+                      </div>
+                    )}
+
+                    {selected && option.id === 'multiclass' && (
+                      <div className="level-up-option-details">
+                        <label><span>Additional class</span><input value={progress.multiclassClass} placeholder="Class name"
+                          onChange={(event) => updateLevelUpTier(tier.key, { multiclassClass: event.target.value })} /></label>
+                      </div>
+                    )}
+                    {crossedOut && <span className="level-up-crossed-note">Crossed out by the other subclass / multiclass choice.</span>}
+                  </div>;
+                })}
+              </div>
+
+              <p className="level-up-tier-footer">
+                Update your level and adjust your damage thresholds accordingly. Take an additional domain card of your level or lower from a domain you have access to.
+              </p>
+            </div>
+          </section>;
+        })}
+      </div>
+      <p className="level-up-page-note">
+        Advancement choices are recorded here; update the related trait, Experience, Proficiency, Evasion, Health, Stress and damage-threshold values on the main sheet as applicable.
+      </p>
+    </div>
+
     <footer className="app-footer">
       <span>Unofficial fan-made character sheet · Not affiliated with Darrington Press or Critical Role.</span>
       <span>Character data stays in this browser unless exported.</span>

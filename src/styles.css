@@ -300,18 +300,6 @@ footer { display: flex; justify-content: space-between; gap: 12px; padding: 12px
   font-weight: 850;
   white-space: nowrap;
 }
-.resource-track-capacity {
-  width: 42px;
-  min-height: 24px;
-  padding: 2px 3px;
-  border: 1px solid #5b626c;
-  border-radius: 4px;
-  color: #eeeae1;
-  background: #1b1f26;
-  text-align: center;
-  font-size: 10px;
-  font-weight: 750;
-}
 .resource-track-cells {
   display: flex;
   align-items: center;
@@ -442,31 +430,6 @@ footer { display: flex; justify-content: space-between; gap: 12px; padding: 12px
   gap: 14px;
   flex-wrap: wrap;
 }
-.hp-capacity-control {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  color: var(--muted);
-}
-.hp-capacity-control > span {
-  font-size: 9px;
-  line-height: 1;
-  font-weight: 800;
-  letter-spacing: .1em;
-}
-.hp-capacity-control select {
-  width: 48px;
-  min-height: 32px;
-  padding: 3px 5px;
-  border: 1px solid #5b626c;
-  border-radius: 5px;
-  color: #eeeae1;
-  background: #1b1f26;
-  text-align: center;
-  font-size: 11px;
-  font-weight: 750;
-}
-
 /* Native number inputs use a clean field without browser increment/decrement steppers. */
 input[type="number"] {
   appearance: textfield;
@@ -2632,29 +2595,6 @@ input[type="number"]::-webkit-outer-spin-button {
 }
 
 /* Maximum HP belongs beside the Health track, not in the character toolbar. */
-.health-capacity-select {
-  width: 37px;
-  min-width: 37px;
-  height: 23px;
-  min-height: 23px;
-  margin-left: 1px;
-  padding: 1px 3px;
-  border: 1px solid #626c79;
-  border-radius: 5px;
-  color: #f0e5d2;
-  background: #1d232b;
-  font-size: 9px;
-  font-weight: 850;
-  line-height: 1;
-  text-align: center;
-  cursor: pointer;
-}
-.health-capacity-select:hover,
-.health-capacity-select:focus-visible {
-  border-color: #d8b77d;
-  outline: none;
-  box-shadow: 0 0 0 2px rgba(216,183,125,.15);
-}
 .resource-track-label {
   flex: 0 0 104px;
 }

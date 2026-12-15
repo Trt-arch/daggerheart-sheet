@@ -1,0 +1,36 @@
+/* Gold: Handfuls and Bags each on one line (ten boxes), the chest at the right. */
+.gold-tracks.gold-layout {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: 10px;
+  row-gap: 8px;
+}
+.gold-layout .gold-row-label {
+  grid-column: 1; color: #d9dce1; font-size: 11px; font-weight: 750; letter-spacing: .04em;
+}
+.gold-layout .gold-row-1 { grid-row: 1; }
+.gold-layout .gold-row-2 { grid-row: 2; }
+.gold-layout .track-wrap { grid-column: 2; margin: 0; gap: 0; width: 100%; }
+.gold-layout .track-wrap:nth-of-type(1), .gold-layout .gold-row-1 + .track-wrap { grid-row: 1; }
+.gold-layout .gold-row-2 + .track-wrap { grid-row: 2; }
+.gold-tracks.gold-layout .track-hand,
+.gold-tracks.gold-layout .track-bag {
+  display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 3px; justify-items: stretch;
+}
+.gold-tracks.gold-layout .track-hand button,
+.gold-tracks.gold-layout .track-bag button {
+  width: 100%; height: auto; min-width: 0; min-height: 0; aspect-ratio: 1; max-width: 34px; justify-self: center;
+}
+.gold-tracks.gold-layout .gi { width: 78%; height: 78%; }
+.gold-layout .gold-chest {
+  grid-column: 3; grid-row: 1 / span 2; align-self: center; padding: 0; gap: 4px;
+}
+.gold-layout .gold-chest > span { font-size: 9px; }
+@media (max-width: 760px) {
+  .gold-tracks.gold-layout { grid-template-columns: max-content minmax(0, 1fr) auto; column-gap: 6px; }
+  .gold-layout .gold-row-label { font-size: 10px; }
+  .gold-tracks.gold-layout .track-hand, .gold-tracks.gold-layout .track-bag { gap: 2px; }
+  .gold-tracks.gold-layout .gold-token { width: 46px; height: 38px; min-height: 0; }
+}

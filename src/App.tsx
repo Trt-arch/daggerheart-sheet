@@ -11,6 +11,7 @@ import './pinnedCards.css';
 import './badges.css';
 import './confirmButton.css';
 import './readability.css';
+import './goldRows.css';
 import { emptyLevelUpProgress, normalizeLevelUpProgress, type LevelUpProgress } from './levelUp';
 
 type Trait = 'Agility' | 'Strength' | 'Finesse' | 'Instinct' | 'Presence' | 'Knowledge';
@@ -319,12 +320,21 @@ function Notes({ label, value, onChange, rows = 3 }: {
     <textarea rows={rows} value={value} onChange={(event) => onChange(event.target.value)} /></label>;
 }
 
-function Track({ label, values, onChange, shape = 'square' }: {
+function Track({ label, values, onChange, shape = 'square', fill = false, inline = false }: {
   label: string; values: boolean[]; onChange: (values: boolean[]) => void; shape?: string;
+  /** Progress style: marking a box also marks every box before it; clicking the last marked box removes it. */
+  fill?: boolean;
+  /** Hide the title above the boxes (the label is still used for screen readers). */
+  inline?: boolean;
 }) {
-  const toggle = (index: number) => onChange(values.map((value, i) => i === index ? !value : value));
+  const toggle = (index: number) => {
+    if (!fill) { onChange(values.map((value, i) => i === index ? !value : value)); return; }
+    const count = values.lastIndexOf(true) + 1;                 // how many boxes are filled right now
+    const next = index === count - 1 ? index : index + 1;       // last filled box -> step back, otherwise fill up to here
+    onChange(values.map((_, i) => i < next));
+  };
   return <div className={`track-wrap ${shape === 'shield' ? 'track-wrap-shields' : ''}`}>
-    <div className="track-title"><span>{label}</span></div>
+    {!inline && <div className="track-title"><span>{label}</span></div>}
     <div className={`track track-${shape}`}>{values.map((marked, i) =>
       <button key={i} type="button" className={marked ? 'marked' : ''} aria-pressed={marked}
         aria-label={`${label} ${i + 1}`} onClick={() => toggle(i)}>
@@ -940,7 +950,7 @@ export default function App() {
             <div className="hope-content">
               <div className="hope-marks">
                 <div className="hope-label">HOPE</div>
-                <Track label="" values={character.hope} onChange={(v) => update({ hope: v })} shape="diamond" />
+                <Track label="Hope" fill values={character.hope} onChange={(v) => update({ hope: v })} shape="diamond" />
               </div>
               <div className="hope-feature">
                 <Notes label="Hope feature" value={character.hopeFeature} onChange={(v) => update({ hopeFeature: v })} rows={2} />
@@ -953,11 +963,15 @@ export default function App() {
               <Field label="Modifier" value={item.modifier} onChange={(v) => update({ experiences: character.experiences.map((x, n) => n === i ? { ...x, modifier: v } : x) })} />
             </div>)}</div></Section>
           <Section title="Gold">
-            <div className="gold-tracks">
-              <Track label="Handfuls of gold" values={character.gold.handfuls} onChange={(v) => update({ gold: { ...character.gold, handfuls: v } })} shape="hand" />
-              <Track label="Bags of gold" values={character.gold.bags} onChange={(v) => update({ gold: { ...character.gold, bags: v } })} shape="bag" />
+            <div className="gold-tracks gold-layout">
+              <span className="gold-row-label gold-row-1">Handfuls</span>
+              <Track inline fill label="Handfuls of gold" values={character.gold.handfuls} shape="hand"
+                onChange={(v) => update({ gold: { ...character.gold, handfuls: v } })} />
+              <span className="gold-row-label gold-row-2">Bags</span>
+              <Track inline fill label="Bags of gold" values={character.gold.bags} shape="bag"
+                onChange={(v) => update({ gold: { ...character.gold, bags: v } })} />
               <div className="gold-chest">
-                <span>Chest of gold</span>
+                <span>Chest</span>
                 <button type="button" className={character.gold.chest ? 'gold-token marked' : 'gold-token'}
                   aria-pressed={character.gold.chest} aria-label="Chest of gold"
                   onClick={() => update({ gold: { ...character.gold, chest: !character.gold.chest } })}>

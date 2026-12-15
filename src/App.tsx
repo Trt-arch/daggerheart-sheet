@@ -356,8 +356,12 @@ function ResourceTrack({ label, values, solid, onChange, onSolidChange }: {
   onSolidChange: (values: boolean[]) => void;
 }) {
   const visibleSlots = values.length;
-  const toggleMark = (index: number) =>
-    onChange(values.map((value, i) => i === index ? !value : value));
+  // Progress style: marking a box fills every box before it; clicking the last marked box removes just that one.
+  const toggleMark = (index: number) => {
+    const count = values.lastIndexOf(true) + 1;
+    const next = index === count - 1 ? index : index + 1;
+    onChange(values.map((_, i) => i < next));
+  };
   const toggleOutline = (index: number) =>
     onSolidChange(solid.map((value, i) => i === index ? !value : value));
 
@@ -375,8 +379,8 @@ function ResourceTrack({ label, values, solid, onChange, onSolidChange }: {
           type="button"
           className={`resource-cell ${marked ? 'marked' : ''} ${solidOutline ? 'solid-outline' : 'dotted-outline'}`}
           aria-pressed={marked}
-          aria-label={`${label} box ${index + 1}. Left click to mark; right click to toggle solid outline.`}
-          title="Left-click to mark. Right-click to switch dotted/solid outline."
+          aria-label={`${label} box ${index + 1}. Left click to mark up to this box; right click to toggle solid outline.`}
+          title="Left-click to mark up to here. Right-click to switch dotted/solid outline."
           onClick={() => toggleMark(index)}
           onContextMenu={(event) => { event.preventDefault(); toggleOutline(index); }}
         />;

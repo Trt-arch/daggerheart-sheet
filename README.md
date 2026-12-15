@@ -76,6 +76,18 @@ The right-side card drawer has four views: **Inventory**, **Card database**, **V
 - The former custom Ability, Item, and Weapon creation buttons have been removed. Existing custom cards from older saves are retained and remain editable.
 - Existing character saves are migrated when loaded. Older transformation cards are converted to feature-only cards and their transformation questions are removed; their existing card locations default to Inventory.
 
+## Level Up page
+
+A responsive Level Up page is appended after the main sheet on desktop and is available as a third page tab on smaller screens. It follows the supplied three-tier reference:
+
+- **Tier 2 (levels 2–4):** level 2 bonus Experience at +2, +1 Proficiency, and two selectable advancement options.
+- **Tier 3 (levels 5–7):** level 5 bonus Experience at +2, trait-mark clearing, +1 Proficiency, and two selectable options, including subclass upgrade, Proficiency increase or multiclass.
+- **Tier 4 (levels 8–10):** level 8 bonus Experience at +2, trait-mark clearing, +1 Proficiency, and two selectable options.
+
+Each tier saves its selected options and the associated trait, Experience, domain-card, and multiclass notes with the character. The Tier 3/4 clear-trait-marks action also clears the trait marks on the main sheet. Subclass upgrade and multiclass choices are mutually exclusive within a tier; multiclass can only be selected once across Tiers 3 and 4.
+
+The Health track is fixed at 12 boxes. There is no maximum-HP selector.
+
 ## Attribution and license
 
 This product includes materials from the Daggerheart System Reference Document 2.0, © Critical Role, LLC. under the terms of the Darrington Press Community Gaming (DPCGL) License. More information can be found at https://www.daggerheart.com.

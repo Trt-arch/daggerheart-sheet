@@ -116,14 +116,13 @@ function Track({ label, values, onChange, shape = 'square' }: {
   </div>;
 }
 
-function ResourceTrack({ label, values, solid, onChange, onSolidChange, slots, onSlotsChange }: {
+function ResourceTrack({ label, values, solid, onChange, onSolidChange, slots }: {
   label: string;
   values: boolean[];
   solid: boolean[];
   onChange: (values: boolean[]) => void;
   onSolidChange: (values: boolean[]) => void;
   slots?: number;
-  onSlotsChange?: (slots: number) => void;
 }) {
   const visibleSlots = slots ?? values.length;
   const toggleMark = (index: number) =>
@@ -132,20 +131,11 @@ function ResourceTrack({ label, values, solid, onChange, onSolidChange, slots, o
     onSolidChange(solid.map((value, i) => i === index ? !value : value));
 
   return <div className="resource-track-row">
-    <div className="resource-track-label">
-      <span>{label}</span>
-      {onSlotsChange && <select
-        className="resource-track-capacity"
-        aria-label="Maximum Health boxes"
-        title="Choose the character's maximum hit points"
-        value={visibleSlots}
-        onChange={(event) => onSlotsChange(Number(event.target.value))}
-      >
-        {Array.from({ length: 12 }, (_, index) => index + 1).map((count) =>
-          <option value={count} key={count}>{count}</option>)}
-      </select>}
-    </div>
-    <div className="resource-track-cells">
+    <div className="resource-track-label"><span>{label}</span></div>
+    <div
+      className="resource-track-cells"
+      style={{ gridTemplateColumns: `repeat(${visibleSlots}, var(--resource-cell-width))` }}
+    >
       {Array.from({ length: visibleSlots }, (_, index) => {
         const marked = values[index] ?? false;
         const solidOutline = solid[index] ?? false;
@@ -330,10 +320,24 @@ export default function App() {
           {store.characters.map((item) => <option value={item.id} key={item.id}>{item.name || 'Unnamed character'}</option>)}
         </select>
       </label>
-      <div className="actions">
-        <button className="primary" onClick={addCharacter}>＋ New character</button>
-        <button onClick={duplicateCharacter}>Duplicate</button>
-        <button className="danger" onClick={deleteCharacter}>Delete</button>
+      <div className="character-actions">
+        <label className="hp-capacity-control">
+          <span>MAX HP</span>
+          <select
+            aria-label="Maximum Health boxes"
+            title="Choose the character's maximum hit points"
+            value={character.hpSlots}
+            onChange={(event) => update({ hpSlots: Number(event.target.value) })}
+          >
+            {Array.from({ length: 12 }, (_, index) => index + 1).map((count) =>
+              <option value={count} key={count}>{count}</option>)}
+          </select>
+        </label>
+        <div className="actions">
+          <button className="primary" onClick={addCharacter}>＋ New character</button>
+          <button onClick={duplicateCharacter}>Duplicate</button>
+          <button className="danger" onClick={deleteCharacter}>Delete</button>
+        </div>
       </div>
     </div>
 
@@ -371,7 +375,6 @@ export default function App() {
               values={character.hp}
               solid={character.hpSolid}
               slots={character.hpSlots}
-              onSlotsChange={(slots) => update({ hpSlots: slots })}
               onChange={(v) => update({ hp: v })}
               onSolidChange={(v) => update({ hpSolid: v })}
             />

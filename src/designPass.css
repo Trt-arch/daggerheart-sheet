@@ -89,3 +89,5 @@ html[data-theme="light"] .inventory-scrim { background: rgba(0, 0, 0, .35); }
   .identity { grid-template-columns: minmax(0, 1fr); }
   .level-box { justify-content: flex-end; }
 }
+/* Keep the tools and level group pinned to the right edge at every width */
+.level-box { justify-self: end; margin-left: auto; width: max-content; max-width: 100%; justify-content: flex-end; }

@@ -1,0 +1,17 @@
+.cb-label { margin-left: 6px; font-size: 11px; font-weight: 800; white-space: nowrap; }
+button.cb.cb-armed,
+button.cb.cb-armed:hover {
+  width: auto; min-width: 0; padding-left: 10px; padding-right: 10px;
+  color: #fff3f3; border-color: #d46a74; background: linear-gradient(#a93a46, #7d2630);
+  box-shadow: 0 0 0 2px #d46a7455;
+  animation: cb-pulse .9s ease-in-out infinite alternate;
+}
+button.cb.cb-armed:disabled { animation: none; }
+@keyframes cb-pulse { from { box-shadow: 0 0 0 1px #d46a7444; } to { box-shadow: 0 0 0 4px #d46a7466; } }
+.custom-card-menu button.cb.cb-armed { width: 100%; justify-content: flex-start; }
+@media (prefers-reduced-motion: reduce) { button.cb.cb-armed { animation: none; } }
+.trash-delete-all { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 14px; color: #f0b9b9; border-color: #7a424a; }
+.trash-delete-all svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.trash-delete-all:hover { color: #fff; background: #4a252b; }
+button.jr-delete.cb-armed { width: auto; height: 34px; }
+button.inventory-card-action.cb-armed { height: auto; min-height: 30px; padding: 0 9px; display: inline-flex; align-items: center; }

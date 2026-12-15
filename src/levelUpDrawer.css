@@ -1,0 +1,112 @@
+/* "Level up" button next to the Level field. */
+.level-box { display: flex; align-items: flex-end; gap: 6px; min-width: 0; }
+.level-box > .field { flex: 1 1 auto; min-width: 0; }
+.levelup-trigger {
+  display: inline-flex;
+  flex: 0 0 54px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 54px;
+  height: 50px;
+  min-height: 50px;
+  padding: 4px 2px;
+  border: 1px solid #756344;
+  border-radius: 7px;
+  color: #f2dfb7;
+  background: linear-gradient(145deg, #292720, #1c1f25);
+  font-size: 8px;
+  font-weight: 850;
+  letter-spacing: .07em;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.levelup-trigger:hover { border-color: var(--gold-bright); background: #302b20; }
+.levelup-trigger svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Side drawer (shares the inventory drawer's frame). */
+.inventory-drawer.lu-drawer { width: min(560px, 94vw); }
+.lu-drawer .inventory-drawer-tools { padding: 14px 0 6px; border-bottom: 0; }
+.lu-tier { display: flex; flex-direction: column; gap: 12px; padding-bottom: 8px; }
+.lu-levels {
+  margin: 0;
+  color: var(--gold-bright);
+  font-size: 11px;
+  letter-spacing: .16em;
+}
+.lu-header-text {
+  margin: 0;
+  padding: 11px 14px;
+  color: #f1ece0;
+  font-size: 12.5px;
+  font-style: italic;
+  font-weight: 750;
+  line-height: 1.45;
+  border: 1px solid #454c57;
+  border-radius: 8px;
+  background: #20252d;
+}
+.lu-choose { margin: 0; color: var(--muted); font-size: 11.5px; line-height: 1.4; }
+.lu-options { display: grid; gap: 13px; margin: 0; padding: 0; list-style: none; }
+.lu-option {
+  display: grid;
+  grid-template-columns: 86px minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+/* Fixed-width box column: every row's first box starts on the same line, and the text lines up too. */
+.lu-boxes { display: flex; justify-content: flex-start; gap: 4px; }
+.lu-boxes input {
+  appearance: none;
+  display: grid;
+  flex: 0 0 24px;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  border: 2px solid #8f98a5;
+  border-radius: 4px;
+  background: #1b1f26;
+  cursor: pointer;
+}
+.lu-boxes input:hover:not(:disabled) { border-color: var(--gold-bright); }
+.lu-boxes input:checked { border-color: #c6a873; background: linear-gradient(145deg, #e1c894, #b99660); }
+.lu-boxes input:checked::after {
+  content: '';
+  width: 6px;
+  height: 11px;
+  margin-top: -2px;
+  border: solid #1b1710;
+  border-width: 0 2.5px 2.5px 0;
+  transform: rotate(45deg);
+}
+.lu-boxes input:disabled { cursor: not-allowed; opacity: .4; }
+/* Proficiency / Multiclass: two boxes joined into one block. */
+.lu-boxes.paired { gap: 0; }
+.lu-boxes.paired input { border-radius: 0; }
+.lu-boxes.paired input:first-child { border-radius: 4px 0 0 4px; border-right-width: 1px; }
+.lu-boxes.paired input:last-child { border-radius: 0 4px 4px 0; border-left-width: 1px; }
+.lu-text { padding-top: 2px; color: #e6e2d8; font-size: 12.5px; line-height: 1.45; }
+.lu-option.crossed .lu-text { color: var(--faint); text-decoration: line-through; }
+.lu-footer {
+  margin: 6px 0 0;
+  padding-top: 14px;
+  color: var(--muted);
+  border-top: 1px solid #3b424d;
+  font-size: 11px;
+  line-height: 1.5;
+}
+@media (max-width: 760px) {
+  .levelup-trigger { flex-basis: 50px; width: 50px; }
+  .lu-option { grid-template-columns: 80px minmax(0, 1fr); gap: 10px; }
+}

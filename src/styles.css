@@ -34,7 +34,7 @@ button.danger { color: #dc9696; border-color: #634047; background: #251b20; }
 .picker span, .field > span, .track-title > span { color: var(--muted); font-size: 9px; line-height: 1.3; text-transform: uppercase; letter-spacing: .1em; font-weight: 750; }
 .picker select { width: 100%; padding: 8px 10px; color: #eee; border: 1px solid var(--line); border-radius: 6px; background: var(--soft); }
 .sheet { padding: 12px; border: 1px solid #3a3e45; border-radius: 11px; background: #14171c; box-shadow: 0 18px 55px #0005; }
-.identity { display: grid; grid-template-columns: 1fr 95px; gap: 10px; padding: 4px 4px 14px; border-bottom: 1px solid var(--line); }
+.identity { display: grid; grid-template-columns: 1fr 132px; gap: 10px; padding: 4px 4px 14px; border-bottom: 1px solid var(--line); }
 .identity-grid { display: grid; grid-template-columns: 1.25fr 1fr 1.1fr 1fr 1fr; gap: 8px; }
 .field { min-width: 0; display: flex; flex-direction: column; gap: 5px; }
 .field input, .field textarea { width: 100%; min-width: 0; padding: 8px 9px; color: #ece9e2; border: 1px solid #3b424d; border-radius: 6px; background: #1b1f26; }
@@ -94,7 +94,7 @@ footer { display: flex; justify-content: space-between; gap: 12px; padding: 12px
   .mobile-tabs button { border: 0; background: transparent; color: var(--muted); }
   .mobile-tabs button.active { color: #201b13; background: var(--gold-bright); }
   .sheet { padding: 8px; }
-  .identity { grid-template-columns: 1fr 65px; gap: 7px; padding: 3px 1px 10px; }
+  .identity { grid-template-columns: 1fr 118px; gap: 7px; padding: 3px 1px 10px; }
   .identity-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px; }
   .identity-grid .field:nth-child(3) { grid-column: span 2; }
   .columns { display: block; padding-top: 9px; }
@@ -126,8 +126,6 @@ footer { display: flex; justify-content: space-between; gap: 12px; padding: 12px
 .weapon-flags input, .chest-mark input { accent-color: var(--gold); }
 .gold-tracks { display: grid; grid-template-columns: 1fr 1fr 58px; gap: 10px; align-items: center; }
 .gold-tracks .track-wrap { margin: 4px 0; }
-.track-bag button { width: 17px; height: 22px; flex-basis: 17px; border-radius: 0; clip-path: polygon(50% 0, 75% 13%, 92% 8%, 100% 25%, 87% 100%, 13% 100%, 0 25%, 8% 8%, 25% 13%); }
-.track-bag button.marked { background: linear-gradient(145deg,#e1c894,#9b7f51); }
 .chest-mark { display: grid; justify-items: center; gap: 7px; color: var(--muted); font-size: 9px; font-weight: 750; letter-spacing: .1em; text-transform: uppercase; }
 .chest-mark input { width: 23px; height: 23px; }
 @media (max-width: 760px) {
@@ -182,11 +180,16 @@ footer { display: flex; justify-content: space-between; gap: 12px; padding: 12px
 .track-shield button.marked .shield-shape { fill: #d3b47b; stroke: #f0d6a0; }
 .track-shield button.marked .shield-detail { stroke: #695332; opacity: 1; }
 
-/* Damage thresholds follow the connected banner treatment in the reference sheet. */
+/* Damage thresholds: three connected stages and two numeric transition fields. */
 .damage-thresholds { margin: 2px 0 13px; }
 .damage-hint { margin: 0 0 8px; color: var(--muted); text-align: center; font-size: 9px; }
-.damage-flow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
-.damage-step-group { position: relative; min-width: 0; }
+.damage-flow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 48px minmax(0, 1fr) 48px minmax(0, 1fr);
+  align-items: start;
+  gap: 3px;
+}
+.damage-step { min-width: 0; }
 .damage-banner {
   display: grid; place-items: center; min-height: 42px; padding: 4px 11px;
   color: #fff; background: #555b62; text-align: center;
@@ -194,15 +197,28 @@ footer { display: flex; justify-content: space-between; gap: 12px; padding: 12px
 }
 .damage-banner strong { font-size: 10px; line-height: 1.05; font-weight: 900; letter-spacing: .035em; }
 .damage-instruction { display: block; margin: 4px 0 3px; color: #d2d3d5; text-align: center; font-size: 9px; }
-.damage-step > input {
-  display: block; width: 100%; min-height: 27px; padding: 3px 7px; border: 1px solid #555d68;
-  border-radius: 5px; color: #eeeae1; background: #1b1f26; text-align: center;
-  font-size: 12px; font-weight: 750; font-variant-numeric: tabular-nums;
+.damage-transition {
+  display: grid;
+  grid-template-rows: 42px auto;
+  justify-items: center;
+  gap: 4px;
+  min-width: 0;
 }
 .damage-arrow {
-  position: absolute; z-index: 3; top: 2px; right: -17px; width: 25px; height: 39px;
+  display: block; align-self: center; width: 34px; height: 39px;
   overflow: visible; fill: none; stroke: #e5e7e9; stroke-width: 3.2; stroke-linecap: square; stroke-linejoin: miter;
   filter: drop-shadow(0 0 1px #454950);
+}
+.damage-value { display: grid; justify-items: center; gap: 2px; width: 54px; }
+.damage-value > span {
+  color: var(--muted); font-size: 7px; line-height: 1.1; font-weight: 750;
+  letter-spacing: .08em; text-transform: uppercase;
+}
+.damage-value input {
+  display: block; width: 100%; min-height: 27px; padding: 3px 4px;
+  border: 1px solid #777f8b; border-radius: 4px; color: #f0ede7;
+  background: #1b1f26; text-align: center; font-size: 12px;
+  font-weight: 750; font-variant-numeric: tabular-nums;
 }
 @media (max-width: 760px) {
   .defenses { grid-template-columns: 70px 70px minmax(66px, 1fr); gap: 7px; }
@@ -211,9 +227,2511 @@ footer { display: flex; justify-content: space-between; gap: 12px; padding: 12px
   .track-wrap-shields .track-title span { font-size: 7px; }
   .track-shield { grid-template-columns: repeat(3, 19px); grid-template-rows: repeat(4, 22px); gap: 2px; }
   .track-shield button, .track-shield button svg { width: 19px; height: 22px; }
-  .damage-flow { gap: 5px; }
-  .damage-banner { min-height: 38px; padding: 3px 8px; }
-  .damage-banner strong { font-size: 8px; }
-  .damage-instruction { font-size: 8px; }
-  .damage-arrow { right: -12px; width: 19px; height: 35px; stroke-width: 2.7; }
+  .damage-flow { grid-template-columns: minmax(0, 1fr) 43px minmax(0, 1fr) 43px minmax(0, 1fr); gap: 2px; }
+  .damage-banner { min-height: 38px; padding: 3px 7px; }
+  .damage-banner strong { font-size: 7.5px; }
+  .damage-instruction { font-size: 7px; }
+  .damage-transition { grid-template-rows: 38px auto; gap: 4px; }
+  .damage-arrow { width: 29px; height: 35px; stroke-width: 2.7; }
+  .damage-value { width: 48px; }
+  .damage-value input { min-height: 26px; font-size: 11px; }
+}
+
+
+/* Final damage-band layout: replace each transition arrow with its threshold field. */
+.damage-flow {
+  grid-template-columns: minmax(0, 1fr) 58px minmax(0, 1fr) 58px minmax(0, 1fr);
+  align-items: start;
+  gap: 3px;
+}
+.damage-number-box {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  width: 100%;
+  height: 42px;
+  min-width: 0;
+  margin: 0;
+}
+.damage-number-box input {
+  display: block;
+  width: 100%;
+  height: 42px;
+  min-height: 42px;
+  padding: 3px 4px;
+  border: 1px solid #858b94;
+  border-radius: 5px;
+  color: #f0ede7;
+  background: #1b1f26;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+/* HP and Stress are single-line tracks. Dotted is the default; right-click toggles solid. */
+.resource-track-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 9px;
+  width: 100%;
+  min-width: 0;
+  margin: 12px 0;
+  padding: 2px 1px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #626975 transparent;
+}
+.resource-track-label {
+  display: flex;
+  align-items: center;
+  flex: 0 0 104px;
+  gap: 6px;
+  min-width: 0;
+}
+.resource-track-label > span {
+  color: #d9dce1;
+  font-size: 9px;
+  line-height: 1.1;
+  letter-spacing: .1em;
+  font-weight: 850;
+  white-space: nowrap;
+}
+.resource-track-cells {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 4px;
+}
+.resource-cell {
+  display: block;
+  width: 22px;
+  height: 24px;
+  min-width: 22px;
+  min-height: 24px;
+  flex: 0 0 22px;
+  padding: 0;
+  border: 1px dotted #aeb4bd;
+  border-radius: 4px;
+  background: #11151a;
+  cursor: pointer;
+}
+.resource-cell.dotted-outline { border-style: dotted; }
+.resource-cell.solid-outline { border-style: solid; }
+.resource-cell:hover { border-color: var(--gold-bright); background: #272b32; }
+.resource-cell.marked {
+  border-color: #e3c48b;
+  background: linear-gradient(145deg, #e1c894, #9b7f51);
+  box-shadow: inset 0 0 0 4px #2b2925;
+}
+.resource-cell.marked.solid-outline { border-style: solid; }
+.resource-track-count {
+  flex: 0 0 34px;
+  min-width: 34px;
+  margin-left: auto;
+  color: var(--muted);
+  text-align: right;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  .damage-flow {
+    grid-template-columns: minmax(0, 1fr) 46px minmax(0, 1fr) 46px minmax(0, 1fr);
+    gap: 2px;
+  }
+  .damage-number-box, .damage-number-box input {
+    height: 38px;
+    min-height: 38px;
+  }
+  .damage-number-box input { font-size: 12px; }
+  .resource-track-row { gap: 7px; }
+  .resource-track-label { flex-basis: 88px; gap: 5px; }
+  .resource-track-label > span { font-size: 8px; }
+  .resource-track-cells { gap: 3px; }
+  .resource-cell {
+    width: 19px;
+    height: 22px;
+    min-width: 19px;
+    min-height: 22px;
+    flex-basis: 19px;
+  }
+}
+
+
+/* Health and Stress: exactly one horizontal row of official-sheet-style boxes. */
+.resource-track-row {
+  display: grid;
+  grid-template-columns: 88px max-content;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  margin: 9px 0;
+  padding: 2px 1px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: #626975 transparent;
+}
+.resource-track-label {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.resource-track-label > span {
+  color: #e2e3e5;
+  font-size: 11px;
+  line-height: 1;
+  letter-spacing: .08em;
+  font-weight: 850;
+  white-space: nowrap;
+}
+.resource-track-cells {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-rows: 30px;
+  align-items: center;
+  width: max-content;
+  min-width: 0;
+  gap: 5px;
+}
+.resource-cell {
+  display: block;
+  width: var(--resource-cell-width, 43px);
+  height: 30px;
+  min-width: var(--resource-cell-width, 43px);
+  min-height: 30px;
+  padding: 0;
+  border: 2px dashed #aeb4bd;
+  border-radius: 5px;
+  background: transparent;
+  cursor: pointer;
+}
+.resource-cell.dotted-outline { border-style: dashed; }
+.resource-cell.solid-outline { border-style: solid; }
+.resource-cell:hover { border-color: var(--gold-bright); background: #272b32; }
+.resource-cell.marked {
+  border-color: #e3c48b;
+  background: linear-gradient(145deg, #e1c894, #9b7f51);
+  box-shadow: inset 0 0 0 3px #2b2925;
+}
+.resource-cell.marked.solid-outline { border-style: solid; }
+
+/* Keep the HP capacity setting separate from the Health label and boxes. */
+.character-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+/* Native number inputs use a clean field without browser increment/decrement steppers. */
+input[type="number"] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+@media (max-width: 760px) {
+  .resource-track-row {
+    grid-template-columns: 72px max-content;
+    gap: 5px;
+    margin: 8px 0;
+    --resource-cell-width: 29px;
+  }
+  .resource-track-label > span { font-size: 9px; }
+  .resource-track-cells { grid-auto-rows: 24px; gap: 3px; }
+  .resource-cell {
+    width: var(--resource-cell-width);
+    min-width: var(--resource-cell-width);
+    height: 24px;
+    min-height: 24px;
+    border-width: 1.5px;
+    border-radius: 4px;
+  }
+  .character-actions {
+    justify-content: space-between;
+    gap: 8px;
+  }
+}
+
+
+/* Center section captions between matching divider rules. */
+.panel h2 {
+  justify-content: center;
+  text-align: center;
+  white-space: nowrap;
+}
+.panel h2::before,
+.panel h2::after {
+  content: "";
+  height: 1px;
+  flex: 1 1 0;
+  min-width: 12px;
+  background: linear-gradient(90deg, transparent, #806d4d88);
+}
+.panel h2::after {
+  background: linear-gradient(90deg, #806d4d88, transparent);
+}
+
+/* Overview row: Evasion + Armor + Armor marks, with Traits beside them. */
+.character-overview {
+  display: grid;
+  grid-template-columns: minmax(190px, .58fr) minmax(0, 1.42fr);
+  align-items: stretch;
+  gap: 10px;
+  margin: 12px 0;
+}
+.overview-defenses {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 9px 7px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+.overview-defenses .defenses {
+  width: 100%;
+  grid-template-columns: 56px 56px minmax(65px, 1fr);
+  gap: 5px;
+  align-items: center;
+  padding: 0;
+}
+.overview-defenses .stat-art {
+  width: 55px;
+  height: 58px;
+}
+.overview-defenses .stat-art input {
+  width: 31px;
+  min-height: 24px;
+  font-size: 14px;
+}
+.overview-defenses .stat-ribbon {
+  min-width: 54px;
+  padding: 4px 5px;
+  font-size: 7px;
+}
+.overview-defenses .track-wrap-shields {
+  min-width: 0;
+  margin: 0;
+  gap: 4px;
+}
+.overview-defenses .track-wrap-shields .track-title {
+  justify-content: center;
+}
+.overview-defenses .track-wrap-shields .track-title span {
+  color: #d9dce1;
+  font-size: 7px;
+  letter-spacing: .06em;
+  text-align: center;
+}
+.overview-defenses .track-shield {
+  grid-template-columns: repeat(3, 17px);
+  grid-template-rows: repeat(4, 20px);
+  gap: 1px 2px;
+}
+.overview-defenses .track-shield button,
+.overview-defenses .track-shield button svg {
+  width: 17px;
+  height: 20px;
+}
+.character-overview > .panel {
+  min-width: 0;
+  margin: 0;
+}
+
+/* PDF-inspired trait banners, circular checks, shield-shaped modifier fields. */
+.traits {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 5px;
+}
+.trait {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 2px;
+  padding: 3px 1px 1px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  text-align: center;
+}
+.trait-banner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 25px;
+  padding: 4px 14px 4px 6px;
+  color: #fff;
+  background: #41464e;
+  clip-path: polygon(0 0, 91% 0, 100% 50%, 91% 100%, 0 100%, 4% 50%);
+  text-align: left;
+}
+.trait-banner > span {
+  overflow: hidden;
+  color: #fff;
+  font-size: clamp(7px, .85vw, 11px);
+  line-height: 1;
+  letter-spacing: .015em;
+  font-weight: 900;
+  text-overflow: clip;
+  white-space: nowrap;
+}
+.trait-check {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  right: -2px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  transform: translateY(-50%);
+  border: 2px solid #9ea5b1;
+  border-radius: 50%;
+  background: #171a20;
+}
+.trait-check:hover { border-color: var(--gold-bright); background: #272b32; }
+.trait-check svg {
+  display: block;
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: #cbd0d8;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.trait-check.checked {
+  border-color: var(--gold-bright);
+  background: #8d754e;
+}
+.trait-check.checked svg { stroke: #fff8e9; }
+.trait-emblem {
+  position: relative;
+  width: min(100%, 74px);
+  height: 64px;
+  margin-top: -1px;
+}
+.trait-emblem svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: #aeb4bd;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.trait-emblem .trait-emblem-inner {
+  stroke: #626b77;
+  stroke-width: 1;
+}
+.trait-emblem input {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  width: 66%;
+  min-height: 27px;
+  padding: 2px 3px;
+  transform: translateX(-50%);
+  border: 1px solid #505965;
+  border-radius: 4px;
+  color: var(--gold-bright);
+  background: #171b21;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 800;
+}
+.trait-moves {
+  display: grid;
+  gap: 1px;
+  min-height: 33px;
+  margin-top: -1px;
+  color: var(--muted);
+  font-size: 7px;
+  line-height: 1.2;
+}
+.trait-moves span { color: inherit; font-weight: 500; }
+
+/* Twelve Health/Stress cells share the available width: no wrapping and no scrollbar. */
+.resource-track-row {
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr);
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-width: 0;
+  margin: 9px 0;
+  padding: 2px 1px;
+  overflow: hidden;
+}
+.resource-track-cells {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  gap: 4px;
+}
+.resource-cell {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  height: 29px;
+  min-height: 29px;
+  padding: 0;
+  border: 2px dashed #aeb4bd;
+  border-radius: 5px;
+}
+.resource-cell.dotted-outline { border-style: dashed; }
+.resource-cell.solid-outline { border-style: solid; }
+
+/* Responsive overview keeps the defensive symbols and tracker usable beside Traits. */
+@media (max-width: 760px) {
+  .character-overview {
+    grid-template-columns: minmax(178px, .58fr) minmax(0, 1.42fr);
+    gap: 7px;
+  }
+  .overview-defenses { padding: 7px 4px; }
+  .overview-defenses .defenses { grid-template-columns: 48px 48px minmax(55px, 1fr); gap: 3px; }
+  .overview-defenses .stat-art { width: 47px; height: 51px; }
+  .overview-defenses .stat-art input { width: 27px; min-height: 22px; font-size: 12px; }
+  .overview-defenses .stat-ribbon { min-width: 46px; font-size: 6px; }
+  .overview-defenses .track-shield { grid-template-columns: repeat(3, 15px); grid-template-rows: repeat(4, 18px); gap: 1px; }
+  .overview-defenses .track-shield button,
+  .overview-defenses .track-shield button svg { width: 15px; height: 18px; }
+  .traits { gap: 3px; }
+  .trait-banner { min-height: 22px; padding-left: 4px; padding-right: 11px; }
+  .trait-banner > span { font-size: 6.5px; }
+  .trait-check { width: 20px; height: 20px; min-width: 20px; min-height: 20px; }
+  .trait-check svg { width: 16px; height: 16px; }
+  .trait-emblem { height: 55px; }
+  .trait-emblem input { top: 10px; min-height: 23px; font-size: 12px; }
+  .trait-moves { font-size: 6px; min-height: 29px; }
+  .resource-track-row { grid-template-columns: 68px minmax(0, 1fr); gap: 5px; }
+  .resource-track-cells { gap: 3px; }
+  .resource-cell { height: 25px; min-height: 25px; border-width: 1.5px; }
+}
+@media (max-width: 560px) {
+  .character-overview { grid-template-columns: 1fr; }
+  .overview-defenses .defenses { grid-template-columns: 64px 64px minmax(80px, 1fr); gap: 8px; }
+  .overview-defenses .stat-art { width: 60px; height: 62px; }
+  .overview-defenses .stat-ribbon { min-width: 58px; font-size: 7px; }
+  .overview-defenses .track-shield { grid-template-columns: repeat(3, 18px); grid-template-rows: repeat(4, 21px); gap: 1px 3px; }
+  .overview-defenses .track-shield button,
+  .overview-defenses .track-shield button svg { width: 18px; height: 21px; }
+  .traits { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .trait-banner > span { font-size: 9px; }
+  .trait-check { width: 23px; height: 23px; min-width: 23px; min-height: 23px; }
+  .trait-emblem { width: 74px; height: 64px; }
+  .trait-emblem input { top: 12px; min-height: 27px; font-size: 15px; }
+  .trait-moves { font-size: 7px; min-height: 33px; }
+  .resource-track-row { grid-template-columns: 60px minmax(0, 1fr); gap: 4px; }
+  .resource-track-cells { gap: 2px; }
+  .resource-cell { height: 21px; min-height: 21px; border-radius: 3px; border-width: 1px; }
+}
+
+
+/* Visual balance pass: scale the defense badges and give each Trait equal geometry. */
+.character-overview {
+  grid-template-columns: minmax(330px, .82fr) minmax(0, 1.18fr);
+  gap: 12px;
+}
+.overview-defenses {
+  justify-content: center;
+  padding: 14px 13px;
+}
+.overview-defenses .defenses {
+  grid-template-columns: 82px 82px minmax(102px, 1fr);
+  gap: 12px;
+  justify-items: center;
+  align-items: center;
+}
+.overview-defenses .stat-widget {
+  width: 82px;
+  gap: 1px;
+}
+.overview-defenses .stat-art {
+  width: 82px;
+  height: 88px;
+}
+.overview-defenses .stat-art svg {
+  stroke-width: 2.05;
+}
+.overview-defenses .stat-art input {
+  width: 43px;
+  min-height: 34px;
+  font-size: 18px;
+  border-radius: 6px;
+}
+.overview-defenses .stat-ribbon {
+  min-width: 78px;
+  min-height: 19px;
+  margin-top: -2px;
+  padding: 5px 7px;
+  font-size: 8px;
+  letter-spacing: .1em;
+}
+.overview-defenses .track-wrap-shields {
+  width: 100%;
+  justify-items: center;
+  gap: 7px;
+}
+.overview-defenses .track-wrap-shields .track-title span {
+  font-size: 9px;
+  letter-spacing: .09em;
+}
+.overview-defenses .track-shield {
+  grid-template-columns: repeat(3, 25px);
+  grid-template-rows: repeat(4, 29px);
+  gap: 3px 5px;
+}
+.overview-defenses .track-shield button,
+.overview-defenses .track-shield button svg {
+  width: 25px;
+  height: 29px;
+}
+.overview-defenses .track-shield .shield-shape {
+  stroke-width: 1.8;
+}
+
+/* Equal-width Trait cards, identical centered banners, and visible circular checks. */
+.character-overview > .panel {
+  padding: 13px 12px 11px;
+}
+.traits {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 8px;
+}
+.trait {
+  width: 100%;
+  min-height: 155px;
+  justify-content: flex-start;
+  gap: 5px;
+  padding: 5px 3px 4px;
+  border: 1px solid #353d48;
+  border-radius: 7px;
+  background: linear-gradient(180deg, #20252d 0%, #171b21 100%);
+}
+.trait-banner {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 34px;
+  min-height: 34px;
+  padding: 4px 28px 4px 7px;
+  clip-path: polygon(0 0, 94% 0, 100% 50%, 94% 100%, 0 100%, 4% 50%);
+  text-align: center;
+  overflow: visible;
+}
+.trait-banner > span {
+  display: block;
+  width: 100%;
+  overflow: visible;
+  font-size: clamp(8px, .72vw, 11px);
+  line-height: 1;
+  letter-spacing: .025em;
+  font-weight: 900;
+  text-align: center;
+  white-space: nowrap;
+}
+.trait-check {
+  top: 50%;
+  right: -4px;
+  width: 31px;
+  height: 31px;
+  min-width: 31px;
+  min-height: 31px;
+  border: 3px solid #cbd2dc;
+  background: radial-gradient(circle at 35% 30%, #39414d, #151920 72%);
+  box-shadow: 0 0 0 2px #171b21, 0 2px 7px #0009;
+}
+.trait-check svg {
+  width: 23px;
+  height: 23px;
+  stroke: #f4f0e7;
+  stroke-width: 2.3;
+}
+.trait-check.checked {
+  border-color: #f3d79f;
+  background: radial-gradient(circle at 35% 30%, #e4ca91, #8c7044 80%);
+  box-shadow: 0 0 0 2px #171b21, 0 0 10px #d3b47b66;
+}
+.trait-check.checked svg { stroke: #fff; }
+.trait-emblem {
+  display: grid;
+  place-items: center;
+  width: min(100%, 88px);
+  height: 86px;
+  margin: 0 auto;
+}
+.trait-emblem svg {
+  width: 100%;
+  height: 100%;
+  stroke: #c0c7d0;
+  stroke-width: 2.2;
+}
+.trait-emblem .trait-emblem-inner {
+  stroke: #727e8d;
+  stroke-width: 1.25;
+}
+.trait-emblem input {
+  top: 15px;
+  width: 68%;
+  height: 38px;
+  min-height: 38px;
+  padding: 2px 4px;
+  border-color: #66717e;
+  border-radius: 5px;
+  background: #11151b;
+  color: #f0d49c;
+  font-size: 17px;
+  box-shadow: inset 0 1px 4px #0008;
+}
+.trait-moves {
+  min-height: 36px;
+  margin-top: -1px;
+  gap: 2px;
+  color: #b9c0ca;
+  font-size: 8px;
+  line-height: 1.2;
+  text-align: center;
+}
+
+/* Center section names evenly between their divider lines. */
+.panel h2 {
+  justify-content: center;
+  text-align: center;
+  white-space: nowrap;
+}
+.panel h2::before,
+.panel h2::after {
+  content: "";
+  height: 1px;
+  flex: 1 1 0;
+  min-width: 12px;
+  background: linear-gradient(90deg, transparent, #806d4d88);
+}
+.panel h2::after {
+  background: linear-gradient(90deg, #806d4d88, transparent);
+}
+
+@media (max-width: 1050px) {
+  .character-overview {
+    grid-template-columns: minmax(280px, .78fr) minmax(0, 1.22fr);
+    gap: 8px;
+  }
+  .overview-defenses .defenses {
+    grid-template-columns: 70px 70px minmax(88px, 1fr);
+    gap: 7px;
+  }
+  .overview-defenses .stat-widget { width: 70px; }
+  .overview-defenses .stat-art { width: 70px; height: 76px; }
+  .overview-defenses .stat-ribbon { min-width: 68px; }
+  .overview-defenses .track-shield {
+    grid-template-columns: repeat(3, 22px);
+    grid-template-rows: repeat(4, 26px);
+    gap: 2px 4px;
+  }
+  .overview-defenses .track-shield button,
+  .overview-defenses .track-shield button svg { width: 22px; height: 26px; }
+  .traits { gap: 5px; }
+  .trait-check { width: 27px; height: 27px; min-width: 27px; min-height: 27px; }
+  .trait-emblem { width: min(100%, 76px); height: 76px; }
+  .trait-emblem input { top: 14px; height: 34px; min-height: 34px; }
+}
+@media (max-width: 760px) {
+  .character-overview {
+    grid-template-columns: minmax(230px, .75fr) minmax(0, 1.25fr);
+  }
+  .overview-defenses { padding: 10px 6px; }
+  .overview-defenses .defenses { grid-template-columns: 58px 58px minmax(75px, 1fr); gap: 4px; }
+  .overview-defenses .stat-widget { width: 58px; }
+  .overview-defenses .stat-art { width: 58px; height: 64px; }
+  .overview-defenses .stat-art input { width: 35px; min-height: 27px; font-size: 14px; }
+  .overview-defenses .stat-ribbon { min-width: 56px; min-height: 17px; font-size: 7px; }
+  .overview-defenses .track-shield {
+    grid-template-columns: repeat(3, 18px);
+    grid-template-rows: repeat(4, 21px);
+    gap: 1px 3px;
+  }
+  .overview-defenses .track-shield button,
+  .overview-defenses .track-shield button svg { width: 18px; height: 21px; }
+  .traits { gap: 3px; }
+  .trait { min-height: 133px; padding: 3px 1px; gap: 3px; }
+  .trait-banner { height: 27px; min-height: 27px; padding-right: 21px; }
+  .trait-banner > span { font-size: 6.5px; }
+  .trait-check { width: 22px; height: 22px; min-width: 22px; min-height: 22px; border-width: 2px; right: -3px; }
+  .trait-check svg { width: 17px; height: 17px; }
+  .trait-emblem { width: min(100%, 64px); height: 64px; }
+  .trait-emblem input { top: 11px; height: 29px; min-height: 29px; font-size: 13px; }
+  .trait-moves { font-size: 5.5px; min-height: 30px; }
+}
+@media (max-width: 560px) {
+  .character-overview { grid-template-columns: 1fr; }
+  .overview-defenses .defenses { grid-template-columns: 78px 78px minmax(100px, 1fr); gap: 10px; }
+  .overview-defenses .stat-widget { width: 76px; }
+  .overview-defenses .stat-art { width: 76px; height: 82px; }
+  .overview-defenses .stat-art input { width: 40px; min-height: 31px; font-size: 16px; }
+  .overview-defenses .stat-ribbon { min-width: 72px; font-size: 8px; }
+  .overview-defenses .track-shield { grid-template-columns: repeat(3, 23px); grid-template-rows: repeat(4, 27px); gap: 2px 4px; }
+  .overview-defenses .track-shield button,
+  .overview-defenses .track-shield button svg { width: 23px; height: 27px; }
+  .traits { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+  .trait { min-height: 150px; padding: 4px 3px; gap: 4px; }
+  .trait-banner { height: 31px; min-height: 31px; padding-right: 26px; }
+  .trait-banner > span { font-size: 9px; }
+  .trait-check { width: 28px; height: 28px; min-width: 28px; min-height: 28px; }
+  .trait-check svg { width: 21px; height: 21px; }
+  .trait-emblem { width: 82px; height: 80px; }
+  .trait-emblem input { top: 14px; height: 35px; min-height: 35px; font-size: 16px; }
+  .trait-moves { min-height: 33px; font-size: 7px; }
+}
+
+
+/* Hope is centered as a compact, balanced block. */
+.hope-content {
+  display: grid;
+  justify-items: center;
+  gap: 15px;
+  width: 100%;
+  padding: 4px 0 2px;
+}
+.hope-marks {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: 100%;
+}
+.hope-label {
+  color: var(--gold-bright);
+  font-size: 10px;
+  line-height: 1;
+  font-weight: 850;
+  letter-spacing: .14em;
+  text-align: center;
+  text-transform: uppercase;
+}
+.hope-marks .track-wrap {
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  margin: 0;
+}
+.hope-marks .track-title { display: none; }
+.hope-marks .track {
+  justify-content: center;
+  gap: 9px;
+}
+.hope-marks .track-diamond button {
+  width: 22px;
+  height: 22px;
+  flex-basis: 22px;
+}
+.hope-feature {
+  width: min(100%, 520px);
+  margin: 0 auto;
+}
+.hope-feature .field {
+  align-items: stretch;
+}
+.hope-feature .field > span {
+  width: 100%;
+  color: var(--gold-bright);
+  text-align: center;
+  font-size: 10px;
+  letter-spacing: .13em;
+}
+.hope-feature textarea {
+  min-height: 64px;
+  text-align: center;
+}
+
+/* Gold: 10 coin piles, 10 pouches, and one larger chest token. Icons come from GoldIcons.tsx. */
+.gold-tracks {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 66px;
+  align-items: end;
+  gap: 8px;
+  width: 100%;
+}
+.gold-tracks .track-wrap {
+  min-width: 0;
+  width: 100%;
+  margin: 4px 0;
+  gap: 8px;
+}
+.gold-tracks .track-title {
+  justify-content: center;
+}
+.gold-tracks .track-title > span {
+  color: #d9dce1;
+  font-size: 9px;
+  letter-spacing: .06em;
+  text-align: center;
+}
+.gold-tracks .track-hand,
+.gold-tracks .track-bag {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  justify-items: center;
+  gap: 6px 3px;
+}
+.gold-tracks .track-hand button,
+.gold-tracks .track-bag button,
+.gold-token {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid #3f4753;
+  border-radius: 8px;
+  background: linear-gradient(160deg, #1d232b, #14181e);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04);
+  transition: border-color .14s ease, background .14s ease, box-shadow .14s ease, transform .14s ease;
+}
+.gold-tracks .track-hand button,
+.gold-tracks .track-bag button {
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  min-height: 30px;
+  flex: initial;
+  clip-path: none;
+}
+.gold-token {
+  width: 58px;
+  height: 46px;
+  min-height: 46px;
+}
+.gold-tracks .track-hand button:hover,
+.gold-tracks .track-bag button:hover,
+.gold-token:hover {
+  border-color: #b79c68;
+  transform: translateY(-1px);
+}
+.gold-tracks .track-hand button.marked,
+.gold-tracks .track-bag button.marked,
+.gold-token.marked {
+  border-color: #b99a62;
+  background: linear-gradient(160deg, #4a3d28, #2a2318);
+  box-shadow: inset 0 1px 0 rgba(255, 236, 190, .14), 0 0 10px rgba(211, 180, 123, .18);
+}
+.gold-chest {
+  display: grid;
+  justify-items: center;
+  align-content: end;
+  gap: 8px;
+  min-width: 0;
+  padding-bottom: 4px;
+}
+.gold-chest > span {
+  color: #d9dce1;
+  font-size: 8px;
+  line-height: 1.1;
+  font-weight: 800;
+  letter-spacing: .06em;
+  text-align: center;
+  text-transform: uppercase;
+}
+/* Empty = outline; marked = solid gold. */
+.gi {
+  display: block;
+  width: 24px;
+  height: 24px;
+  overflow: visible;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.gold-token .gi { width: 46px; height: 35px; }
+.gi .f1 { fill: #1f252d; stroke: #8f99a6; stroke-width: 1.3; }
+.gi .f2 { fill: #2a313b; stroke: #8f99a6; stroke-width: 1.1; }
+.gi .ln { fill: none; stroke: #6f7886; stroke-width: 1; }
+button:hover > .gi .f1,
+button:hover > .gi .f2 { stroke: #c4a971; }
+.marked > .gi .f1 { fill: #d1ae6d; stroke: #f5dfac; }
+.marked > .gi .f2 { fill: #f0d79e; stroke: #fff0c8; }
+.marked > .gi .ln { stroke: #7a5b2c; stroke-width: 1.1; }
+
+@media (max-width: 760px) {
+  .hope-content { gap: 12px; }
+  .hope-marks .track { gap: 7px; }
+  .hope-feature { width: 100%; }
+  .gold-tracks {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 58px;
+    gap: 5px;
+  }
+  .gold-tracks .track-hand,
+  .gold-tracks .track-bag { gap: 4px 2px; }
+  .gold-tracks .track-hand button,
+  .gold-tracks .track-bag button { width: 26px; height: 26px; min-width: 26px; min-height: 26px; }
+  .gold-tracks .gi { width: 21px; height: 21px; }
+  .gold-token { width: 52px; height: 42px; min-height: 42px; }
+  .gold-token .gi { width: 40px; height: 31px; }
+}
+
+
+/* Inventory launcher in the character toolbar. */
+.inventory-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 7px 11px;
+  border: 1px solid #756344;
+  border-radius: 7px;
+  color: #f2dfb7;
+  background: linear-gradient(145deg, #292720, #1c1f25);
+}
+.inventory-trigger:hover {
+  border-color: var(--gold-bright);
+  background: #302b20;
+}
+.inventory-trigger svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.inventory-trigger span { font-size: 11px; font-weight: 750; }
+.inventory-trigger small {
+  display: grid;
+  place-items: center;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 4px;
+  border-radius: 10px;
+  color: #1b1710;
+  background: var(--gold-bright);
+  font-size: 9px;
+  font-weight: 900;
+}
+.character-actions { gap: 10px; }
+
+/* Side inventory drawer. */
+.inventory-scrim {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: flex;
+  justify-content: flex-end;
+  background: rgba(4, 6, 10, .76);
+  backdrop-filter: blur(4px);
+  animation: inventory-scrim-in .18s ease-out;
+}
+.inventory-drawer {
+  display: flex;
+  flex-direction: column;
+  width: min(900px, 94vw);
+  height: 100%;
+  padding: 22px 22px 26px;
+  overflow: auto;
+  border-left: 1px solid #68583c;
+  background:
+    radial-gradient(ellipse at 85% 0%, rgba(126, 98, 55, .13), transparent 40%),
+    linear-gradient(155deg, #1a1e25, #111419 62%);
+  box-shadow: -20px 0 60px #0009;
+  animation: inventory-drawer-in .22s ease-out;
+}
+.inventory-drawer-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #45413a;
+}
+.inventory-drawer-header small {
+  color: var(--gold);
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: .19em;
+}
+.inventory-drawer-header h2 {
+  margin: 5px 0 3px;
+  color: #f1e7d3;
+  font-size: 23px;
+  letter-spacing: -.035em;
+}
+.inventory-drawer-header p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+.inventory-close {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+  border-radius: 50%;
+  color: #e1d6c3;
+  font-size: 24px;
+  line-height: 1;
+}
+.inventory-drawer-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 16px 0;
+}
+.inventory-add-actions,
+.inventory-filters {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.inventory-add-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 7px 11px;
+  border-color: #5a5140;
+  background: #24272d;
+}
+.inventory-add-actions button:hover { border-color: var(--gold-bright); }
+.add-icon {
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  border-radius: 5px;
+  color: #e8d09d;
+  background: #49402d;
+  font-size: 13px;
+  font-weight: 900;
+}
+.inventory-filters {
+  padding: 3px;
+  border: 1px solid #343b45;
+  border-radius: 7px;
+  background: #11151a;
+}
+.inventory-filters button {
+  min-height: 28px;
+  padding: 5px 9px;
+  border: 0;
+  color: #aeb5bf;
+  background: transparent;
+  font-size: 10px;
+}
+.inventory-filters button.active {
+  color: #211b12;
+  background: var(--gold-bright);
+}
+.inventory-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+  align-items: start;
+  gap: 13px;
+  padding: 3px 2px 18px;
+}
+.inventory-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #545d68;
+  border-radius: 10px;
+  background:
+    linear-gradient(145deg, rgba(255,255,255,.035), transparent 45%),
+    #1a1f27;
+  box-shadow: 0 7px 18px #0004, inset 0 0 0 3px rgba(255,255,255,.018);
+}
+.inventory-card-ability { border-top: 3px solid #a18ac6; }
+.inventory-card-item { border-top: 3px solid #8eaa91; }
+.inventory-card-weapon { border-top: 3px solid #c59b5f; }
+.inventory-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.inventory-card-type {
+  color: #e5d2aa;
+  font-size: 9px;
+  line-height: 1;
+  font-weight: 900;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+}
+.inventory-card-ability .inventory-card-type { color: #c5b1e7; }
+.inventory-card-item .inventory-card-type { color: #a8c6ae; }
+.inventory-card-delete {
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  min-height: 25px;
+  padding: 0;
+  border-radius: 50%;
+  color: #b8aead;
+  background: #29252a;
+  font-size: 18px;
+}
+.inventory-card-delete:hover { color: #ffe0e0; border-color: #a75b5b; background: #47272c; }
+.inventory-card .field > span {
+  color: #aeb5bf;
+  font-size: 8px;
+}
+.inventory-card .field input,
+.inventory-card .field textarea {
+  border-color: #414a57;
+  background: #11161d;
+  font-size: 11px;
+}
+.inventory-card .field input { min-height: 32px; }
+.inventory-card .field textarea { min-height: 76px; }
+.inventory-card-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+}
+.inventory-equipped {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding-top: 3px;
+  color: #e3d3ad;
+  font-size: 10px;
+  font-weight: 750;
+}
+.inventory-equipped input { accent-color: var(--gold); }
+.inventory-empty {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  flex: 1;
+  min-height: 260px;
+  padding: 35px 18px;
+  color: var(--muted);
+  text-align: center;
+}
+.inventory-empty-mark {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  margin-bottom: 12px;
+  border: 1px solid #6d5b3d;
+  border-radius: 16px;
+  color: var(--gold-bright);
+  background: #2b271f;
+  font-size: 25px;
+}
+.inventory-empty h3 {
+  margin: 0 0 7px;
+  color: #e8e0d3;
+  font-size: 16px;
+}
+.inventory-empty p {
+  max-width: 330px;
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.6;
+}
+@keyframes inventory-scrim-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes inventory-drawer-in {
+  from { transform: translateX(28px); opacity: .7; }
+  to { transform: translateX(0); opacity: 1; }
+}
+@media (max-width: 760px) {
+  .inventory-drawer { width: 100%; padding: 16px 13px 20px; }
+  .inventory-drawer-header h2 { font-size: 20px; }
+  .inventory-drawer-tools { align-items: flex-start; flex-direction: column; }
+  .inventory-card-grid { grid-template-columns: repeat(auto-fill, minmax(205px, 1fr)); gap: 10px; }
+  .character-actions { justify-content: space-between; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .inventory-scrim, .inventory-drawer { animation: none; }
+}
+
+
+/* Base-card library: an in-app catalogue, styled as original digital card frames. */
+.inventory-add-actions .browse-base-cards {
+  border-color: #8d754e;
+  color: #f1dfba;
+  background: linear-gradient(145deg, #3b3223, #24221e);
+}
+.inventory-add-actions .browse-base-cards:hover {
+  border-color: var(--gold-bright);
+  background: #463a25;
+}
+.inventory-filters {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.inventory-filters button { white-space: nowrap; }
+.base-card-browser {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  min-height: 0;
+}
+.base-card-browser-heading {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 2px 0 4px;
+}
+.base-card-browser-heading > button {
+  flex: 0 0 auto;
+  border-color: #5a5140;
+  color: #e8d2a5;
+  background: #24272d;
+}
+.base-card-browser-heading h3 {
+  margin: 0 0 3px;
+  color: #f0e6d5;
+  font-size: 15px;
+}
+.base-card-browser-heading p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 10px;
+}
+.base-card-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+.base-card-summary > span {
+  padding: 9px 8px;
+  border: 1px solid #3c444f;
+  border-radius: 7px;
+  color: #b5bdc8;
+  background: #171c23;
+  font-size: 9px;
+  text-align: center;
+  white-space: nowrap;
+}
+.base-card-summary strong {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--gold-bright);
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+.base-card-search {
+  display: grid;
+  gap: 5px;
+}
+.base-card-search > span {
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+.base-card-search input {
+  width: 100%;
+  min-height: 39px;
+  padding: 8px 11px;
+  border: 1px solid #4c5663;
+  border-radius: 7px;
+  color: #f0ede7;
+  background: #11161d;
+  font-size: 12px;
+}
+.base-card-category-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 3px 1px 7px;
+  overflow-x: auto;
+  border-bottom: 1px solid #3b424c;
+  scrollbar-width: thin;
+}
+.base-card-category-tabs button {
+  min-height: 30px;
+  padding: 6px 12px;
+  border-radius: 16px;
+  color: #b7bec8;
+  background: #1d222a;
+  font-size: 10px;
+  white-space: nowrap;
+}
+.base-card-category-tabs button.active {
+  border-color: #b49663;
+  color: #211a10;
+  background: var(--gold-bright);
+}
+.base-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  align-items: start;
+  gap: 12px;
+  padding: 2px 2px 18px;
+}
+.base-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 13px 13px 12px;
+  border: 1px solid #4a5360;
+  border-radius: 9px;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(255,255,255,.055), transparent 58%),
+    linear-gradient(155deg, #242a33, #171b22 72%);
+  box-shadow: inset 0 0 0 3px rgba(255,255,255,.015), 0 7px 18px #0003;
+}
+.base-card-ancestry { border-top: 3px solid #b68e62; }
+.base-card-community { border-top: 3px solid #83a78a; }
+.base-card-domain { border-top: 3px solid #9a8ac4; }
+.base-card-subclass { border-top: 3px solid #c5a45e; }
+.base-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+}
+.base-card-top > span {
+  color: #c9b58e;
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: .15em;
+}
+.base-card-ancestry .base-card-top > span { color: #d9b38a; }
+.base-card-community .base-card-top > span { color: #a8c6ae; }
+.base-card-domain .base-card-top > span { color: #c5b4e7; }
+.base-card-subclass .base-card-top > span { color: #e4c78e; }
+.base-card-top b {
+  padding: 3px 6px;
+  border: 1px solid #796746;
+  border-radius: 10px;
+  color: #e8d4aa;
+  background: #393021;
+  font-size: 7px;
+  letter-spacing: .08em;
+}
+.base-card h4 {
+  margin: 0;
+  color: #f4ede1;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 18px;
+  line-height: 1.15;
+  letter-spacing: .015em;
+}
+.base-card-meta {
+  color: #cbb78f;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+}
+.base-card-description,
+.base-card-feature p {
+  margin: 0;
+  color: #c3cbd5;
+  font-size: 10px;
+  line-height: 1.55;
+  white-space: pre-line;
+}
+.base-card-description {
+  padding-bottom: 7px;
+  border-bottom: 1px solid #39414c;
+}
+.base-card-feature {
+  display: grid;
+  gap: 3px;
+  padding: 7px 8px;
+  border-left: 2px solid #82704e;
+  border-radius: 0 5px 5px 0;
+  background: rgba(255,255,255,.025);
+}
+.base-card-feature strong {
+  color: #e5d0a5;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 11px;
+  line-height: 1.25;
+}
+.base-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.base-card-tags span {
+  padding: 3px 6px;
+  border: 1px solid #53604f;
+  border-radius: 12px;
+  color: #c1d0bf;
+  background: #202c25;
+  font-size: 8px;
+  text-transform: capitalize;
+}
+.base-card-tier {
+  display: grid;
+  gap: 6px;
+  padding: 8px 0 1px;
+  border-top: 1px solid #464c56;
+}
+.base-card-tier h5 {
+  margin: 0;
+  color: #e7c98b;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+.base-card-add {
+  width: 100%;
+  min-height: 34px;
+  margin-top: auto;
+  border-color: #806b49;
+  color: #f3dfb5;
+  background: linear-gradient(145deg, #413722, #29251d);
+  font-size: 10px;
+}
+.base-card-add:hover {
+  border-color: var(--gold-bright);
+  background: #4b3d25;
+}
+.base-card-add.added,
+.base-card-add:disabled {
+  border-color: #46554b;
+  color: #a9c4ad;
+  background: #1d2a22;
+  cursor: default;
+  opacity: .9;
+}
+.catalog-error {
+  display: grid;
+  gap: 7px;
+  padding: 14px;
+  border: 1px solid #744b4b;
+  border-radius: 8px;
+  color: #e2b2b2;
+  background: #2c1e23;
+  font-size: 11px;
+}
+.catalog-error button { justify-self: start; }
+.catalog-attribution {
+  padding: 13px;
+  border: 1px solid #414954;
+  border-radius: 8px;
+  color: #abb4c0;
+  background: #151a20;
+  font-size: 9px;
+  line-height: 1.6;
+}
+.catalog-attribution strong {
+  display: block;
+  margin-bottom: 4px;
+  color: #d9c18f;
+  font-size: 9px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.catalog-attribution p { margin: 0 0 6px; }
+.catalog-attribution a {
+  color: #d5bb86;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.inventory-card-catalog-title {
+  margin: 0;
+  color: #f1e5d1;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 18px;
+}
+.inventory-card-catalog .base-card-description { font-size: 10px; }
+.inventory-card-catalog .base-card-tier { margin-top: 2px; }
+.base-card-footnote {
+  color: #b5bec9;
+  font-size: 9px;
+  text-align: right;
+}
+@media (max-width: 760px) {
+  .base-card-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .base-card-grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 9px; }
+  .base-card-browser-heading { align-items: flex-start; flex-direction: column; }
+  .base-card-browser-heading > button { align-self: flex-start; }
+  .inventory-filters { width: 100%; }
+}
+@media (max-width: 480px) {
+  .base-card-grid { grid-template-columns: 1fr; }
+  .base-card-summary > span { white-space: normal; }
+  .inventory-add-actions .browse-base-cards { width: 100%; }
+}
+
+
+.app-footer {
+  display: grid;
+  gap: 5px;
+}
+.app-footer .app-attribution {
+  max-width: 1100px;
+  color: #7e8793;
+  font-size: 9px;
+  line-height: 1.55;
+}
+.app-attribution a {
+  color: #c9ad78;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.inventory-card-catalog .base-card-tier,
+.inventory-card-catalog .base-card-feature {
+  margin-top: 2px;
+}
+.inventory-card-catalog-title {
+  overflow-wrap: anywhere;
+}
+
+
+/* SRD 2.0 library controls: make categories unmistakable and the sort control easy to find. */
+.base-card-browser-controls {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 8px 0 9px;
+  border-top: 1px solid #373f49;
+  border-bottom: 1px solid #4b5360;
+}
+.base-card-category-tabs {
+  flex: 1 1 560px;
+  gap: 7px;
+  padding: 4px 1px 8px;
+  border: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.base-card-category-tabs button {
+  min-height: 35px;
+  padding: 7px 13px;
+  border: 1px solid #5b6572;
+  border-radius: 7px;
+  color: #e0e4e9;
+  background: linear-gradient(180deg, #303844, #202630);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.045), 0 2px 5px #0004;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .025em;
+  transition: background .14s ease, border-color .14s ease, color .14s ease, transform .14s ease;
+}
+.base-card-category-tabs button:hover {
+  border-color: #c0a16c;
+  color: #fff4df;
+  background: linear-gradient(180deg, #45402f, #292820);
+  transform: translateY(-1px);
+}
+.base-card-category-tabs button.active {
+  border: 1px solid #e0c48d;
+  color: #21180b;
+  background: linear-gradient(180deg, #f0d9a8, #bf9b60);
+  box-shadow: 0 0 0 2px rgba(213,180,123,.16), 0 3px 9px #0006, inset 0 1px 0 #fff8df;
+}
+.base-card-sort {
+  display: grid;
+  flex: 0 0 205px;
+  gap: 5px;
+}
+.base-card-sort > span {
+  color: #e1c994;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+.base-card-sort select {
+  width: 100%;
+  min-height: 35px;
+  padding: 6px 9px;
+  border: 1px solid #746246;
+  border-radius: 7px;
+  color: #f0e3ca;
+  background: #20242b;
+  font-size: 10px;
+  font-weight: 700;
+}
+.base-card-result-count {
+  margin: -4px 0 -3px;
+  color: #aab3bf;
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: .08em;
+  text-align: right;
+  text-transform: uppercase;
+}
+.base-card-summary {
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+}
+.base-card-summary > span {
+  min-width: 0;
+  white-space: normal;
+}
+.base-card .base-card-source,
+.base-card-source {
+  margin-top: auto;
+  padding-top: 7px;
+  color: #8994a2;
+  font-size: 8px;
+  line-height: 1.35;
+}
+.base-card-detail {
+  color: #aeb9c6;
+  font-size: 9px;
+  line-height: 1.45;
+}
+.base-card-detail strong {
+  color: #dfc48f;
+  font-weight: 800;
+}
+.base-card-class { border-top: 3px solid #d2a86a; }
+.base-card-transformation { border-top: 3px solid #b27f9c; }
+.base-card-weapon { border-top: 3px solid #c49a5d; }
+.base-card-armor { border-top: 3px solid #8196aa; }
+.base-card-item { border-top: 3px solid #86a68d; }
+.base-card-consumable { border-top: 3px solid #7eafac; }
+.base-card-class .base-card-top > span { color: #e5c58f; }
+.base-card-transformation .base-card-top > span { color: #d8a8c3; }
+.base-card-weapon .base-card-top > span { color: #e2c18d; }
+.base-card-armor .base-card-top > span { color: #b5cadd; }
+.base-card-item .base-card-top > span { color: #b0d0b4; }
+.base-card-consumable .base-card-top > span { color: #a6d0cd; }
+.inventory-card-catalog .base-card-detail {
+  padding: 3px 0;
+  border-bottom: 1px solid #353d46;
+}
+
+/* Allow the expanded category set to scroll naturally on compact screens. */
+@media (max-width: 760px) {
+  .base-card-browser-controls {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .base-card-category-tabs {
+    flex: 0 0 auto;
+    width: 100%;
+    padding-bottom: 6px;
+  }
+  .base-card-sort { flex: 0 0 auto; width: 100%; }
+  .base-card-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+
+/* Inventory navigation, actions and card editing. */
+.inventory-drawer-tools {
+  display: flex;
+  align-items: stretch;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 11px;
+  border-bottom: 1px solid #424b57;
+}
+.inventory-view-tabs {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  padding: 3px 1px 7px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.inventory-view-tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  flex: 0 0 auto;
+  min-height: 38px;
+  padding: 7px 13px;
+  border: 1px solid #566170;
+  border-radius: 8px;
+  color: #e0e5ec;
+  background: linear-gradient(180deg, #313a46, #202732);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.055), 0 2px 5px #0004;
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: .025em;
+  white-space: nowrap;
+  transition: background .14s ease, border-color .14s ease, color .14s ease;
+}
+.inventory-view-tabs button:hover {
+  border-color: #bda06f;
+  color: #fff4df;
+  background: linear-gradient(180deg, #464438, #2c2b25);
+}
+.inventory-view-tabs button.active {
+  border-color: #e0c48d;
+  color: #21180b;
+  background: linear-gradient(180deg, #f0d9a8, #bf9b60);
+  box-shadow: 0 0 0 2px rgba(213,180,123,.16), 0 3px 9px #0006, inset 0 1px 0 #fff8df;
+}
+.inventory-view-tabs button small {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  color: #e6d8bc;
+  background: #141920;
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+}
+.inventory-view-tabs button.active small {
+  color: #fff0d1;
+  background: #4a3920;
+}
+.inventory-secondary-view {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+.inventory-view-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 1px 1px;
+}
+.inventory-view-heading h3 {
+  margin: 0 0 3px;
+  color: #f0e6d5;
+  font-size: 14px;
+}
+.inventory-view-heading p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 10px;
+}
+.inventory-card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.inventory-card-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 27px;
+  padding: 4px 7px;
+  border: 1px solid #505b69;
+  border-radius: 6px;
+  color: #d9e0e8;
+  background: #232b36;
+  font-size: 9px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color .14s ease, color .14s ease, background .14s ease;
+}
+.inventory-card-action svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.inventory-card-action:hover {
+  border-color: #bfa16c;
+  color: #fff0d5;
+  background: #35312a;
+}
+.inventory-card-action.edit { color: #e2c78f; }
+.inventory-card-action.vault,
+.inventory-card-action.restore { color: #b7cdb8; }
+.inventory-card-action.delete,
+.inventory-card-action.delete-permanent {
+  border-color: #68484a;
+  color: #e4b4b6;
+  background: #302124;
+}
+.inventory-card-action.delete:hover,
+.inventory-card-action.delete-permanent:hover {
+  border-color: #bb6a70;
+  color: #ffe2e3;
+  background: #48272c;
+}
+.inventory-card-content {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+}
+.inventory-card-editor {
+  display: grid;
+  gap: 9px;
+  padding: 11px;
+  border: 1px solid #6c5b3d;
+  border-radius: 8px;
+  background: linear-gradient(160deg, #252a31, #171c23);
+}
+.inventory-card-editor-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid #474d56;
+}
+.inventory-card-editor-heading strong {
+  color: #e8d0a2;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 13px;
+}
+.inventory-card-editor-heading button {
+  min-height: 27px;
+  padding: 4px 10px;
+  border-color: #8e7850;
+  color: #f0d9ac;
+  background: #332c20;
+  font-size: 9px;
+}
+.inventory-card-editor-feature {
+  display: grid;
+  gap: 7px;
+  padding: 8px;
+  border: 1px solid #414a55;
+  border-radius: 6px;
+  background: #171c23;
+}
+.inventory-card-editor-section {
+  display: grid;
+  gap: 8px;
+  padding-top: 9px;
+  border-top: 1px solid #4a505a;
+}
+.inventory-card-editor-section h5 {
+  margin: 0;
+  color: #e7c98b;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.inventory-card-editor .field > span,
+.inventory-card-editor .notes > span {
+  color: #bdc5cf;
+}
+.inventory-card-editor .field input,
+.inventory-card-editor .field textarea,
+.inventory-card-editor textarea {
+  border-color: #505a67;
+  background: #11161d;
+}
+.inventory-card-editor .field textarea,
+.inventory-card-editor textarea {
+  min-height: 62px;
+}
+.inventory-card-editor .inventory-card-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+}
+.inventory-card-editor .inventory-equipped {
+  padding: 4px 0;
+}
+.inventory-card-catalog .inventory-card-actions {
+  margin-left: auto;
+}
+.inventory-card-type {
+  flex: 0 0 auto;
+}
+@media (max-width: 760px) {
+  .inventory-view-tabs {
+    width: 100%;
+    padding-bottom: 6px;
+  }
+  .inventory-view-tabs button {
+    min-height: 36px;
+    padding: 6px 10px;
+  }
+  .inventory-card-top {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .inventory-card-actions {
+    flex: 1 1 100%;
+    justify-content: flex-start;
+  }
+}
+@media (max-width: 420px) {
+  .inventory-card-action {
+    flex: 1 1 auto;
+  }
+  .inventory-card-editor .inventory-card-fields {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+/* Compact card controls: keep the pencil, vault and trash icons on one top row. */
+.inventory-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: nowrap;
+  gap: 8px;
+  min-width: 0;
+}
+.inventory-card-type {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.inventory-card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  gap: 5px;
+}
+.inventory-card-action {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 30px;
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+  min-height: 30px;
+  padding: 6px;
+  gap: 0;
+  border-radius: 7px;
+}
+.inventory-card-action span {
+  display: none !important;
+}
+.inventory-card-action svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+.inventory-card-action.edit {
+  border-color: #756444;
+  color: #e2c78f;
+  background: #302a20;
+}
+.inventory-card-action.edit:hover {
+  border-color: #d7b77d;
+  color: #fff0cf;
+  background: #423722;
+}
+.inventory-card-action.vault,
+.inventory-card-action.restore {
+  border-color: #506b59;
+  color: #b7cdb8;
+  background: #202d25;
+}
+.inventory-card-action.vault:hover,
+.inventory-card-action.restore:hover {
+  border-color: #83a58b;
+  color: #e1f2df;
+  background: #2b4233;
+}
+.inventory-card-action.delete,
+.inventory-card-action.delete-permanent {
+  border-color: #68484a;
+  color: #e4b4b6;
+  background: #302124;
+}
+.inventory-card-action.delete:hover,
+.inventory-card-action.delete-permanent:hover {
+  border-color: #bb6a70;
+  color: #ffe2e3;
+  background: #48272c;
+}
+
+/* Blank custom item action immediately follows Card database in the drawer nav. */
+.inventory-view-tabs .inventory-add-custom-item {
+  gap: 6px;
+  border-color: #8b744c;
+  color: #f0dcb5;
+  background: linear-gradient(180deg, #3d3528, #29251e);
+}
+.inventory-view-tabs .inventory-add-custom-item:hover {
+  border-color: #dfbf86;
+  color: #fff1d0;
+  background: linear-gradient(180deg, #55462d, #352c20);
+}
+.inventory-view-tabs .inventory-add-custom-item svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.inventory-view-tabs .inventory-add-custom-item.active {
+  color: #21180b;
+  background: linear-gradient(180deg, #f0d9a8, #bf9b60);
+}
+@media (max-width: 760px) {
+  .inventory-card-top {
+    align-items: center;
+    flex-wrap: nowrap;
+  }
+  .inventory-card-actions {
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+  }
+}
+@media (max-width: 360px) {
+  .inventory-card-action {
+    flex-basis: 27px;
+    width: 27px;
+    min-width: 27px;
+    height: 27px;
+    min-height: 27px;
+    padding: 5px;
+  }
+  .inventory-card-action svg {
+    width: 15px;
+    height: 15px;
+  }
+}
+
+
+/* Custom card creation menu. */
+.inventory-view-tabs {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+.custom-card-menu-wrap {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  z-index: 40;
+}
+.inventory-view-tabs .custom-card-menu-wrap > .inventory-add-custom-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+}
+.inventory-add-custom-item .custom-card-chevron {
+  width: 12px;
+  height: 12px;
+  transition: transform .16s ease;
+}
+.inventory-add-custom-item.active .custom-card-chevron {
+  transform: rotate(180deg);
+}
+.custom-card-menu {
+  position: absolute;
+  z-index: 60;
+  top: calc(100% + 7px);
+  right: 0;
+  display: grid;
+  width: 205px;
+  padding: 6px;
+  border: 1px solid #756344;
+  border-radius: 9px;
+  background: linear-gradient(160deg, #252a32, #171b21);
+  box-shadow: 0 14px 32px #000b, inset 0 1px 0 rgba(255,255,255,.05);
+  animation: custom-card-menu-in .14s ease-out;
+}
+.custom-card-menu > button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 39px;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 6px;
+  color: #e4e8ed;
+  background: transparent;
+  font-size: 11px;
+  font-weight: 750;
+  text-align: left;
+}
+.custom-card-menu > button:hover,
+.custom-card-menu > button:focus-visible {
+  color: #fff1d4;
+  background: #393326;
+  outline: none;
+}
+.custom-card-menu-symbol {
+  display: grid;
+  flex: 0 0 25px;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  border: 1px solid #776345;
+  border-radius: 6px;
+  color: #e2c78f;
+  background: #302a20;
+  font-size: 14px;
+}
+.custom-card-menu-symbol.domain { color: #c9b7e8; border-color: #65577e; background: #292437; }
+.custom-card-menu-symbol.consumable { color: #a8d0cd; border-color: #4c7774; background: #1e302f; }
+.custom-card-menu-symbol.weapon { color: #e6c38b; border-color: #856a43; background: #35291d; }
+.custom-card-menu-symbol.armor { color: #b9ccdf; border-color: #64798d; background: #222d38; }
+@keyframes custom-card-menu-in {
+  from { opacity: 0; transform: translateY(-4px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* Optional custom artwork on character inventory cards. */
+.card-art-editor {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid #46505c;
+  border-radius: 8px;
+  background: #151a20;
+}
+.card-art-editor-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.card-art-editor-heading > span {
+  color: #e5d2aa;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+.card-art-editor-heading small,
+.card-art-help {
+  color: #929daa;
+  font-size: 8px;
+  line-height: 1.45;
+}
+.card-art-preview {
+  display: block;
+  width: min(100%, 250px);
+  max-height: 250px;
+  margin: 0 auto;
+  border: 1px solid #58616d;
+  border-radius: 6px;
+  background: #0f1318;
+  object-fit: contain;
+}
+.card-art-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.card-art-upload {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 32px;
+  padding: 6px 10px;
+  border: 1px solid #806b49;
+  border-radius: 6px;
+  color: #f0dcb5;
+  background: #302a20;
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.card-art-upload:hover {
+  border-color: #dfbf86;
+  background: #423722;
+}
+.card-art-upload svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.card-art-upload input {
+  display: none;
+}
+.card-art-remove {
+  min-height: 32px;
+  padding: 6px 10px;
+  border: 1px solid #68484a;
+  border-radius: 6px;
+  color: #e4b4b6;
+  background: #302124;
+  font-size: 10px;
+}
+.card-art-remove:hover {
+  border-color: #bb6a70;
+  background: #48272c;
+}
+.card-art-help {
+  display: block;
+}
+.inventory-card-art {
+  display: block;
+  width: 100%;
+  max-height: 215px;
+  aspect-ratio: 5 / 3;
+  border: 1px solid #4e5967;
+  border-radius: 7px;
+  background: #10151b;
+  object-fit: cover;
+  object-position: center;
+}
+
+/* Hover lift: bring the focused card visually forward and improve text contrast. */
+@media (hover: hover) and (pointer: fine) {
+  .base-card,
+  .inventory-card {
+    position: relative;
+    z-index: 1;
+    transform: translateZ(0);
+    transition:
+      transform .2s cubic-bezier(.2,.7,.25,1),
+      box-shadow .2s ease,
+      border-color .2s ease,
+      filter .2s ease;
+    transform-origin: center center;
+  }
+  .base-card:hover,
+  .inventory-card:hover {
+    z-index: 25;
+    transform: translateY(-6px) scale(1.018);
+    filter: brightness(1.13) contrast(1.025);
+    border-color: #aa956d;
+    box-shadow:
+      0 18px 34px rgba(0,0,0,.58),
+      0 0 0 1px rgba(220,190,133,.18),
+      inset 0 0 0 3px rgba(255,255,255,.035);
+  }
+  .base-card:hover .base-card-description,
+  .base-card:hover .base-card-feature p,
+  .inventory-card:hover .base-card-description,
+  .inventory-card:hover .base-card-feature p {
+    color: #e0e5ec;
+  }
+  .base-card:hover .base-card-feature strong,
+  .inventory-card:hover .base-card-feature strong {
+    color: #f2dba9;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .base-card,
+  .inventory-card,
+  .custom-card-menu,
+  .custom-card-chevron {
+    transition: none !important;
+    animation: none !important;
+  }
+  .base-card:hover,
+  .inventory-card:hover {
+    transform: none !important;
+  }
+}
+@media (max-width: 760px) {
+  .inventory-view-tabs {
+    overflow: visible;
+  }
+  .custom-card-menu {
+    right: auto;
+    left: 0;
+  }
+  .card-art-editor-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+
+/* Align custom-card dropdown choices to one consistent left edge. */
+.custom-card-menu > button {
+  justify-content: flex-start !important;
+  text-align: left !important;
+  padding-left: 9px;
+}
+.custom-card-menu-symbol {
+  flex: 0 0 26px;
+  width: 26px;
+  height: 26px;
+  margin: 0;
+}
+.custom-card-menu > button > span:last-child {
+  flex: 1 1 auto;
+  text-align: left;
+}
+
+/* Maximum HP belongs beside the Health track, not in the character toolbar. */
+.resource-track-label {
+  flex: 0 0 104px;
+}
+.resource-track-label > span {
+  flex: 0 0 auto;
+}
+/* Artwork-first card face: illustration is the focal point; identity is layered over it. */
+.inventory-card-content.has-custom-artwork {
+  gap: 9px;
+}
+.inventory-card-art-frame {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid #6d604b;
+  border-radius: 8px;
+  background: #10141a;
+  box-shadow:
+    inset 0 0 0 2px rgba(255,255,255,.045),
+    0 8px 18px rgba(0,0,0,.28);
+}
+.inventory-card-art {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  max-height: 340px;
+  min-height: 220px;
+  object-fit: cover;
+  object-position: center 38%;
+  border: 0;
+  border-radius: 0;
+  background: #10141a;
+  transition: transform .35s ease, filter .35s ease;
+}
+.inventory-card-art-frame::after {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  content: "";
+  pointer-events: none;
+  background:
+    linear-gradient(180deg,
+      rgba(7,10,15,.16) 0%,
+      rgba(7,10,15,0) 35%,
+      rgba(7,10,15,.16) 52%,
+      rgba(7,10,15,.93) 100%);
+}
+.inventory-card-art-heading {
+  position: absolute;
+  z-index: 2;
+  inset: auto 0 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 28px 12px 13px;
+  color: #fff5e2;
+  text-shadow: 0 2px 5px rgba(0,0,0,.9);
+}
+.inventory-card-art-category {
+  display: inline-flex;
+  align-items: center;
+  min-height: 19px;
+  padding: 3px 7px;
+  border: 1px solid rgba(226,200,151,.7);
+  border-radius: 4px;
+  color: #f2dfb8;
+  background: rgba(22,24,29,.8);
+  font-size: 8px;
+  font-weight: 950;
+  letter-spacing: .13em;
+  line-height: 1;
+  text-shadow: none;
+}
+.inventory-card-art-heading h3 {
+  width: 100%;
+  margin: 0;
+  color: #fff6e8;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(17px, 2vw, 23px);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: .01em;
+  overflow-wrap: anywhere;
+}
+.inventory-card-art-subtitle {
+  max-width: 100%;
+  color: #e3d3b3;
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: .09em;
+  line-height: 1.35;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.inventory-card-content.has-custom-artwork .base-card-detail {
+  padding: 5px 7px;
+  border: 1px solid #3e4855;
+  border-radius: 5px;
+  background: rgba(255,255,255,.025);
+}
+.inventory-card-content.has-custom-artwork .base-card-description,
+.inventory-card-content.has-custom-artwork .base-card-feature {
+  padding-left: 10px;
+  padding-right: 10px;
+}
+.inventory-card-content.has-custom-artwork .base-card-description {
+  padding-top: 8px;
+  padding-bottom: 9px;
+  border: 1px solid #444b56;
+  border-radius: 6px;
+  background: #151a21;
+}
+.inventory-card-content.has-custom-artwork .base-card-feature {
+  border-left-width: 3px;
+}
+.inventory-card-content.has-custom-artwork .base-card-tier {
+  margin-top: 2px;
+  padding: 9px;
+  border: 1px solid #4b5059;
+  border-radius: 7px;
+  background: rgba(9,12,17,.25);
+}
+.inventory-card-content.has-custom-artwork .base-card-tier h5 {
+  font-size: 9px;
+  letter-spacing: .16em;
+}
+.inventory-card-content.has-custom-artwork .base-card-source {
+  padding-top: 8px;
+  border-top: 1px solid #414852;
+}
+.inventory-card:hover .inventory-card-art {
+  transform: scale(1.025);
+  filter: saturate(1.06) contrast(1.04);
+}
+@media (prefers-reduced-motion: reduce) {
+  .inventory-card-art,
+  .inventory-card-art-frame {
+    transition: none !important;
+  }
+}
+@media (max-width: 760px) {
+  .inventory-card-art {
+    min-height: 205px;
+    max-height: 300px;
+  }
 }

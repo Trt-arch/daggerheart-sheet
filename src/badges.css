@@ -1,0 +1,99 @@
+/* Evasion / armor medallions and trait badges: art stays visible, numbers sit directly on it. */
+.bd-fill { fill: #1c2129; stroke: none; }
+.bd-rim { fill: none; stroke: #cdb27c; stroke-width: 2.6; stroke-linejoin: round; }
+.bd-line { fill: none; stroke: #5d6674; stroke-width: 1.2; stroke-linejoin: round; }
+.bd-shine { fill: none; stroke: #ffffff30; stroke-width: 3; stroke-linecap: round; }
+.bd-wind { fill: none; stroke: #8a93a0; stroke-width: 2.4; stroke-linecap: round; }
+
+.stat-art svg { stroke: none; fill: none; overflow: visible; filter: drop-shadow(0 3px 5px #0009); }
+.overview-defenses .stat-art svg .bd-rim { stroke-width: 2.6; }
+.stat-art input,
+.overview-defenses .stat-art input {
+  width: 46px; min-height: 30px; padding: 0;
+  border: 0; border-radius: 0; background: transparent; box-shadow: none;
+  color: #f4dfae; text-shadow: 0 1px 3px #000, 0 0 8px #000a;
+  font-family: Georgia, 'Times New Roman', serif; font-size: 22px; font-weight: 700;
+}
+.stat-armor .stat-art input { top: 44%; }
+.stat-art input:focus { outline: none; color: #fff; text-shadow: 0 0 10px #d3b47b; }
+.stat-ribbon, .overview-defenses .stat-ribbon {
+  clip-path: none; border-radius: 999px; border: 1px solid #cdb27c66;
+  background: linear-gradient(#3a414c, #262b33); color: #efe6d2;
+  box-shadow: 0 2px 5px #0007;
+}
+
+/* Trait banner: rounded ribbon, check sits inside the right end */
+.trait .trait-banner {
+  clip-path: none; border-radius: 999px; height: 32px; min-height: 32px;
+  padding: 4px 30px 4px 12px; place-items: center;
+  border: 1px solid #cdb27c55;
+  background: linear-gradient(#3b424d, #272c35);
+  box-shadow: 0 2px 5px #0007, inset 0 1px 0 #ffffff14;
+}
+.trait .trait-banner > span { color: #f1e9d6; letter-spacing: .06em; }
+.trait .trait-check { right: 3px; width: 24px; height: 24px; min-width: 24px; min-height: 24px; border-width: 2px; box-shadow: 0 0 0 1px #0007; }
+.trait .trait-check svg { width: 18px; height: 18px; }
+
+/* Trait emblem: filled shield, number printed on it */
+.trait .trait-emblem { width: min(100%, 84px); height: 79px; }
+.trait .trait-emblem svg { fill: none; stroke: none; filter: drop-shadow(0 3px 5px #0009); }
+.trait .trait-emblem input {
+  top: 10px; width: 60%; height: 36px; min-height: 36px; padding: 0;
+  border: 0; border-radius: 0; background: transparent; box-shadow: none;
+  color: #f4dfae; text-shadow: 0 1px 3px #000, 0 0 8px #000a;
+  font-family: Georgia, 'Times New Roman', serif; font-size: 22px;
+}
+.trait .trait-emblem input:focus { outline: none; color: #fff; text-shadow: 0 0 10px #d3b47b; }
+
+@media (max-width: 760px) {
+  .trait .trait-banner { height: 26px; min-height: 26px; padding: 3px 22px 3px 6px; }
+  .trait .trait-check { right: 2px; width: 19px; height: 19px; min-width: 19px; min-height: 19px; }
+  .trait .trait-check svg { width: 14px; height: 14px; }
+  .trait .trait-emblem { width: min(100%, 64px); height: 60px; }
+  .trait .trait-emblem input { top: 8px; height: 28px; min-height: 28px; font-size: 16px; }
+  .stat-art input, .overview-defenses .stat-art input { width: 36px; font-size: 17px; }
+}
+
+/* ---- Responsive overview: defenses hug their content, Traits take the rest ---- */
+.character-overview {
+  --d: clamp(54px, 5.6vw, 82px);          /* evasion / armor medallion size */
+  --sw: clamp(14px, 1.55vw, 24px);        /* armor mark width */
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: clamp(6px, 1vw, 12px);
+}
+.character-overview .overview-defenses { padding: clamp(8px, 1.1vw, 14px) clamp(8px, 1.2vw, 16px); justify-content: center; }
+.character-overview .overview-defenses .defenses {
+  grid-template-columns: var(--d) var(--d) max-content;
+  gap: clamp(8px, 1.3vw, 18px);
+  align-items: center;
+}
+.character-overview .overview-defenses .stat-widget { width: var(--d); }
+.character-overview .overview-defenses .stat-art { width: var(--d); height: calc(var(--d) * 1.07); }
+.character-overview .overview-defenses .stat-art input { width: calc(var(--d) * .56); min-height: 0; font-size: calc(var(--d) * .27); }
+.character-overview .overview-defenses .stat-ribbon { min-width: calc(var(--d) * .95); font-size: clamp(6px, .62vw, 8px); padding: 4px 4px; min-height: 0; }
+.character-overview .overview-defenses .track-wrap-shields { width: max-content; }
+.character-overview .overview-defenses .track-shield {
+  grid-template-columns: repeat(3, var(--sw));
+  grid-template-rows: repeat(4, calc(var(--sw) * 1.16));
+  gap: 3px clamp(3px, .45vw, 6px);
+}
+.character-overview .overview-defenses .track-shield button,
+.character-overview .overview-defenses .track-shield button svg { width: var(--sw); height: calc(var(--sw) * 1.16); }
+
+/* Traits shrink smoothly with the window */
+.character-overview .traits { gap: clamp(3px, .6vw, 8px); }
+.character-overview .trait .trait-emblem { width: min(100%, clamp(52px, 5.4vw, 84px)); height: clamp(50px, 5.1vw, 79px); }
+.character-overview .trait .trait-emblem input { top: 12.5%; height: 46%; min-height: 0; font-size: clamp(14px, 1.45vw, 22px); }
+.character-overview .trait .trait-banner > span { font-size: clamp(6.5px, .72vw, 11px); letter-spacing: .04em; }
+
+/* Narrow windows: defenses on top (centered), traits below */
+@media (max-width: 800px) {
+  .character-overview { --d: 70px; --sw: 20px; grid-template-columns: 1fr; }
+  .character-overview .overview-defenses .defenses { justify-content: center; }
+}
+.character-overview .trait .trait-banner { padding: 3px calc(var(--tc) + 6px) 3px 6px; height: clamp(24px, 2.4vw, 32px); min-height: 0; }
+.character-overview .trait .trait-banner > span { font-size: clamp(5.5px, .7vw, 11px); letter-spacing: .02em; }
+.character-overview .trait .trait-check { width: var(--tc); height: var(--tc); min-width: var(--tc); min-height: var(--tc); right: 3px; }
+.character-overview .trait .trait-check svg { width: 85%; height: 85%; }
+.character-overview { --tc: clamp(16px, 1.7vw, 24px); }
+.character-overview .trait .trait-check { width: var(--tc); height: var(--tc); min-width: var(--tc); min-height: var(--tc); }

@@ -104,8 +104,7 @@ function Track({ label, values, onChange, shape = 'square' }: {
 }) {
   const toggle = (index: number) => onChange(values.map((value, i) => i === index ? !value : value));
   return <div className={`track-wrap ${shape === 'shield' ? 'track-wrap-shields' : ''}`}>
-    <div className="track-title"><span>{label}</span>
-      <small>{values.filter(Boolean).length}/{values.length}</small></div>
+    <div className="track-title"><span>{label}</span></div>
     <div className={`track track-${shape}`}>{values.map((marked, i) =>
       <button key={i} type="button" className={marked ? 'marked' : ''} aria-pressed={marked}
         aria-label={`${label} ${i + 1}`} onClick={() => toggle(i)}>
@@ -137,7 +136,7 @@ function ResourceTrack({ label, values, solid, onChange, onSolidChange, slots, o
       <span>{label}</span>
       {onSlotsChange && <select
         className="resource-track-capacity"
-        aria-label="Number of hit point boxes"
+        aria-label="Maximum Health boxes"
         title="Choose the character's maximum hit points"
         value={visibleSlots}
         onChange={(event) => onSlotsChange(Number(event.target.value))}
@@ -162,9 +161,6 @@ function ResourceTrack({ label, values, solid, onChange, onSolidChange, slots, o
         />;
       })}
     </div>
-    <small className="resource-track-count">
-      {values.slice(0, visibleSlots).filter(Boolean).length}/{visibleSlots}
-    </small>
   </div>;
 }
 
@@ -210,10 +206,10 @@ function DamageThresholds({ thresholds, onChange }: {
           </div>
           {index < 2 && (
             <label className="damage-number-box">
-              <input type="number" inputMode="numeric" min="0" step="1"
+              <input type="text" inputMode="numeric" pattern="[0-9]*"
                 aria-label={`${index === 0 ? 'Major' : 'Severe'} damage threshold`}
                 value={thresholds[index === 0 ? 'major' : 'severe']}
-                onChange={(event) => onChange(index === 0 ? 'major' : 'severe', event.target.value)} />
+                onChange={(event) => onChange(index === 0 ? 'major' : 'severe', event.target.value.replace(/\D/g, ''))} />
             </label>
           )}
         </Fragment>

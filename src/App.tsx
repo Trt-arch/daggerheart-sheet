@@ -726,6 +726,24 @@ export default function App() {
     };
   }, [characterMenuOpen]);
 
+  const toggleInventory = () => { setJournalOpen(false); setInventoryOpen((open) => !open); };
+  const toggleJournal = () => { setInventoryOpen(false); setJournalOpen((open) => !open); };
+  const shortcutRef = useRef({ toggleInventory, toggleJournal });
+  shortcutRef.current = { toggleInventory, toggleJournal };
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey || event.repeat || event.defaultPrevented) return;
+      const key = event.key.toLowerCase();
+      if (key !== 'i' && key !== 'j') return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.closest('[contenteditable="true"], [role="textbox"]'))) return;
+      event.preventDefault();
+      if (key === 'i') shortcutRef.current.toggleInventory(); else shortcutRef.current.toggleJournal();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   useEffect(() => {
     if (!inventoryOpen) return;
     const handleKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') setInventoryOpen(false); };
@@ -955,14 +973,6 @@ export default function App() {
             {store.characters.map((item) => <option value={item.id} key={item.id}>{item.name || 'Unnamed character'}</option>)}
           </select>
         </label>
-        <button type="button" className="inventory-trigger" onClick={() => setInventoryOpen(true)} aria-label="Open inventory">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v13H4zM7 3h10v2.5H7zM7.5 9h9M7.5 12.5h9M7.5 16h5" /></svg>
-          <span>Inventory</span><small>{character.inventoryCards.length}</small>
-        </button>
-        <button type="button" className="inventory-trigger" onClick={() => setJournalOpen(true)} aria-label="Open journal">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h11.5A1.5 1.5 0 0 1 19 5v14a1.5 1.5 0 0 1-1.5 1.5H6zM6 3.5v17M9.8 8h5.4M9.8 11.5h5.4M9.8 15h3.4" /></svg>
-          <span>Journal</span><small>{journalPageCount}</small>
-        </button>
       </div>
       <div className="actions">
         <span className={`save-state ${saveState}`}><i />{saveState === 'saved' ? 'Saved locally' : saveState === 'saving' ? 'Saving…' : 'Save failed'}</span>
@@ -1019,6 +1029,16 @@ export default function App() {
           <Field label="Class & subclass" value={character.classSubclass} onChange={(v) => update({ classSubclass: v })} />
         </div>
         <div className="level-box">
+          <div className="drawer-tools">
+            <button type="button" className="drawer-tool" onClick={() => toggleInventory()} aria-label="Open inventory" aria-keyshortcuts="I" title="Inventory (I)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v13H4zM7 3h10v2.5H7zM7.5 9h9M7.5 12.5h9M7.5 16h5" /></svg>
+              <small>{character.inventoryCards.length}</small>
+            </button>
+            <button type="button" className="drawer-tool" onClick={() => toggleJournal()} aria-label="Open journal" aria-keyshortcuts="J" title="Journal (J)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h11.5A1.5 1.5 0 0 1 19 5v14a1.5 1.5 0 0 1-1.5 1.5H6zM6 3.5v17M9.8 8h5.4M9.8 11.5h5.4M9.8 15h3.4" /></svg>
+              <small>{journalPageCount}</small>
+            </button>
+          </div>
           <Field label="Level" value={character.level} type="number" onChange={(v) => update({ level: v })} className="level" />
           <button type="button" className="levelup-trigger" onClick={() => setLevelUpOpen(true)} aria-label="Open level-up options" title="Level up">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" /></svg>

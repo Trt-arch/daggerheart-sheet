@@ -2,8 +2,14 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 type Trait = 'Agility' | 'Strength' | 'Finesse' | 'Instinct' | 'Presence' | 'Knowledge';
 type Weapon = { name: string; traitRange: string; damage: string; feature: string; primary: boolean; secondary: boolean };
+type TierProgress = {
+  traits: boolean[]; hp: boolean[]; stress: boolean[]; experiences: boolean[];
+  domain: boolean[]; evasion: boolean[]; subclass: boolean[]; proficiency: boolean[]; multiclass: boolean[];
+};
+type LevelUpProgress = { tier2: TierProgress; tier3: TierProgress; tier4: TierProgress };
 type Character = {
   id: string; name: string; pronouns: string; heritage: string; classSubclass: string; level: string; evasion: string; armorValue: string;
+  levelUp?: LevelUpProgress;
   traits: Record<Trait, string>; armorMarks: boolean[]; proficiency: boolean[];
   thresholds: { minor: string; major: string; severe: string };
   hp: boolean[]; stress: boolean[]; hope: boolean[]; hopeFeature: string;
@@ -27,10 +33,34 @@ const MOVES: Record<Trait, string> = {
 };
 const emptyWeapon = (): Weapon => ({ name: '', traitRange: '', damage: '', feature: '', primary: false, secondary: false });
 
+function normalizeTierProgress(value: unknown, tier: 2 | 3 | 4): TierProgress {
+  const source = value && typeof value === 'object' ? value as Record<string, unknown> : {};
+  const marks = (key: keyof TierProgress, count: number) => {
+    const saved = source[key];
+    return Array.from({ length: count }, (_, index) => Array.isArray(saved) && saved[index] === true);
+  };
+  return {
+    traits: marks('traits', 3), hp: marks('hp', 2), stress: marks('stress', 2),
+    experiences: marks('experiences', 2), domain: marks('domain', 1), evasion: marks('evasion', 1),
+    subclass: marks('subclass', tier === 2 ? 0 : 1),
+    proficiency: marks('proficiency', tier === 2 ? 0 : 2),
+    multiclass: marks('multiclass', tier === 2 ? 0 : 2),
+  };
+}
+
+function normalizeLevelUpProgress(value: unknown): LevelUpProgress {
+  const source = value && typeof value === 'object' ? value as Record<string, unknown> : {};
+  return {
+    tier2: normalizeTierProgress(source.tier2, 2),
+    tier3: normalizeTierProgress(source.tier3, 3),
+    tier4: normalizeTierProgress(source.tier4, 4),
+  };
+}
+
 function newCharacter(name = 'Unnamed character'): Character {
   return {
     id: crypto.randomUUID(), name, pronouns: '', heritage: '', classSubclass: '',
-    level: '', evasion: '', armorValue: '',
+    level: '', evasion: '', armorValue: '', levelUp: normalizeLevelUpProgress(undefined),
     traits: { Agility: '', Strength: '', Finesse: '', Instinct: '', Presence: '', Knowledge: '' },
     armorMarks: Array(12).fill(false), proficiency: Array(6).fill(false),
     thresholds: { minor: '', major: '', severe: '' },
@@ -57,6 +87,7 @@ function loadStore(): Store {
     const characters = parsed.characters.filter(isCharacter).map((item) => ({
       ...item,
       armorMarks: Array.from({ length: 12 }, (_, index) => item.armorMarks[index] ?? false),
+      levelUp: normalizeLevelUpProgress(item.levelUp),
     }));
     if (!characters.length) return freshStore();
     const activeId = characters.some((item) => item.id === parsed.activeId) ? parsed.activeId! : characters[0].id;
@@ -164,6 +195,59 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   return <section className="panel"><h2>{title}</h2>{children}</section>;
 }
 
+function LevelUpOptionRow({ label, values, onChange }: {
+  label: string; values: boolean[]; onChange: (values: boolean[]) => void;
+}) {
+  return <div className="level-up-option">
+    <div className="level-up-option-checks" role="group" aria-label={label}>
+      {values.map((checked, index) => <label className="level-up-check" key={index}>
+        <input type="checkbox" checked={checked} aria-label={`${label} ${index + 1}`}
+          onChange={(event) => onChange(values.map((value, i) => i === index ? event.target.checked : value))} />
+      </label>)}
+    </div>
+    <p>{label}</p>
+  </div>;
+}
+
+function LevelUpTier({ tier, intro, domainLimit, progress, onChange }: {
+  tier: keyof LevelUpProgress; intro: string; domainLimit: number;
+  progress: TierProgress; onChange: (progress: TierProgress) => void;
+}) {
+  const details = {
+    tier2: { number: '2', range: '2–4' },
+    tier3: { number: '3', range: '5–7' },
+    tier4: { number: '4', range: '8–10' },
+  }[tier];
+  const options: { key: keyof TierProgress; label: string }[] = [
+    { key: 'traits', label: 'Gain a +1 bonus to two unmarked character traits and mark them.' },
+    { key: 'hp', label: 'Permanently gain one Hit Point slot.' },
+    { key: 'stress', label: 'Permanently gain one Stress slot.' },
+    { key: 'experiences', label: 'Permanently gain a +1 bonus to two Experiences.' },
+    { key: 'domain', label: `Choose an additional domain card of your level or lower from a domain you have access to (up to level ${domainLimit}).` },
+    { key: 'evasion', label: 'Permanently gain a +1 bonus to your Evasion.' },
+  ];
+  if (tier !== 'tier2') {
+    options.push(
+      { key: 'subclass', label: 'Take an upgraded subclass card. Then cross out the multiclass option for this tier.' },
+      { key: 'proficiency', label: 'Increase your Proficiency by +1.' },
+      { key: 'multiclass', label: 'Multiclass: Choose an additional class for your character, then cross out an unused “Take an upgraded subclass card” and the other multiclass option on this sheet.' },
+    );
+  }
+
+  return <article className={`level-up-tier ${tier}`}>
+    <div className="level-up-tier-heading"><h3><strong>TIER {details.number}:</strong> LEVELS {details.range}</h3></div>
+    <div className="level-up-tier-intro"><p>{intro}</p></div>
+    <p className="level-up-instructions">{tier === 'tier2'
+      ? 'Choose two options from the list below and mark them.'
+      : 'Choose two options from the list below or any from the previous tier and mark them.'}</p>
+    <div className="level-up-options">
+      {options.map((option) => <LevelUpOptionRow key={option.key} label={option.label}
+        values={progress[option.key]} onChange={(values) => onChange({ ...progress, [option.key]: values })} />)}
+    </div>
+    <p className="level-up-tier-footer">Update your level and adjust your damage thresholds accordingly. Take an additional domain card of your level or lower from a domain you have access to.</p>
+  </article>;
+}
+
 function WeaponEditor({ title, weapon, onChange, showFlags = false }: {
   title: string; weapon: Weapon; onChange: (weapon: Weapon) => void; showFlags?: boolean;
 }) {
@@ -209,6 +293,9 @@ export default function App() {
   const updateTrait = (trait: Trait, value: string) => update({ traits: { ...character.traits, [trait]: value } });
   const updateWeapon = (key: 'primaryWeapon' | 'secondaryWeapon', value: Weapon) =>
     update(key === 'primaryWeapon' ? { primaryWeapon: value } : { secondaryWeapon: value });
+  const levelUp = normalizeLevelUpProgress(character.levelUp);
+  const updateLevelUp = (tier: keyof LevelUpProgress, progress: TierProgress) =>
+    update({ levelUp: { ...normalizeLevelUpProgress(character.levelUp), [tier]: progress } });
 
   const addCharacter = () => {
     const next = newCharacter(`Character ${store.characters.length + 1}`);
@@ -241,6 +328,7 @@ export default function App() {
         ...item,
         id: crypto.randomUUID(),
         armorMarks: Array.from({ length: 12 }, (_, index) => item.armorMarks[index] ?? false),
+        levelUp: normalizeLevelUpProgress(item.levelUp),
       }));
       setStore((current) => ({ ...current, activeId: copies[0].id, characters: [...current.characters, ...copies] }));
       window.alert(`Imported ${copies.length} character(s).`);
@@ -346,6 +434,22 @@ export default function App() {
         </div>
       </div>
     </div>
+
+    <section className="level-up-sheet" aria-label="Level-up choices">
+      <div className="level-up-sheet-title">
+        <span>Character advancement</span>
+        <h2>Level up</h2>
+        <p>Mark your advancement choices at each tier.</p>
+      </div>
+      <div className="level-up-grid">
+        <LevelUpTier tier="tier2" domainLimit={4} progress={levelUp.tier2} onChange={(v) => updateLevelUp('tier2', v)}
+          intro="At level 2, gain an additional Experience at +2 and gain a +1 bonus to your Proficiency." />
+        <LevelUpTier tier="tier3" domainLimit={7} progress={levelUp.tier3} onChange={(v) => updateLevelUp('tier3', v)}
+          intro="At level 5, gain an additional Experience at +2 and clear all marks on character traits. Then gain a +1 bonus to your Proficiency." />
+        <LevelUpTier tier="tier4" domainLimit={10} progress={levelUp.tier4} onChange={(v) => updateLevelUp('tier4', v)}
+          intro="At level 8, gain an additional Experience at +2 and clear all marks on character traits. Then gain a +1 bonus to your Proficiency." />
+      </div>
+    </section>
     <footer><span>Unofficial fan-made character sheet · Not affiliated with Darrington Press or Critical Role.</span>
       <span>Character data stays in this browser unless exported.</span></footer>
   </main>;

@@ -1984,3 +1984,255 @@ input[type="number"]::-webkit-outer-spin-button {
   .base-card-sort { flex: 0 0 auto; width: 100%; }
   .base-card-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+
+/* Inventory navigation, actions and card editing. */
+.inventory-drawer-tools {
+  display: flex;
+  align-items: stretch;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 11px;
+  border-bottom: 1px solid #424b57;
+}
+.inventory-view-tabs {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  padding: 3px 1px 7px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.inventory-view-tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  flex: 0 0 auto;
+  min-height: 38px;
+  padding: 7px 13px;
+  border: 1px solid #566170;
+  border-radius: 8px;
+  color: #e0e5ec;
+  background: linear-gradient(180deg, #313a46, #202732);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.055), 0 2px 5px #0004;
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: .025em;
+  white-space: nowrap;
+  transition: background .14s ease, border-color .14s ease, color .14s ease;
+}
+.inventory-view-tabs button:hover {
+  border-color: #bda06f;
+  color: #fff4df;
+  background: linear-gradient(180deg, #464438, #2c2b25);
+}
+.inventory-view-tabs button.active {
+  border-color: #e0c48d;
+  color: #21180b;
+  background: linear-gradient(180deg, #f0d9a8, #bf9b60);
+  box-shadow: 0 0 0 2px rgba(213,180,123,.16), 0 3px 9px #0006, inset 0 1px 0 #fff8df;
+}
+.inventory-view-tabs button small {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  color: #e6d8bc;
+  background: #141920;
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+}
+.inventory-view-tabs button.active small {
+  color: #fff0d1;
+  background: #4a3920;
+}
+.inventory-secondary-view {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+.inventory-view-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 1px 1px;
+}
+.inventory-view-heading h3 {
+  margin: 0 0 3px;
+  color: #f0e6d5;
+  font-size: 14px;
+}
+.inventory-view-heading p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 10px;
+}
+.inventory-card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.inventory-card-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 27px;
+  padding: 4px 7px;
+  border: 1px solid #505b69;
+  border-radius: 6px;
+  color: #d9e0e8;
+  background: #232b36;
+  font-size: 9px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color .14s ease, color .14s ease, background .14s ease;
+}
+.inventory-card-action svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.inventory-card-action:hover {
+  border-color: #bfa16c;
+  color: #fff0d5;
+  background: #35312a;
+}
+.inventory-card-action.edit { color: #e2c78f; }
+.inventory-card-action.vault,
+.inventory-card-action.restore { color: #b7cdb8; }
+.inventory-card-action.delete,
+.inventory-card-action.delete-permanent {
+  border-color: #68484a;
+  color: #e4b4b6;
+  background: #302124;
+}
+.inventory-card-action.delete:hover,
+.inventory-card-action.delete-permanent:hover {
+  border-color: #bb6a70;
+  color: #ffe2e3;
+  background: #48272c;
+}
+.inventory-card-content {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+}
+.inventory-card-editor {
+  display: grid;
+  gap: 9px;
+  padding: 11px;
+  border: 1px solid #6c5b3d;
+  border-radius: 8px;
+  background: linear-gradient(160deg, #252a31, #171c23);
+}
+.inventory-card-editor-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid #474d56;
+}
+.inventory-card-editor-heading strong {
+  color: #e8d0a2;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 13px;
+}
+.inventory-card-editor-heading button {
+  min-height: 27px;
+  padding: 4px 10px;
+  border-color: #8e7850;
+  color: #f0d9ac;
+  background: #332c20;
+  font-size: 9px;
+}
+.inventory-card-editor-feature {
+  display: grid;
+  gap: 7px;
+  padding: 8px;
+  border: 1px solid #414a55;
+  border-radius: 6px;
+  background: #171c23;
+}
+.inventory-card-editor-section {
+  display: grid;
+  gap: 8px;
+  padding-top: 9px;
+  border-top: 1px solid #4a505a;
+}
+.inventory-card-editor-section h5 {
+  margin: 0;
+  color: #e7c98b;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.inventory-card-editor .field > span,
+.inventory-card-editor .notes > span {
+  color: #bdc5cf;
+}
+.inventory-card-editor .field input,
+.inventory-card-editor .field textarea,
+.inventory-card-editor textarea {
+  border-color: #505a67;
+  background: #11161d;
+}
+.inventory-card-editor .field textarea,
+.inventory-card-editor textarea {
+  min-height: 62px;
+}
+.inventory-card-editor .inventory-card-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+}
+.inventory-card-editor .inventory-equipped {
+  padding: 4px 0;
+}
+.inventory-card-catalog .inventory-card-actions {
+  margin-left: auto;
+}
+.inventory-card-type {
+  flex: 0 0 auto;
+}
+@media (max-width: 760px) {
+  .inventory-view-tabs {
+    width: 100%;
+    padding-bottom: 6px;
+  }
+  .inventory-view-tabs button {
+    min-height: 36px;
+    padding: 6px 10px;
+  }
+  .inventory-card-top {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .inventory-card-actions {
+    flex: 1 1 100%;
+    justify-content: flex-start;
+  }
+}
+@media (max-width: 420px) {
+  .inventory-card-action {
+    flex: 1 1 auto;
+  }
+  .inventory-card-editor .inventory-card-fields {
+    grid-template-columns: 1fr;
+  }
+}

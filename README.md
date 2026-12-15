@@ -30,6 +30,8 @@ Expected URL: https://trt-arch.github.io/daggerheart-sheet/
 
 - Character data is stored in browser `localStorage` under `daggerheart-sheet:v1`.
 - Changes are saved automatically after a short delay.
+- HP capacity can be set from 1 to 12 boxes; Stress has 12 boxes.
+- HP and Stress boxes are dotted by default: left-click to mark, right-click to toggle a solid outline.
 - Export one character or the complete character library as JSON.
 - Import a previously exported character or library.
 - A service worker caches the app shell after the first successful online load.

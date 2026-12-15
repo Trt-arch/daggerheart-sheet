@@ -373,3 +373,103 @@ footer { display: flex; justify-content: space-between; gap: 12px; padding: 12px
     flex-basis: 19px;
   }
 }
+
+
+/* Character-sheet resource boxes: wide rectangles, no repeated numeric counters. */
+.resource-track-row {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  margin: 9px 0;
+  padding: 2px 1px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #626975 transparent;
+}
+.resource-track-label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.resource-track-label > span {
+  color: #e2e3e5;
+  font-size: 11px;
+  line-height: 1;
+  letter-spacing: .08em;
+  font-weight: 850;
+}
+.resource-track-capacity {
+  width: 42px;
+  min-height: 27px;
+  padding: 2px 4px;
+  border: 1px solid #686f79;
+  border-radius: 4px;
+  color: #f0ede7;
+  background: #171b21;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 750;
+}
+.resource-track-cells {
+  display: grid;
+  align-items: center;
+  flex: initial;
+  min-width: max-content;
+  gap: 6px;
+}
+.resource-cell {
+  display: block;
+  width: 100%;
+  height: 31px;
+  min-width: 28px;
+  min-height: 31px;
+  padding: 0;
+  border: 2px dotted #aeb4bd;
+  border-radius: 5px;
+  background: transparent;
+  cursor: pointer;
+}
+.resource-cell.dotted-outline { border-style: dashed; }
+.resource-cell.solid-outline { border-style: solid; }
+.resource-cell:hover { border-color: var(--gold-bright); background: #272b32; }
+.resource-cell.marked {
+  border-color: #e3c48b;
+  background: linear-gradient(145deg, #e1c894, #9b7f51);
+  box-shadow: inset 0 0 0 3px #2b2925;
+}
+.resource-cell.marked.solid-outline { border-style: solid; }
+
+/* Native number inputs use a clean field without browser increment/decrement steppers. */
+input[type="number"] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+@media (max-width: 760px) {
+  .resource-track-row {
+    grid-template-columns: 80px max-content;
+    justify-content: start;
+    gap: 7px;
+    margin: 8px 0;
+  }
+  .resource-track-label { gap: 5px; }
+  .resource-track-label > span { font-size: 9px; }
+  .resource-track-capacity { width: 36px; min-height: 24px; font-size: 10px; }
+  .resource-track-cells { gap: 4px; }
+  .resource-cell {
+    width: 30px;
+    min-width: 30px;
+    height: 26px;
+    min-height: 26px;
+    border-radius: 4px;
+  }
+}

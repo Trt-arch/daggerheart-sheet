@@ -97,6 +97,11 @@ function createInventoryCard(kind: InventoryCardKind, overrides: Partial<Invento
   };
 }
 
+/** Class, subclass, ancestry and community cards keep their features and stats in the inventory, but not the long lore intro. */
+const LORE_CATEGORIES: ReadonlySet<string> = new Set(['class', 'subclass', 'ancestry', 'community']);
+const isLoreCard = (card: Pick<InventoryCard, 'catalogId' | 'catalogCategory'>) =>
+  !!card.catalogId && !!card.catalogCategory && LORE_CATEGORIES.has(card.catalogCategory);
+
 function inventoryCardFromBase(entry: BaseCardEntry): InventoryCard {
   let subtitle = '';
   if (entry.category === 'domain') subtitle = [entry.domain, entry.cardType, entry.level ? `Level ${entry.level}` : ''].filter(Boolean).join(' · ');
@@ -107,7 +112,7 @@ function inventoryCardFromBase(entry: BaseCardEntry): InventoryCard {
     catalogCategory: entry.category,
     name: entry.name,
     subtitle,
-    description: entry.description ?? '',
+    description: LORE_CATEGORIES.has(entry.category) ? '' : entry.description ?? '',
     feature: '',
     catalogFeatures: entry.features ?? [],
     catalogSections: entry.sections ?? [],
@@ -163,6 +168,7 @@ function migrateInventoryCards(character: Character): InventoryCard[] {
     ? character.inventoryCards.filter(isInventoryCard).map((card) => ({
         ...card,
         location: card.location ?? 'inventory',
+        ...(isLoreCard(card) ? { description: '' } : {}),
         ...(card.kind === 'transformation' ? {
           description: '',
           catalogFeatures: card.catalogFeatures?.length
@@ -1277,8 +1283,8 @@ export default function App() {
                         </div>}
                         {(card.kind === 'item' || card.kind === 'consumable') && <Field label="Quantity" type="number" value={card.quantity}
                           onChange={(value) => updateInventoryCard(card.id, { quantity: value })} />}
-                        <Notes label="Description / rules text" value={card.description}
-                          onChange={(value) => updateInventoryCard(card.id, { description: value })} rows={4} />
+                        {!isLoreCard(card) && <Notes label="Description / rules text" value={card.description}
+                          onChange={(value) => updateInventoryCard(card.id, { description: value })} rows={4} />}
                         <Notes label="Additional feature / notes" value={card.feature}
                           onChange={(value) => updateInventoryCard(card.id, { feature: value })} rows={2} />
                         {card.catalogDetails?.map((detail, index) => <Field key={detail.label + '-' + index} label={detail.label} value={detail.value}

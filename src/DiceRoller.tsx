@@ -17,6 +17,8 @@ export type RollerProps = {
   traits: Record<Trait, string>;
   experiences: { name: string; modifier: string }[];
   proficiency: number;
+  /** Extra damage from cards (Frenzy +10, Body Basher). */ damageBonus?: number;
+  /** Bonuses to attack rolls and Spellcast Rolls from cards (Blade-touched, Arcana-touched). */ attackBonus?: number; spellBonus?: number;
   hopeCount: number;
   spellcastTrait: Trait | '';
   /** Free boxes left on the sheet, so costs that cannot be paid are blocked. */
@@ -214,6 +216,8 @@ export default function DiceRoller(props: RollerProps) {
     if (castTrait) mods.push({ label: castTrait, value: num(traits[castTrait]) });
     const exp = useExp ? experiences[expIndex] : undefined;
     if (exp) mods.push({ label: exp.name || 'Experience', value: num(exp.modifier) });
+    if (attack && !ability && props.attackBonus) mods.push({ label: 'Card bonus', value: props.attackBonus });
+    if (ability?.spellcast && props.spellBonus) mods.push({ label: 'Card bonus', value: props.spellBonus });
     if (num(manual)) mods.push({ label: 'Modifier', value: num(manual) });
     const bonus = extra === null ? 0 : mode === 'advantage' ? extra : -extra;
     const total = hope + fear + bonus + mods.reduce((sum, m) => sum + m.value, 0);
@@ -333,11 +337,12 @@ export default function DiceRoller(props: RollerProps) {
     const count = Math.max(1, proficiency);
     const dice = Array.from({ length: count }, () => roll(parsed.sides));
     const crit = (critOverride ?? critDamage) ? parsed.sides * count : 0; // a critical adds the maximum of all the damage dice, on top of the normal roll
-    const total = dice.reduce((a, b) => a + b, 0) + parsed.flat + crit;
+    const flat = parsed.flat + (props.damageBonus ?? 0);
+    const total = dice.reduce((a, b) => a + b, 0) + flat + crit;
     setDamage(null);
     playRoll(reduced ? 250 : 1100, count);
-    animate('damage', () => setDamage({ dice: dice.map(() => roll(parsed.sides)), sides: parsed.sides, flat: parsed.flat, crit, total: 0, note: parsed.note }), () => {
-      setDamage({ dice, sides: parsed.sides, flat: parsed.flat, crit, total, note: parsed.note });
+    animate('damage', () => setDamage({ dice: dice.map(() => roll(parsed.sides)), sides: parsed.sides, flat, crit, total: 0, note: parsed.note }), () => {
+      setDamage({ dice, sides: parsed.sides, flat, crit, total, note: parsed.note });
       setHistory((h) => [`${weapon.name || weapon.label} damage: ${total}${parsed.note ? ' ' + parsed.note : ''}`, ...h].slice(0, 3));
     });
   };
@@ -366,11 +371,12 @@ export default function DiceRoller(props: RollerProps) {
     const count = spec.useProficiency ? Math.max(1, proficiency) : spec.count;
     const dice = Array.from({ length: count }, () => roll(spec.sides));
     const crit = result?.crit ? spec.sides * count : 0;
-    const total = dice.reduce((a, b) => a + b, 0) + spec.flat + crit;
+    const flat = spec.flat + (props.damageBonus ?? 0);
+    const total = dice.reduce((a, b) => a + b, 0) + flat + crit;
     setDamage(null);
     playRoll(reduced ? 250 : 1100, count);
-    animate('damage', () => setDamage({ dice: dice.map(() => roll(spec.sides)), sides: spec.sides, flat: spec.flat, crit, total: 0, note: spec.note }), () => {
-      setDamage({ dice, sides: spec.sides, flat: spec.flat, crit, total, note: spec.note });
+    animate('damage', () => setDamage({ dice: dice.map(() => roll(spec.sides)), sides: spec.sides, flat, crit, total: 0, note: spec.note }), () => {
+      setDamage({ dice, sides: spec.sides, flat, crit, total, note: spec.note });
       setHistory((h) => [`${ability?.name} damage: ${total}${spec.note ? ' ' + spec.note : ''}`, ...h].slice(0, 3));
     });
   };

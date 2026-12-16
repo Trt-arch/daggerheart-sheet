@@ -10,7 +10,9 @@ import Effects, { clearEffectsOnRest, effectTotals, type Effect } from './Effect
 import TokenBar from './TokenBar';
 import { clickOwned, defaultSolid, markFirst, markedCount, ownedCount } from './vitals';
 import { restTokens, tokenRule, resolveToken, type TokenCtx } from './tokens';
-import Forms, { beastEffect, companionStats, normalizeBeast, normalizeCompanion, type Beast, type Companion } from './Forms';
+import { CARD_FX, cardTotals, clearFxOnRest, type FxCtx } from './cardFx';
+import CardFx, { type FxHandlers } from './CardFx';
+import Forms, { tierForLevel, beastEffect, companionStats, normalizeBeast, normalizeCompanion, type Beast, type Companion } from './Forms';
 import BackupPanel from './BackupPanel';
 import { canWrite, getHandle, grant, listSnapshots, saveSnapshot, writeFile, type FileHandle } from './backup';
 import { abilitiesOf, analyse, clearUsed, type Ability, type AbilityLimit, type AbilityRequest } from './abilities';
@@ -78,6 +80,8 @@ type InventoryCard = {
   usedAbilities?: string[];
   /** Tokens placed on the card (for cards whose text uses tokens). */
   tokens?: number;
+  /** Switches turned on (Frenzy, Full Surge, ...) and permanent choices (Vitality), by id. */
+  fx?: Record<string, number>;
 };
 type Character = {
   id: string; name: string; pronouns: string; heritage: string; classSubclass: string; level: string; evasion: string; armorValue: string;
@@ -609,8 +613,8 @@ function StatWidget({ label, value, onChange, kind, delta = 0 }: {
   </div>;
 }
 
-function DamageThresholds({ thresholds, onChange, delta = 0 }: {
-  thresholds: Character['thresholds']; delta?: number;
+function DamageThresholds({ thresholds, onChange, delta: deltas = { major: 0, severe: 0 } }: {
+  thresholds: Character['thresholds']; delta?: { major: number; severe: number };
   onChange: (key: keyof Character['thresholds'], value: string) => void;
 }) {
   const levels = [
@@ -630,9 +634,9 @@ function DamageThresholds({ thresholds, onChange, delta = 0 }: {
           {index < 2 && (
             <label className="damage-number-box">
               <input type="text" inputMode="numeric" pattern="[0-9]*"
-                aria-label={`${index === 0 ? 'Major' : 'Severe'} damage threshold`} {...buffProps(delta, index === 0 ? 'Major threshold' : 'Severe threshold')}
-                value={shownNumber(thresholds[index === 0 ? 'major' : 'severe'], delta, false)}
-                onChange={(event) => onChange(index === 0 ? 'major' : 'severe', baseFromShown(event.target.value, delta, false))} />
+                aria-label={`${index === 0 ? 'Major' : 'Severe'} damage threshold`} {...buffProps(deltas[index === 0 ? 'major' : 'severe'], index === 0 ? 'Major threshold' : 'Severe threshold')}
+                value={shownNumber(thresholds[index === 0 ? 'major' : 'severe'], deltas[index === 0 ? 'major' : 'severe'], false)}
+                onChange={(event) => onChange(index === 0 ? 'major' : 'severe', baseFromShown(event.target.value, deltas[index === 0 ? 'major' : 'severe'], false))} />
             </label>
           )}
         </Fragment>
@@ -740,7 +744,7 @@ function FeatureBlock({ card, feature, onAbility, onToggleUsed }: { card: Invent
   </div>;
 }
 
-function CardFace({ card, part = 'all', onAbility, onToggleUsed, tokens }: { card: InventoryCard; part?: 'all' | 'summary' | 'rest'; tokens?: { ctx: TokenCtx; onChange: (id: string, n: number) => void } } & AbilityHandlers) {
+function CardFace({ card, part = 'all', onAbility, onToggleUsed, tokens, fx: fxProps }: { card: InventoryCard; part?: 'all' | 'summary' | 'rest'; fx?: FxHandlers; tokens?: { ctx: TokenCtx; onChange: (id: string, n: number) => void } } & AbilityHandlers) {
   const cardTypeLabel = cardTypeLabelFor(card);
   const showTop = part !== 'rest';
   const showMore = part !== 'summary';
@@ -764,6 +768,7 @@ function CardFace({ card, part = 'all', onAbility, onToggleUsed, tokens }: { car
       </>
     ))}
     {showTop && tokens && (card.location ?? 'inventory') === 'inventory' && (() => { const rule = tokenRule(card); return rule ? <TokenBar cardId={card.id} count={card.tokens ?? 0} rule={rule} ctx={tokens.ctx} onChange={tokens.onChange} /> : null; })()}
+    {showTop && fxProps && (card.location ?? 'inventory') !== 'trash' && <CardFx card={card} {...fxProps} />}
     {showTop && part === 'summary' && card.kind !== 'domain' && !!card.catalogDetails?.length && (card.kind === 'weapon' || card.kind === 'armor'
       ? <div className="base-card-meta base-card-compact">{card.catalogDetails.map((d) => d.value).filter(Boolean).join(' · ')}</div>
       : card.catalogDetails.map((detail, index) => <div className="base-card-detail" key={detail.label + '-' + index}><strong>{detail.label}:</strong> {detail.value}</div>))}
@@ -906,7 +911,18 @@ export default function App() {
   const beastFx = beastEffect(character.beast);
   /** Only solid-bordered boxes are yours: their number is your Hit Point and Stress limit. */
   const hpMax = ownedCount(character.hpSolid), stressMax = ownedCount(character.stressSolid);
-  const effectBonus = (() => { const t = effectTotals(character.effects); return { evasion: t.evasion + (beastFx?.evasion ?? 0), armor: t.armor }; })();
+  const numOf = (v: string) => Number(String(v).trim().replace(/^\+/, '')) || 0;
+  const armorWorn = character.armor.name.trim() !== '' || character.inventoryCards.some((c) => c.kind === 'armor' && c.equipped);
+  const fxCtx: FxCtx = {
+    traits: Object.fromEntries(TRAITS.map((t) => [t, numOf(character.traits[t]) + (beastFx?.traits[t] ?? 0)])) as Record<Trait, number>,
+    tier: tierForLevel(Number(character.level) || 1), armorWorn, stressMarked: markedCount(character.stress), stressSlots: stressMax,
+    domainCount: (d) => character.inventoryCards.filter((c) => c.kind === 'domain' && (c.location ?? 'inventory') === 'inventory' && (c.catalogMeta?.domain ?? '').toLowerCase() === d.toLowerCase()).length,
+    baseMajor: numOf(character.thresholds.major), baseSevere: numOf(character.thresholds.severe), baseArmor: numOf(character.armorValue),
+  };
+  const fx = cardTotals(character.inventoryCards, fxCtx);
+  /** What a trait gets from the Beastform and from domain cards. */
+  const traitFx = (t: Trait) => (beastFx?.traits[t] ?? 0) + (fx.total.traits?.[t] ?? 0);
+  const effectBonus = (() => { const t = effectTotals(character.effects); return { evasion: t.evasion + (beastFx?.evasion ?? 0) + (fx.total.evasion ?? 0), armor: t.armor + (fx.total.armor ?? 0) }; })();
   const armorSlots = Math.max(0, Math.min(12, (Math.floor(Number(character.armorValue.trim().replace(/^\+/, ''))) || 0) + effectBonus.armor));
   // "If you mark your last Hit Point, you automatically drop out" of the Beastform.
   const hpMarkedCount = markedCount(character.hp);
@@ -1138,8 +1154,8 @@ export default function App() {
     ...current, characters: current.characters.map((item) => item.id === current.activeId ? { ...item, ...patch } : item),
   }));
   /** Traits as the roller sees them: an active Beastform adds its trait bonus (and the Druid's Evolution +1). */
-  const rollTraits = beastFx ? (Object.fromEntries(TRAITS.map((t) => {
-    const add = beastFx.traits[t] ?? 0;
+  const rollTraits = TRAITS.some((t) => traitFx(t)) ? (Object.fromEntries(TRAITS.map((t) => {
+    const add = traitFx(t);
     const base = Number(character.traits[t].trim().replace(/^\+/, '') || 0) || 0;
     return [t, add ? (base + add >= 0 ? '+' : '') + (base + add) : character.traits[t]];
   })) as Record<Trait, string>) : character.traits;
@@ -1322,6 +1338,37 @@ export default function App() {
     setCardTokens(card.id, cap ? Math.min(cap, next) : next);
     tell(`${n} token${n === 1 ? '' : 's'} placed on ${card.name}.`);
   };
+  const setCard = (id: string, fn: (card: InventoryCard) => InventoryCard) => setStore((current) => ({
+    ...current, characters: current.characters.map((item) => item.id === current.activeId ? { ...item, inventoryCards: item.inventoryCards.map((c) => c.id === id ? fn(c) : c) } : item),
+  }));
+  /** Turns a domain card's switch on (paying its cost, once per rest if the card says so) or off. */
+  const onFxSwitch = (card: { id: string; name: string; fx?: Record<string, number>; usedAbilities?: string[] }, switchId: string, amount: number) => {
+    const sw = CARD_FX[card.name]?.switches?.find((x) => x.id === switchId);
+    if (!sw) return;
+    if (amount <= 0) { setCard(card.id, (c) => { const next = { ...(c.fx ?? {}) }; delete next[switchId]; return { ...c, fx: next }; }); return; }
+    if (sw.limit && card.usedAbilities?.includes(card.name)) { tell(`${card.name} was already used: a ${sw.limit === 'long' ? 'long ' : ''}rest makes it ready again.`, 'error'); return; }
+    if (sw.pay && !payCost(sw.pay, card.name)) return;
+    const value = sw.roll ? 1 + Math.floor(Math.random() * sw.roll) : amount;
+    setCard(card.id, (c) => ({ ...c, fx: { ...(c.fx ?? {}), [switchId]: value }, usedAbilities: sw.limit ? [...new Set([...(c.usedAbilities ?? []), c.name])] : c.usedAbilities }));
+    tell(sw.roll ? `${card.name}: rolled d${sw.roll}, ${value}.` : `${card.name} is active.`);
+  };
+  /** Vitality: two permanent benefits; a slot is added by making the next dashed box solid. */
+  const onVitality = (card: { id: string; fx?: Record<string, number> }, id: string, on: boolean) => {
+    const chosen = Object.keys(card.fx ?? {}).filter((k) => (card.fx ?? {})[k] && ['stress', 'hp', 'thr'].includes(k)).length;
+    if (on && chosen >= 2) return;
+    setCard(card.id, (c) => { const next = { ...(c.fx ?? {}) }; if (on) next[id] = 1; else delete next[id]; return { ...c, fx: next }; });
+    if (id === 'thr') return;
+    const key = id === 'hp' ? 'hpSolid' : 'stressSolid', marks = id === 'hp' ? 'hp' : 'stress';
+    setStore((current) => ({ ...current, characters: current.characters.map((item) => {
+      if (item.id !== current.activeId) return item;
+      const solid = [...item[key]];
+      if (on) { const i = solid.findIndex((v) => !v); if (i < 0) return item; solid[i] = true; return { ...item, [key]: solid }; }
+      const i = solid.lastIndexOf(true); if (i < 0) return item;
+      solid[i] = false; const m = [...item[marks]]; m[i] = false;
+      return { ...item, [key]: solid, [marks]: markFirst(m, solid, markedCount(m)) };
+    }) }));
+  };
+  const fxHandlers = { ctx: fxCtx, onSwitch: onFxSwitch, onVitality };
   const setAbilityUsed = (card: InventoryCard, name: string, used: boolean) => update({
     inventoryCards: character.inventoryCards.map((other) => other.id !== card.id ? other : {
       ...other, usedAbilities: used ? [...new Set([...(other.usedAbilities ?? []), name])] : (other.usedAbilities ?? []).filter((entry) => entry !== name),
@@ -1566,7 +1613,7 @@ export default function App() {
                   <path className="bd-line" d="M21 12H79V74L50 58 21 74Z" />
                   <path className="bd-shine" d="M21 12H58" />
                 </svg>
-                <input aria-label={`${trait} modifier`} {...buffProps(beastFx?.traits[trait] ?? 0, trait)} inputMode="numeric" value={shownNumber(character.traits[trait], beastFx?.traits[trait] ?? 0, true)} onChange={(event) => updateTrait(trait, baseFromShown(event.target.value, beastFx?.traits[trait] ?? 0, true))} />
+                <input aria-label={`${trait} modifier`} {...buffProps(traitFx(trait), trait)} inputMode="numeric" value={shownNumber(character.traits[trait], traitFx(trait), true)} onChange={(event) => updateTrait(trait, baseFromShown(event.target.value, traitFx(trait), true))} />
               </div>
               <div className="trait-moves">
                 {MOVES[trait].split(' · ').map((move) => <span key={move}>{move}</span>)}
@@ -1583,7 +1630,7 @@ export default function App() {
         <div className={`column ${tab === 'gear' ? 'mobile-hide' : ''}`}>
           <div className="vitals-anchor" ref={vitalsAnchorRef}>
           <Section title="Damage & health">
-            <DamageThresholds thresholds={character.thresholds} delta={beastFx?.thresholds ?? 0}
+            <DamageThresholds thresholds={character.thresholds} delta={{ major: (beastFx?.thresholds ?? 0) + (fx.total.major ?? 0), severe: (beastFx?.thresholds ?? 0) + (fx.total.severe ?? 0) }}
               onChange={(key, value) => update({ thresholds: { ...character.thresholds, [key]: value } })} />
             <ResourceTrack
               label="HEALTH"
@@ -1652,7 +1699,7 @@ export default function App() {
                   onUnpin={(card) => updateInventoryCard(card.id, { pinned: false })}
                   typeLabel={cardTypeLabelFor}
                   className={(card) => cardClassName(card)}
-                  renderCard={(card, part) => <CardFace card={card} part={part} onAbility={openAbility} onToggleUsed={setAbilityUsed} tokens={{ ctx: tokenCtx, onChange: setCardTokens }} />} />
+                  renderCard={(card, part) => <CardFace card={card} part={part} onAbility={openAbility} onToggleUsed={setAbilityUsed} tokens={{ ctx: tokenCtx, onChange: setCardTokens }} fx={fxHandlers} />} />
               )}
             </Section>
           <Section title="Active weapons">
@@ -1681,7 +1728,7 @@ export default function App() {
     {rollerOpen && <DiceRoller requestedTrait={rollerTrait} onRequestHandled={() => setRollerTrait(null)} attackRequest={rollerAttack} onAttackHandled={() => setRollerAttack(null)}
       traits={rollTraits}
       experiences={rollerCompanion && character.companion ? character.companion.exps.map((exp, i) => ({ name: exp.name, modifier: '+' + companionStats(character.companion!).expBonus(i) })) : character.experiences}
-      proficiency={character.proficiency.filter(Boolean).length + (rollerBeast ? beastFx?.profBonus ?? 0 : 0)}
+      proficiency={character.proficiency.filter(Boolean).length + (fx.total.prof ?? 0) + (rollerBeast ? beastFx?.profBonus ?? 0 : 0)} damageBonus={fx.total.damage ?? 0} attackBonus={fx.total.attack ?? 0} spellBonus={fx.total.spell ?? 0}
       hopeCount={character.hope.filter(Boolean).length}
       weapons={[
         { label: 'Primary', name: character.primaryWeapon.name, damage: character.primaryWeapon.damage },
@@ -1728,7 +1775,7 @@ export default function App() {
           ...(change.stress ? { stress: markFirst(character.stress, character.stressSolid, Math.min(stressMax, count(character.stress) + change.stress)) } : {}),
           ...(change.armor ? { armorMarks: fill(character.armorMarks, count(character.armorMarks.slice(0, armorSlots)) + change.armor, armorSlots) } : {}),
           ...(change.hope ? { hope: fill(character.hope, count(character.hope) + change.hope) } : {}),
-          inventoryCards: restTokens(clearUsed(character.inventoryCards, kind === 'short' ? 'short' : 'long'), kind, tokenCtx),
+          inventoryCards: clearFxOnRest(restTokens(clearUsed(character.inventoryCards, kind === 'short' ? 'short' : 'long'), kind, tokenCtx), kind),
           effects: clearEffectsOnRest(character.effects, kind),
           // A companion that dropped out of the scene is back after a long rest with 1 Stress cleared.
           ...(kind !== 'short' && character.companion && character.companion.stressMarked >= companionStats(character.companion).slots ? { companion: { ...character.companion, stressMarked: companionStats(character.companion).slots - 1 } } : {}),
@@ -2124,7 +2171,7 @@ export default function App() {
                     </>
                   );
                 }}
-                renderCard={(card, part) => <CardFace card={card} part={part} onAbility={openAbility} onToggleUsed={setAbilityUsed} tokens={{ ctx: tokenCtx, onChange: setCardTokens }} />} />
+                renderCard={(card, part) => <CardFace card={card} part={part} onAbility={openAbility} onToggleUsed={setAbilityUsed} tokens={{ ctx: tokenCtx, onChange: setCardTokens }} fx={fxHandlers} />} />
             )}
           </div>
         )}

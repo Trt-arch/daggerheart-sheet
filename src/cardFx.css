@@ -1,0 +1,12 @@
+.card-fx{display:grid;gap:5px;margin:6px 0;padding:6px 8px;border-radius:7px;border:1px solid rgba(217,180,106,.35);background:rgba(217,180,106,.07);font-size:.78rem}
+.card-fx p{margin:0}
+.fx-auto b{color:#c9a24f;margin-right:4px}.fx-auto.on b{color:#3fcf6b}
+.fx-note,.fx-switch small,.fx-vitality small{opacity:.7;font-size:.72rem;line-height:1.25}
+.fx-switch{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
+.fx-switch small{flex-basis:100%}
+.fx-btn{font-size:.74rem;font-weight:700;padding:3px 9px;border-radius:12px;border:1px solid #c9a24f;background:none;color:inherit;cursor:pointer}
+.fx-btn:hover:not(:disabled){background:rgba(217,180,106,.18)}.fx-btn:disabled{opacity:.45;cursor:default}
+.fx-switch.on .fx-btn{background:#2f9a4f;border-color:#2f9a4f;color:#fff}
+.fx-switch input[type=number]{width:52px;padding:1px 4px;font-size:.75rem}
+.fx-now{color:#3fcf6b;font-weight:700}
+.fx-vitality{display:grid;gap:2px}.fx-vitality label{display:flex;gap:6px;align-items:center;cursor:pointer}

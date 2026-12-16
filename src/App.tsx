@@ -1839,6 +1839,7 @@ export default function App() {
                   const location = card.location ?? 'inventory';
                   return (
                       <div className="inventory-card-actions">
+                        <div className="card-menu-items">
                         {location === 'inventory' && <>
                           <button type="button" className={'inventory-card-action pin' + (card.pinned ? ' active' : '')}
                             aria-pressed={!!card.pinned} aria-label={(card.pinned ? 'Unpin ' : 'Pin ') + card.name + (card.pinned ? ' from the sheet' : ' to the sheet')}
@@ -1880,6 +1881,10 @@ export default function App() {
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3" /></svg>
                           </ConfirmButton>
                         </>}
+                        </div>
+                        <button type="button" className={'card-menu-toggle' + (card.pinned ? ' pinned' : '')} aria-label={'Actions for ' + card.name} title="Card actions">
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v18l-5-4-5 4z" /></svg>
+                        </button>
                       </div>
 
                   );
@@ -1954,16 +1959,19 @@ export default function App() {
                     {location === 'inventory' && (card.kind === 'weapon' || card.kind === 'armor') && <div className="equip-row">
                       {card.kind === 'weapon' ? (['primary', 'secondary'] as const).map((slot) => {
                         const on = card.equipped && card.equippedSlot === slot;
-                        return <button type="button" key={slot} className={'equip-btn' + (on ? ' on' : '')} aria-pressed={on}
-                          title={on ? 'Remove the equipped mark (the sheet keeps its text)' : 'Fill the ' + slot + ' weapon on the sheet from this card'}
+                        const label = slot === 'primary' ? 'primary weapon (left hand)' : 'secondary weapon (right hand)';
+                        return <button type="button" key={slot} className={'equip-btn equip-icon' + (on ? ' on' : '')} aria-pressed={on}
+                          aria-label={(on ? 'Unequip from ' : 'Equip as ') + label}
+                          title={on ? 'Equipped as ' + label + ' (click to remove the mark; the sheet keeps its text)' : 'Equip as ' + label}
                           onClick={() => on ? unequipCard(card) : equipWeapon(card, slot)}>
-                          {on ? 'Equipped · ' : 'Equip as '}{slot}
+                          <svg viewBox="0 0 24 24" aria-hidden="true" style={slot === 'primary' ? { transform: 'scaleX(-1)' } : undefined}><path d="M8 13V6.5a1.5 1.5 0 0 1 3 0V11M11 11V4.5a1.5 1.5 0 0 1 3 0V11M14 11V5.5a1.5 1.5 0 0 1 3 0V13M17 9.5a1.5 1.5 0 0 1 3 0V14c0 4-3 7-7 7h-1c-2.5 0-4-1-5.5-3L4 14.5a1.5 1.5 0 0 1 2.300-1.900L8 14" /></svg>
                         </button>;
                       }) : (
-                        <button type="button" className={'equip-btn' + (card.equipped ? ' on' : '')} aria-pressed={card.equipped}
-                          title={card.equipped ? 'Remove the equipped mark (the sheet keeps its text)' : 'Fill the active armor on the sheet from this card'}
+                        <button type="button" className={'equip-btn equip-icon' + (card.equipped ? ' on' : '')} aria-pressed={card.equipped}
+                          aria-label={card.equipped ? 'Unequip this armor' : 'Equip this armor'}
+                          title={card.equipped ? 'Equipped armor (click to remove the mark; the sheet keeps its text)' : 'Equip as your armor'}
                           onClick={() => card.equipped ? unequipCard(card) : equipArmor(card)}>
-                          {card.equipped ? 'Equipped' : 'Equip armor'}
+                          <span className="equip-armor-icon" aria-hidden="true" />
                         </button>
                       )}
                     </div>}

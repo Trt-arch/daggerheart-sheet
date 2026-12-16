@@ -118,3 +118,24 @@
    the scroll position jumped, the card under the cursor changed and the whole grid flickered. Reserve the room permanently and cap the pop height. */
 .inventory-drawer .pinned-pop { max-height: min(58vh, 460px); overflow-y: auto; overscroll-behavior: contain; }
 .inventory-drawer .pinned-deck { padding-bottom: min(58vh, 460px); }
+
+/* Equip: small icon buttons at the bottom left of the card (left hand = primary, right hand = secondary) */
+.equip-row { gap: 5px; justify-content: flex-start; }
+.equip-btn.equip-icon { width: 28px; height: 28px; min-width: 0; padding: 0; display: inline-grid; place-items: center; border-radius: 7px; }
+.equip-icon svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.equip-armor-icon { width: 17px; height: 17px; background: currentColor; -webkit-mask: url('./assets/kind-armor.png') center / contain no-repeat; mask: url('./assets/kind-armor.png') center / contain no-repeat; }
+
+/* Card actions (pin, edit, vault, delete) tuck behind a small bookmark mark and slide out on hover or focus */
+.inventory-card-actions { flex-wrap: nowrap; gap: 4px; }
+.card-menu-items { display: flex; gap: 5px; max-width: 0; opacity: 0; visibility: hidden; overflow: hidden; transform: translateX(10px);
+  transition: max-width .22s ease, opacity .18s ease, transform .22s ease, visibility 0s linear .22s; }
+.inventory-card-actions:hover .card-menu-items, .inventory-card-actions:focus-within .card-menu-items,
+.inventory-card.editing .card-menu-items { max-width: 190px; opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+.card-menu-toggle { flex: none; width: 22px; height: 28px; padding: 0; border: 0; background: none; color: var(--icon, #c9ad76); cursor: pointer; display: grid; place-items: center; opacity: .75; transition: opacity .15s, transform .15s; }
+.card-menu-toggle svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+.card-menu-toggle.pinned svg { fill: currentColor; fill-opacity: .35; }
+.inventory-card-actions:hover .card-menu-toggle, .inventory-card-actions:focus-within .card-menu-toggle { opacity: 1; transform: translateY(1px); }
+@media (prefers-reduced-motion: reduce) { .card-menu-items { transition: none; } }
+.equip-btn.equip-icon { flex: none !important; width: 30px; height: 30px; }
+.card-menu-toggle.pinned { color: var(--ac2, #e2c78f); opacity: 1; }
+.card-menu-toggle.pinned svg { fill-opacity: .7; }

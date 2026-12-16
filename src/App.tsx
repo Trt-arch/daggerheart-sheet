@@ -6,7 +6,7 @@ import ConfirmButton from './ConfirmButton';
 import PinnedDeck from './PinnedDeck';
 import DiceRoller from './DiceRoller';
 import RestPanel from './RestPanel';
-import Effects, { clearEffectsOnRest, effectTotals, type Effect } from './Effects';
+import Effects, { EffectList, clearEffectsOnRest, effectTotals, type Effect } from './Effects';
 import TokenBar from './TokenBar';
 import { clickOwned, defaultSolid, effectiveSolid, markFirst, markedCount, ownedCount } from './vitals';
 import { restTokens, tokenRule, resolveToken, type TokenCtx } from './tokens';
@@ -1708,6 +1708,7 @@ export default function App() {
         </section>
       </div>
 
+      <EffectList effects={character.effects ?? []} onChange={(effects) => update({ effects })} />
       <Forms beast={character.beast} companion={character.companion} level={Number(character.level) || 1} spellcastTrait={character.spellcastTrait}
         onBeast={(beast) => update({ beast })} onCompanion={updateCompanion} onBeastAttack={startBeastAttack} onCommand={startCommand} onPay={payCost} />
 

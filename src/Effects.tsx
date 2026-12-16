@@ -86,7 +86,6 @@ export default function Effects({ effects, onChange }: { effects: Effect[]; onCh
     setDraft({ ...blank, until: draft.until });
     setAdding(false);
   };
-  const custom = effects.filter((e) => !CONDITIONS.some((c) => c.label === e.label));
   return (
     <div className="effects" aria-label="Conditions and effects">
       <div className="effects-head"><span>Conditions &amp; effects</span></div>
@@ -94,14 +93,6 @@ export default function Effects({ effects, onChange }: { effects: Effect[]; onCh
         {CONDITIONS.map((c) => <button type="button" key={c.label} className={'effect-chip' + (has(c.label) ? ' on' : '')} aria-pressed={has(c.label)} title={c.hint} onClick={() => toggleCondition(c.label)}>{c.label}</button>)}
         <button type="button" ref={anchor} className="effect-chip add" aria-expanded={adding} onClick={() => setAdding((v) => !v)}>+ Effect</button>
       </div>
-      {custom.length > 0 && <ul className="effects-list">
-        {custom.map((e) => <li key={e.id}>
-          <b>{e.label}</b>
-          {effectText(e) && <span className="effect-mods">{effectText(e)}</span>}
-          <small>{UNTIL[e.until]}</small>
-          <button type="button" aria-label={`Remove ${e.label}`} title="Remove" onClick={() => onChange(effects.filter((x) => x.id !== e.id))}>×</button>
-        </li>)}
-      </ul>}
       {adding && createPortal(<form ref={pop} className="effects-form floating" role="dialog" aria-label="New effect" style={{ left: pos?.left ?? 0, top: pos?.top ?? 0, visibility: pos ? 'visible' : 'hidden' }} onSubmit={(event) => { event.preventDefault(); add(); }}>
         <header><b>New effect</b><button type="button" className="fx-close" aria-label="Close" title="Close" onClick={() => setAdding(false)}>×</button></header>
         <input className="fx-name" aria-label="Effect name" placeholder="Name, e.g. Shield spell" value={draft.label} onChange={(e) => setDraft({ ...draft, label: e.target.value })} autoFocus />
@@ -130,4 +121,18 @@ export default function Effects({ effects, onChange }: { effects: Effect[]; onCh
       </form>, document.body)}
     </div>
   );
+}
+
+/** The effects you added yourself, as a strip under the overview so a long list never stretches the panels above. */
+export function EffectList({ effects, onChange }: { effects: Effect[]; onChange: (next: Effect[]) => void }) {
+  const custom = effects.filter((e) => !CONDITIONS.some((c) => c.label === e.label));
+  if (!custom.length) return null;
+  return <ul className="effects-strip" aria-label="Active effects">
+    {custom.map((e) => <li key={e.id} title={UNTIL[e.until]}>
+      <b>{e.label}</b>
+      {effectText(e) && <span className="effect-mods">{effectText(e)}</span>}
+      <small>{UNTIL[e.until]}</small>
+      <button type="button" aria-label={`Remove ${e.label}`} title="Remove" onClick={() => onChange(effects.filter((x) => x.id !== e.id))}>×</button>
+    </li>)}
+  </ul>;
 }

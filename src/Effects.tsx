@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import './effects.css';
 
 export const EFFECT_TRAITS = ['Agility', 'Strength', 'Finesse', 'Instinct', 'Presence', 'Knowledge'] as const;
@@ -46,6 +47,30 @@ function Step({ label, value, onChange, hint }: { label: string; value: number; 
 
 export default function Effects({ effects, onChange }: { effects: Effect[]; onChange: (next: Effect[]) => void }) {
   const [adding, setAdding] = useState(false);
+  const anchor = useRef<HTMLButtonElement>(null);
+  const pop = useRef<HTMLFormElement>(null);
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+  /** The form floats over the sheet beside the button, so opening it never moves anything underneath. */
+  useLayoutEffect(() => {
+    if (!adding) { setPos(null); return; }
+    const place = () => {
+      const a = anchor.current?.getBoundingClientRect(), h = pop.current?.offsetHeight ?? 560, w = pop.current?.offsetWidth ?? 380;
+      if (!a) return;
+      const left = Math.max(8, Math.min(a.left, window.innerWidth - w - 8));
+      const top = Math.max(8, Math.min(a.bottom + 8, window.innerHeight - h - 12));
+      setPos({ left, top });
+    };
+    place();
+    window.addEventListener('resize', place); window.addEventListener('scroll', place, true);
+    return () => { window.removeEventListener('resize', place); window.removeEventListener('scroll', place, true); };
+  }, [adding]);
+  useEffect(() => {
+    if (!adding) return;
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setAdding(false); };
+    const down = (e: MouseEvent) => { const t = e.target as Node; if (!pop.current?.contains(t) && !anchor.current?.contains(t)) setAdding(false); };
+    document.addEventListener('keydown', key); document.addEventListener('mousedown', down);
+    return () => { document.removeEventListener('keydown', key); document.removeEventListener('mousedown', down); };
+  }, [adding]);
   const blank = { label: '', evasion: 0, armor: 0, major: 0, severe: 0, hp: 0, stress: 0, traits: {} as Record<string, number> };
   const [draft, setDraft] = useState({ ...blank, until: 'short' as Effect['until'] });
   const has = (label: string) => effects.some((e) => e.label === label);
@@ -67,7 +92,7 @@ export default function Effects({ effects, onChange }: { effects: Effect[]; onCh
       <div className="effects-head"><span>Conditions &amp; effects</span></div>
       <div className="effects-conditions">
         {CONDITIONS.map((c) => <button type="button" key={c.label} className={'effect-chip' + (has(c.label) ? ' on' : '')} aria-pressed={has(c.label)} title={c.hint} onClick={() => toggleCondition(c.label)}>{c.label}</button>)}
-        <button type="button" className="effect-chip add" aria-expanded={adding} onClick={() => setAdding((v) => !v)}>+ Effect</button>
+        <button type="button" ref={anchor} className="effect-chip add" aria-expanded={adding} onClick={() => setAdding((v) => !v)}>+ Effect</button>
       </div>
       {custom.length > 0 && <ul className="effects-list">
         {custom.map((e) => <li key={e.id}>
@@ -77,7 +102,7 @@ export default function Effects({ effects, onChange }: { effects: Effect[]; onCh
           <button type="button" aria-label={`Remove ${e.label}`} title="Remove" onClick={() => onChange(effects.filter((x) => x.id !== e.id))}>×</button>
         </li>)}
       </ul>}
-      {adding && <form className="effects-form" onSubmit={(event) => { event.preventDefault(); add(); }}>
+      {adding && createPortal(<form ref={pop} className="effects-form floating" role="dialog" aria-label="New effect" style={{ left: pos?.left ?? 0, top: pos?.top ?? 0, visibility: pos ? 'visible' : 'hidden' }} onSubmit={(event) => { event.preventDefault(); add(); }}>
         <header><b>New effect</b><button type="button" className="fx-close" aria-label="Close" title="Close" onClick={() => setAdding(false)}>×</button></header>
         <input className="fx-name" aria-label="Effect name" placeholder="Name, e.g. Shield spell" value={draft.label} onChange={(e) => setDraft({ ...draft, label: e.target.value })} autoFocus />
         <div className="fx-group"><p className="fx-legend">Defenses</p>
@@ -102,7 +127,7 @@ export default function Effects({ effects, onChange }: { effects: Effect[]; onCh
           <button type="button" onClick={() => setAdding(false)}>Cancel</button>
           <button type="submit" className="primary" disabled={!draft.label.trim()}>Add effect</button>
         </div>
-      </form>}
+      </form>, document.body)}
     </div>
   );
 }

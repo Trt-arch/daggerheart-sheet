@@ -30,9 +30,23 @@ const effectText = (e: Effect) => [e.evasion && `${signed(e.evasion)} Evasion`, 
   e.major && `${signed(e.major)} Major`, e.severe && `${signed(e.severe)} Severe`, e.hp && `${signed(e.hp)} Health boxes`, e.stress && `${signed(e.stress)} Stress boxes`].filter(Boolean).join(' · ');
 const num = (v: string) => { const x = parseInt(v.replace(/[^\d+-]/g, ''), 10); return Number.isFinite(x) ? x : 0; };
 
+/** − value + : green when it is a buff, red when it is a penalty. Typing a number works too. */
+function Step({ label, value, onChange, hint }: { label: string; value: number; onChange: (v: number) => void; hint?: string }) {
+  const set = (v: number) => onChange(Math.max(-20, Math.min(20, v)));
+  return <div className={'fx-step' + (value > 0 ? ' up' : value < 0 ? ' down' : '')} title={hint}>
+    <span>{label}</span>
+    <div>
+      <button type="button" tabIndex={-1} aria-label={`Lower ${label}`} onClick={() => set(value - 1)}>−</button>
+      <input aria-label={`${label} change`} inputMode="numeric" value={value > 0 ? `+${value}` : String(value)}
+        onChange={(e) => { const n = parseInt(e.target.value.replace(/[^\d-]/g, ''), 10); set(Number.isFinite(n) ? n : 0); }} onFocus={(e) => e.target.select()} />
+      <button type="button" tabIndex={-1} aria-label={`Raise ${label}`} onClick={() => set(value + 1)}>+</button>
+    </div>
+  </div>;
+}
+
 export default function Effects({ effects, onChange }: { effects: Effect[]; onChange: (next: Effect[]) => void }) {
   const [adding, setAdding] = useState(false);
-  const blank = { label: '', evasion: '', armor: '', major: '', severe: '', hp: '', stress: '', traits: {} as Record<string, string> };
+  const blank = { label: '', evasion: 0, armor: 0, major: 0, severe: 0, hp: 0, stress: 0, traits: {} as Record<string, number> };
   const [draft, setDraft] = useState({ ...blank, until: 'short' as Effect['until'] });
   const has = (label: string) => effects.some((e) => e.label === label);
   const toggleCondition = (label: string) => onChange(has(label)
@@ -41,9 +55,9 @@ export default function Effects({ effects, onChange }: { effects: Effect[]; onCh
   const add = () => {
     const label = draft.label.trim();
     if (!label) return;
-    const traits = Object.fromEntries(EFFECT_TRAITS.map((t) => [t, num(draft.traits[t] ?? '')]).filter(([, v]) => v)) as Effect['traits'];
-    onChange([...effects, { id: crypto.randomUUID(), label, evasion: num(draft.evasion), armor: num(draft.armor), until: draft.until, traits,
-      major: num(draft.major), severe: num(draft.severe), hp: num(draft.hp), stress: num(draft.stress) }]);
+    const traits = Object.fromEntries(EFFECT_TRAITS.map((t) => [t, draft.traits[t] ?? 0]).filter(([, v]) => v)) as Effect['traits'];
+    onChange([...effects, { id: crypto.randomUUID(), label, evasion: draft.evasion, armor: draft.armor, until: draft.until, traits,
+      major: draft.major, severe: draft.severe, hp: draft.hp, stress: draft.stress }]);
     setDraft({ ...blank, until: draft.until });
     setAdding(false);
   };
@@ -64,20 +78,30 @@ export default function Effects({ effects, onChange }: { effects: Effect[]; onCh
         </li>)}
       </ul>}
       {adding && <form className="effects-form" onSubmit={(event) => { event.preventDefault(); add(); }}>
-        <input aria-label="Effect name" placeholder="Name (e.g. Shield spell)" value={draft.label} onChange={(e) => setDraft({ ...draft, label: e.target.value })} autoFocus />
-        <div className="effects-grid">
-          <label>Evasion<input aria-label="Evasion change" placeholder="±" inputMode="numeric" value={draft.evasion} onChange={(e) => setDraft({ ...draft, evasion: e.target.value })} /></label>
-          <label>Armor<input aria-label="Armor change" placeholder="±" inputMode="numeric" value={draft.armor} onChange={(e) => setDraft({ ...draft, armor: e.target.value })} /></label>
-          {EFFECT_TRAITS.map((t) => <label key={t}>{t}<input aria-label={`${t} change`} placeholder="±" inputMode="numeric" value={draft.traits[t] ?? ''} onChange={(e) => setDraft({ ...draft, traits: { ...draft.traits, [t]: e.target.value } })} /></label>)}
-          <label>Major threshold<input aria-label="Major threshold change" placeholder="±" inputMode="numeric" value={draft.major} onChange={(e) => setDraft({ ...draft, major: e.target.value })} /></label>
-          <label>Severe threshold<input aria-label="Severe threshold change" placeholder="±" inputMode="numeric" value={draft.severe} onChange={(e) => setDraft({ ...draft, severe: e.target.value })} /></label>
-          <label title="+ adds boxes, − crosses out your last boxes">Health boxes<input aria-label="Health boxes change" placeholder="±" inputMode="numeric" value={draft.hp} onChange={(e) => setDraft({ ...draft, hp: e.target.value })} /></label>
-          <label title="+ adds boxes, − crosses out your last boxes">Stress boxes<input aria-label="Stress boxes change" placeholder="±" inputMode="numeric" value={draft.stress} onChange={(e) => setDraft({ ...draft, stress: e.target.value })} /></label>
+        <header><b>New effect</b><button type="button" className="fx-close" aria-label="Close" title="Close" onClick={() => setAdding(false)}>×</button></header>
+        <input className="fx-name" aria-label="Effect name" placeholder="Name, e.g. Shield spell" value={draft.label} onChange={(e) => setDraft({ ...draft, label: e.target.value })} autoFocus />
+        <div className="fx-group"><p className="fx-legend">Defenses</p>
+          <Step label="Evasion" value={draft.evasion} onChange={(v) => setDraft({ ...draft, evasion: v })} />
+          <Step label="Armor" value={draft.armor} onChange={(v) => setDraft({ ...draft, armor: v })} />
         </div>
-        <select aria-label="How long it lasts" value={draft.until} onChange={(e) => setDraft({ ...draft, until: e.target.value as Effect['until'] })}>
-          {(Object.keys(UNTIL) as Effect['until'][]).map((k) => <option key={k} value={k}>{UNTIL[k]}</option>)}
-        </select>
-        <button type="submit" disabled={!draft.label.trim()}>Add</button>
+        <div className="fx-group"><p className="fx-legend">Traits</p>
+          {EFFECT_TRAITS.map((t) => <Step key={t} label={t} value={draft.traits[t] ?? 0} onChange={(v) => setDraft({ ...draft, traits: { ...draft.traits, [t]: v } })} />)}
+        </div>
+        <div className="fx-group"><p className="fx-legend">Damage thresholds</p>
+          <Step label="Major threshold" value={draft.major} onChange={(v) => setDraft({ ...draft, major: v })} />
+          <Step label="Severe threshold" value={draft.severe} onChange={(v) => setDraft({ ...draft, severe: v })} />
+        </div>
+        <div className="fx-group"><p className="fx-legend">Boxes</p>
+          <Step label="Health boxes" value={draft.hp} onChange={(v) => setDraft({ ...draft, hp: v })} hint="+ adds boxes to mark, − crosses out your last boxes" />
+          <Step label="Stress boxes" value={draft.stress} onChange={(v) => setDraft({ ...draft, stress: v })} hint="+ adds boxes to mark, − crosses out your last boxes" />
+        </div>
+        <div className="fx-until" role="radiogroup" aria-label="How long it lasts">
+          {(Object.keys(UNTIL) as Effect['until'][]).map((k) => <button type="button" key={k} role="radio" aria-checked={draft.until === k} className={draft.until === k ? 'on' : ''} onClick={() => setDraft({ ...draft, until: k })}>{UNTIL[k]}</button>)}
+        </div>
+        <div className="fx-actions">
+          <button type="button" onClick={() => setAdding(false)}>Cancel</button>
+          <button type="submit" className="primary" disabled={!draft.label.trim()}>Add effect</button>
+        </div>
       </form>}
     </div>
   );

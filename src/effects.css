@@ -108,3 +108,8 @@
 .base-card .base-card-description, .base-card .base-card-feature p { font-size: 12px; line-height: 1.45; }
 .base-card .base-card-feature { padding: 5px 8px; }
 .base-card .base-card-add { padding: 6px 8px; font-size: 12px; margin-top: 2px; }
+
+/* Hovering a card near the bottom makes its pop-out overflow the drawer; a scrollbar appearing would narrow the drawer and reflow the grid (cards jump and flicker). Reserve the gutter. */
+.inventory-drawer { scrollbar-gutter: stable; }
+.inventory-card-grid, .pinned-grid { overflow-anchor: none; }
+.inventory-drawer .pinned-deck .pinned-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 245px), 1fr)); }

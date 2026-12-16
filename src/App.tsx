@@ -8,6 +8,7 @@ import DiceRoller from './DiceRoller';
 import RestPanel from './RestPanel';
 import Effects, { clearEffectsOnRest, effectTotals, type Effect } from './Effects';
 import TokenBar from './TokenBar';
+import { clickOwned, defaultSolid, markFirst, markedCount, ownedCount } from './vitals';
 import { restTokens, tokenRule, resolveToken, type TokenCtx } from './tokens';
 import Forms, { beastEffect, companionStats, normalizeBeast, normalizeCompanion, type Beast, type Companion } from './Forms';
 import BackupPanel from './BackupPanel';
@@ -394,8 +395,8 @@ function newCharacter(name = 'Unnamed character'): Character {
     spellcastTrait: '',
     armorMarks: Array(12).fill(false), proficiency: Array(6).fill(false),
     thresholds: { minor: '', major: '', severe: '' },
-    hp: Array(12).fill(false), hpSolid: Array(12).fill(false), hpSlots: 12,
-    stress: Array(12).fill(false), stressSolid: Array(12).fill(false), hope: Array(6).fill(false),
+    hp: Array(12).fill(false), hpSolid: Array.from({ length: 12 }, (_, i) => i < 6), hpSlots: 12,
+    stress: Array(12).fill(false), stressSolid: Array.from({ length: 12 }, (_, i) => i < 6), hope: Array(6).fill(false),
     hopeFeature: '', experiences: Array.from({ length: 5 }, () => ({ name: '', modifier: '' })),
     gold: { handfuls: Array(10).fill(false), bags: Array(10).fill(false), chest: false }, classFeature: '',
     primaryWeapon: emptyWeapon(), secondaryWeapon: emptyWeapon(),
@@ -427,10 +428,10 @@ function parseStore(raw: string | null): Store {
       spellcastTrait: TRAITS.includes(item.spellcastTrait as Trait) ? item.spellcastTrait : '',
       armorMarks: Array.from({ length: 12 }, (_, index) => item.armorMarks[index] ?? false),
       hp: Array.from({ length: 12 }, (_, index) => item.hp[index] ?? false),
-      hpSolid: Array.from({ length: 12 }, (_, index) => item.hpSolid?.[index] ?? false),
+      hpSolid: defaultSolid(Array.from({ length: 12 }, (_, index) => item.hpSolid?.[index] ?? false)),
       hpSlots: 12,
       stress: Array.from({ length: 12 }, (_, index) => item.stress[index] ?? false),
-      stressSolid: Array.from({ length: 12 }, (_, index) => item.stressSolid?.[index] ?? false),
+      stressSolid: defaultSolid(Array.from({ length: 12 }, (_, index) => item.stressSolid?.[index] ?? false)),
       levelUp: normalizeLevelUpProgress(item.levelUp),
       journal: normalizeJournal(item.journal),
       pinnedOrder: Array.isArray(item.pinnedOrder) ? item.pinnedOrder.filter((id): id is string => typeof id === 'string') : [],
@@ -529,10 +530,17 @@ function ResourceTrack({ label, values, solid, onChange, onSolidChange }: {
   onSolidChange: (values: boolean[]) => void;
 }) {
   const visibleSlots = values.length;
-  // Progress style: marking a box fills every box before it; clicking the last marked box removes just that one.
-  const toggleMark = (index: number) => onChange(fillTo(values, index));
-  const toggleOutline = (index: number) =>
-    onSolidChange(solid.map((value, i) => i === index ? !value : value));
+  // Only solid boxes are yours. Clicking one marks up to it; clicking the last marked one removes it.
+  const toggleMark = (index: number) => {
+    if (!solid[index]) return;
+    onChange(clickOwned(values, solid, solid.slice(0, index).filter(Boolean).length));
+  };
+  const toggleOutline = (index: number) => {
+    const nextSolid = solid.map((value, i) => i === index ? !value : value);
+    onSolidChange(nextSolid);
+    // losing a box you had marked keeps only as many marks as you still have boxes
+    onChange(markFirst(values, nextSolid, Math.min(markedCount(values), ownedCount(nextSolid))));
+  };
 
   return <div className="resource-track-row">
     <div className="resource-track-label">{label && <span>{label}</span>}</div>
@@ -549,7 +557,7 @@ function ResourceTrack({ label, values, solid, onChange, onSolidChange }: {
           className={`resource-cell ${marked ? 'marked' : ''} ${solidOutline ? 'solid-outline' : 'dotted-outline'}`}
           aria-pressed={marked}
           aria-label={`${label} box ${index + 1}. Left click to mark up to this box; right click to toggle solid outline.`}
-          title="Left-click to mark up to here. Right-click to switch dotted/solid outline."
+          title={solidOutline ? 'Left-click to mark up to here. Right-click to give up this box.' : 'Not yours yet. Right-click to add this box.'}
           onClick={() => toggleMark(index)}
           onContextMenu={(event) => { event.preventDefault(); toggleOutline(index); }}
         />;
@@ -904,15 +912,17 @@ export default function App() {
   const character = useMemo(() => store.characters.find((item) => item.id === store.activeId) ?? store.characters[0], [store]);
   /** One armor mark per point of armor score, at most 12. */
   const beastFx = beastEffect(character.beast);
+  /** Only solid-bordered boxes are yours: their number is your Hit Point and Stress limit. */
+  const hpMax = ownedCount(character.hpSolid), stressMax = ownedCount(character.stressSolid);
   const effectBonus = (() => { const t = effectTotals(character.effects); return { evasion: t.evasion + (beastFx?.evasion ?? 0), armor: t.armor }; })();
   const armorSlots = Math.max(0, Math.min(12, (Math.floor(Number(character.armorValue.trim().replace(/^\+/, ''))) || 0) + effectBonus.armor));
   // "If you mark your last Hit Point, you automatically drop out" of the Beastform.
-  const hpMarkedCount = character.hp.slice(0, character.hpSlots).filter(Boolean).length;
+  const hpMarkedCount = markedCount(character.hp);
   useEffect(() => {
-    if (!character.beast?.active || character.hpSlots < 1 || hpMarkedCount < character.hpSlots) return;
+    if (!character.beast?.active || hpMax < 1 || hpMarkedCount < hpMax) return;
     setStore((current) => ({ ...current, characters: current.characters.map((item) => item.id === current.activeId && item.beast ? { ...item, beast: { ...item.beast, active: false, evolve: '', profBonus: 0 } } : item) }));
     setNotice({ text: 'You marked your last Hit Point and dropped out of your Beastform.', tone: 'ok', key: Date.now() });
-  }, [hpMarkedCount, character.hpSlots, character.beast?.active]);
+  }, [hpMarkedCount, hpMax, character.beast?.active]);
   const loadoutCards = character.inventoryCards.filter((card) => card.location === 'inventory' && card.kind === 'domain');
   const loadoutCount = loadoutCards.length;
   const loadoutRecall = loadoutCards.reduce((sum, card) => sum + (card.catalogMeta?.recallCost ?? 0), 0);
@@ -1158,7 +1168,7 @@ export default function App() {
   const payCost = (cost: { hope?: number; stress?: number; armor?: number }, what: string) => {
     const count = (values: boolean[]) => values.filter(Boolean).length;
     const hope = cost.hope ?? 0, stress = cost.stress ?? 0, armor = cost.armor ?? 0;
-    const lacks = hope > count(character.hope) ? 'Hope' : stress > character.stress.length - count(character.stress) ? 'room to mark Stress'
+    const lacks = hope > count(character.hope) ? 'Hope' : stress > stressMax - count(character.stress) ? 'room to mark Stress'
       : armor > armorSlots - count(character.armorMarks.slice(0, armorSlots)) ? 'an unmarked Armor Slot' : '';
     if (lacks) { tell(`Not enough ${lacks} for ${what}.`, 'error'); return false; }
     const marks = [...character.armorMarks];
@@ -1166,7 +1176,7 @@ export default function App() {
     const fill = (values: boolean[], n: number) => values.map((_, i) => i < n);
     update({
       ...(hope ? { hope: fill(character.hope, count(character.hope) - hope) } : {}),
-      ...(stress ? { stress: fill(character.stress, count(character.stress) + stress) } : {}),
+      ...(stress ? { stress: markFirst(character.stress, character.stressSolid, count(character.stress) + stress) } : {}),
       ...(armor ? { armorMarks: marks } : {}),
     });
     return true;
@@ -1383,10 +1393,10 @@ export default function App() {
         inventoryCards: migrateInventoryCards(item),
         armorMarks: Array.from({ length: 12 }, (_, index) => item.armorMarks[index] ?? false),
         hp: Array.from({ length: 12 }, (_, index) => item.hp[index] ?? false),
-        hpSolid: Array.from({ length: 12 }, (_, index) => item.hpSolid?.[index] ?? false),
+        hpSolid: defaultSolid(Array.from({ length: 12 }, (_, index) => item.hpSolid?.[index] ?? false)),
         hpSlots: 12,
         stress: Array.from({ length: 12 }, (_, index) => item.stress[index] ?? false),
-        stressSolid: Array.from({ length: 12 }, (_, index) => item.stressSolid?.[index] ?? false),
+        stressSolid: defaultSolid(Array.from({ length: 12 }, (_, index) => item.stressSolid?.[index] ?? false)),
         levelUp: normalizeLevelUpProgress(item.levelUp),
         journal: normalizeJournal(item.journal),
       pinnedOrder: Array.isArray(item.pinnedOrder) ? item.pinnedOrder.filter((id): id is string => typeof id === 'string') : [],
@@ -1409,7 +1419,7 @@ export default function App() {
 
   return <main className="app">
     <VitalsStrip show={!vitalsInView && (scrolledDown || tab === 'gear') && !inventoryOpen && !journalOpen && !levelUpOpen} name={character.name}
-      hp={character.hp} stress={character.stress} hope={character.hope}
+      hp={character.hp} stress={character.stress} hope={character.hope} hpSolid={character.hpSolid} stressSolid={character.stressSolid}
       onHp={(hp) => update({ hp })} onStress={(stress) => update({ stress })} onHope={(hope) => update({ hope })} />
     <header className="topbar">
       <div className="brand"><div className="brand-icon">D</div><div><small>LOCAL CHARACTER VAULT</small>
@@ -1598,7 +1608,7 @@ export default function App() {
               onChange={(v) => update({ stress: v })}
               onSolidChange={(v) => update({ stressSolid: v })}
             />
-            <p className="resource-hint">Click a box to fill up to it. Right-click a box for a solid border.</p>
+            <p className="resource-hint">Solid boxes are yours; their number is your limit. Click one to fill up to it. Right-click a box to add or remove it.</p>
           </Section>
           </div>
           <Section title="Hope">
@@ -1691,8 +1701,8 @@ export default function App() {
       spellcastTrait={character.spellcastTrait}
       resources={{
         hope: character.hope.filter(Boolean).length,
-        stressFree: character.stress.length - character.stress.filter(Boolean).length,
-        hpFree: character.hpSlots - character.hp.slice(0, character.hpSlots).filter(Boolean).length,
+        stressFree: stressMax - markedCount(character.stress),
+        hpFree: hpMax - markedCount(character.hp),
       }}
       ability={rollerAbility} onClearAbility={() => setRollerAbility(null)}
       onPlace={placeTokensOnUse}
@@ -1702,8 +1712,8 @@ export default function App() {
         const fill = (values: boolean[], n: number, cap = values.length) => values.map((_, i) => i < Math.max(0, Math.min(cap, n)));
         update({
           ...(hope ? { hope: fill(character.hope, count(character.hope) + hope) } : {}),
-          ...(stress ? { stress: fill(character.stress, count(character.stress) + stress) } : {}),
-          ...(hp ? { hp: fill(character.hp, count(character.hp) + hp, character.hpSlots) } : {}),
+          ...(stress ? { stress: markFirst(character.stress, character.stressSolid, Math.min(stressMax, count(character.stress) + stress)) } : {}),
+          ...(hp ? { hp: markFirst(character.hp, character.hpSolid, Math.min(hpMax, count(character.hp) + hp)) } : {}),
         });
       }}
       onClose={() => { setRollerOpen(false); setRollerAbility(null); setRollerCompanion(false); if (rollerBeast && character.beast?.profBonus) update({ beast: { ...character.beast, profBonus: 0 } }); setRollerBeast(false); }} />}
@@ -1717,14 +1727,14 @@ export default function App() {
       <button type="button" aria-label="Remind me later" title="Remind me in 3 days" onClick={snoozeBackup}>Later</button>
     </div>}
     {restOpen && <RestPanel level={character.level}
-      marked={{ hp: character.hp.slice(0, character.hpSlots).filter(Boolean).length, stress: character.stress.filter(Boolean).length, armor: character.armorMarks.slice(0, armorSlots).filter(Boolean).length, hope: character.hope.filter(Boolean).length }}
-      max={{ hp: character.hpSlots, stress: character.stress.length, armor: armorSlots, hope: character.hope.length }}
+      marked={{ hp: markedCount(character.hp), stress: markedCount(character.stress), armor: character.armorMarks.slice(0, armorSlots).filter(Boolean).length, hope: character.hope.filter(Boolean).length }}
+      max={{ hp: hpMax, stress: stressMax, armor: armorSlots, hope: character.hope.length }}
       onRest={(change, kind) => {
         const count = (values: boolean[]) => values.filter(Boolean).length;
         const fill = (values: boolean[], n: number, cap = values.length) => values.map((_, i) => i < Math.max(0, Math.min(cap, n)));
         update({
-          ...(change.hp ? { hp: fill(character.hp, count(character.hp) + change.hp, character.hpSlots) } : {}),
-          ...(change.stress ? { stress: fill(character.stress, count(character.stress) + change.stress) } : {}),
+          ...(change.hp ? { hp: markFirst(character.hp, character.hpSolid, Math.min(hpMax, count(character.hp) + change.hp)) } : {}),
+          ...(change.stress ? { stress: markFirst(character.stress, character.stressSolid, Math.min(stressMax, count(character.stress) + change.stress)) } : {}),
           ...(change.armor ? { armorMarks: fill(character.armorMarks, count(character.armorMarks.slice(0, armorSlots)) + change.armor, armorSlots) } : {}),
           ...(change.hope ? { hope: fill(character.hope, count(character.hope) + change.hope) } : {}),
           inventoryCards: restTokens(clearUsed(character.inventoryCards, kind === 'short' ? 'short' : 'long'), kind, tokenCtx),

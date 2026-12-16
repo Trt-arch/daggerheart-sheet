@@ -631,13 +631,15 @@ function WeaponEditor({ title, weapon, onChange, showFlags = false }: {
 }
 
 /** The equipped weapon or armor card shown to the left of its boxes on the sheet. */
-function EquippedCard({ card, empty, onOpen, onUnequip, kind }: { card?: InventoryCard; empty: string; onOpen: () => void; onUnequip: (card: InventoryCard) => void; kind: 'weapon' | 'armor' }) {
+function EquippedCard({ card, empty, onOpen, onUnequip, kind, onAttack }: { card?: InventoryCard; empty: string; onOpen: () => void; onUnequip: (card: InventoryCard) => void; kind: 'weapon' | 'armor'; onAttack?: () => void }) {
   if (!card) return <button type="button" className={`equipped-card empty is-${kind}`} onClick={onOpen}>{empty}</button>;
   return <div className={`equipped-card is-${kind}` + (card.artwork ? ' has-art' : '')}>
     <span className="equipped-mark" aria-hidden="true" />
     <button type="button" className="equipped-unequip" aria-label={`Unequip ${card.name}`} title="Unequip (the sheet keeps the text)" onClick={() => onUnequip(card)}>×</button>
     {card.artwork && <img className="equipped-art" src={card.artwork} alt="" />}
     <h4 className="equipped-name">{card.name || 'Untitled card'}</h4>
+    {kind === 'weapon' && onAttack && <button type="button" className="equipped-attack" onClick={onAttack} title="Attack: roll Duality with this weapon, then Hit or Miss">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 20.2 8v8L12 21.2 3.8 16V8zM12 2.8v6.4M3.8 8l8.2 1.2L20.2 8M12 9.2 8.4 16.4h7.2z" /></svg>Attack</button>}
   </div>;
 }
 
@@ -776,6 +778,7 @@ export default function App() {
   const snoozeBackup = () => { const until = Date.now() + 3 * 86400000; setBackupSnooze(until); try { localStorage.setItem('daggerheart-sheet:backupSnooze', String(until)); } catch { /* ignore */ } };
   const [firstUse] = useState<number>(() => { try { const k = 'daggerheart-sheet:firstUse'; const v = Number(localStorage.getItem(k)); if (v) return v; localStorage.setItem(k, String(Date.now())); return Date.now(); } catch { return Date.now(); } });
   const backupDue = Date.now() - Math.max(lastExport, firstUse) > 7 * 86400000 && Date.now() > backupSnooze;
+  const [rollerAttack, setRollerAttack] = useState<{ slot: 0 | 1; trait: Trait | ''; key: number } | null>(null);
   const [rollerTrait, setRollerTrait] = useState<{ trait: Trait; key: number; roll?: boolean } | null>(null);
   const [rollerAbility, setRollerAbility] = useState<AbilityRequest | null>(null);
   const openAbility = (card: InventoryCard, ability: Ability) => {
@@ -1077,6 +1080,12 @@ export default function App() {
   const update = (patch: Partial<Character>) => setStore((current) => ({
     ...current, characters: current.characters.map((item) => item.id === current.activeId ? { ...item, ...patch } : item),
   }));
+  const startAttack = (slot: 'primary' | 'secondary') => {
+    const weapon = slot === 'primary' ? character.primaryWeapon : character.secondaryWeapon;
+    const trait = TRAITS.find((t) => weapon.traitRange.toLowerCase().includes(t.toLowerCase())) ?? '';
+    setRestOpen(false); setInventoryOpen(false); setJournalOpen(false); setRollerAbility(null); setRollerTrait(null);
+    setRollerAttack({ slot: slot === 'primary' ? 0 : 1, trait, key: Date.now() }); setRollerOpen(true);
+  };
   const updateTrait = (trait: Trait, value: string) => update({ traits: { ...character.traits, [trait]: value } });
   const toggleTraitMark = (trait: Trait) => {
     const marking = !character.traitMarks[trait];
@@ -1531,7 +1540,7 @@ export default function App() {
           <Section title="Active weapons">
             <Track label="Weapon proficiency" values={character.proficiency} onChange={(v) => update({ proficiency: v })} shape="circle" />
             {(['primary', 'secondary'] as const).map((slot) => <div className="equipped-row" key={slot}>
-              <EquippedCard kind="weapon" card={equippedCard('weapon', slot)} empty={`Equip a weapon as ${slot} from your inventory`} onOpen={() => setInventoryOpen(true)} onUnequip={unequipCard} />
+              <EquippedCard kind="weapon" card={equippedCard('weapon', slot)} onAttack={() => startAttack(slot)} empty={`Equip a weapon as ${slot} from your inventory`} onOpen={() => setInventoryOpen(true)} onUnequip={unequipCard} />
               <WeaponEditor title={slot === 'primary' ? 'Primary weapon' : 'Secondary weapon'} weapon={character[slot === 'primary' ? 'primaryWeapon' : 'secondaryWeapon']} onChange={(v) => updateWeapon(slot === 'primary' ? 'primaryWeapon' : 'secondaryWeapon', v)} />
             </div>)}
           </Section>
@@ -1551,7 +1560,7 @@ export default function App() {
       </div>
     </div>
 
-    {rollerOpen && <DiceRoller requestedTrait={rollerTrait} onRequestHandled={() => setRollerTrait(null)}
+    {rollerOpen && <DiceRoller requestedTrait={rollerTrait} onRequestHandled={() => setRollerTrait(null)} attackRequest={rollerAttack} onAttackHandled={() => setRollerAttack(null)}
       traits={character.traits} experiences={character.experiences}
       proficiency={character.proficiency.filter(Boolean).length}
       hopeCount={character.hope.filter(Boolean).length}

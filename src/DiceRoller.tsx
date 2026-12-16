@@ -11,6 +11,9 @@ export type RollerProps = {
   requestedTrait?: { trait: Trait; key: number; roll?: boolean } | null;
   /** Called once the request has been carried out, so it is not replayed when the roller is reopened. */
   onRequestHandled?: () => void;
+  /** Asks for an attack with an equipped weapon: duality roll with its trait, then Hit (roll damage) or Miss (close). */
+  attackRequest?: { slot: 0 | 1; trait: Trait | ''; key: number } | null;
+  onAttackHandled?: () => void;
   traits: Record<Trait, string>;
   experiences: { name: string; modifier: string }[];
   proficiency: number;
@@ -120,12 +123,23 @@ export default function DiceRoller(props: RollerProps) {
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
+  const [attack, setAttack] = useState<{ slot: 0 | 1 } | null>(null);
+  const attackKey = props.attackRequest?.key;
+  useEffect(() => {
+    const request = latest.current.attackRequest;
+    if (!request) return;
+    latest.current.onClearAbility();
+    setTab('duality'); setResult(null); setDamage(null); setSuccessPay(null); setMode('normal'); setUseExp(false); setCritDamage(false);
+    setTrait(request.trait); setWeaponIndex(request.slot); setAttack({ slot: request.slot });
+    latest.current.onAttackHandled?.();
+  }, [attackKey]);
+
   const [quickRoll, setQuickRoll] = useState(0);
   const traitRequestKey = props.requestedTrait?.key;
   useEffect(() => {
     const request = latest.current.requestedTrait;
     if (!request) return;
-    latest.current.onClearAbility();
+    latest.current.onClearAbility(); setAttack(null);
     setTab('duality'); setResult(null); setDamage(null); setSuccessPay(null); setTrait(request.trait);
     if (request.roll) setQuickRoll((n) => n + 1);
     latest.current.onRequestHandled?.();
@@ -136,7 +150,7 @@ export default function DiceRoller(props: RollerProps) {
   const abilityKey = ability?.key;
   useEffect(() => {
     if (!ability) { setUsedNote(''); return; }
-    setTab('duality'); setResult(null); setDamage(null); setUsedNote(''); setSuccessPay(null);
+    setTab('duality'); setResult(null); setDamage(null); setUsedNote(''); setSuccessPay(null); setAttack(null);
     setCostOn(ability.costs.map((cost) => cost.leading));
     if (latest.current.spellcastTrait) setTrait(latest.current.spellcastTrait);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -177,6 +191,7 @@ export default function DiceRoller(props: RollerProps) {
       hopeGain: outcome === 'fear' ? 0 : 1, hopeSpent: exp ? 1 : 0, stressChange: crit ? 1 : 0,
       title: [castTrait || 'Duality roll', mode !== 'normal' ? mode : ''].filter(Boolean).join(' · '),
     };
+    if (attack && !ability) { const w = weapons[attack.slot]; next.title = (w?.name || w?.label || 'Weapon') + ' attack' + (castTrait ? ' · ' + castTrait : '') + (mode !== 'normal' ? ' · ' + mode : ''); }
     const target = ability?.spellcast ? (ability.difficulty ?? 0) : 0;
     if (target > 0) { next.difficulty = target; next.success = crit || total >= target; }
     if (ability) {
@@ -212,14 +227,14 @@ export default function DiceRoller(props: RollerProps) {
     });
   };
 
-  const rollDamage = () => {
+  const rollDamage = (critOverride?: boolean) => {
     if (rolling) return;
     const weapon = weapons[weaponIndex];
     const parsed = weapon ? parseDamage(weapon.damage) : null;
     if (!parsed) return;
     const count = Math.max(1, proficiency);
     const dice = Array.from({ length: count }, () => roll(parsed.sides));
-    const crit = critDamage ? parsed.sides : 0;
+    const crit = (critOverride ?? critDamage) ? parsed.sides : 0;
     const total = dice.reduce((a, b) => a + b, 0) + parsed.flat + crit;
     setDamage(null);
     playRoll(reduced ? 250 : 1100, count);
@@ -294,6 +309,7 @@ export default function DiceRoller(props: RollerProps) {
       </header>
 
       {tab === 'duality' ? <>
+        {attack && !ability && <p className="roller-cast-trait">Attack with <b>{weapons[attack.slot]?.name || weapons[attack.slot]?.label}</b>{castTrait ? <> · rolls <b>{castTrait} {signed(num(traits[castTrait]))}</b></> : <> · pick the weapon's trait below</>}</p>}
         {ability && <div className="roller-ability">
           <div className="roller-ability-head">
             <div><strong>{ability.name}</strong><small>{ability.card}</small></div>
@@ -343,6 +359,10 @@ export default function DiceRoller(props: RollerProps) {
           {successPay?.status === 'paid' && <p className="roller-applied">Success: cost paid <small>on your sheet</small></p>}
           {successPay?.status === 'failed' && <p className="roller-note">Failed: the success cost was not spent.</p>}
           {successPay?.status === 'short' && <p className="roller-note">Not enough resources left to pay the success cost.</p>}
+          {attack && !ability && <div className="roller-hitmiss">
+            <button type="button" className="roller-go hit" onClick={() => { const crit = !!result.crit; setAttack(null); setCritDamage(crit); setTab('damage'); setDamage(null); rollDamage(crit); }}>Hit: roll damage</button>
+            <button type="button" className="roller-go miss" onClick={() => { const w = weapons[attack.slot]; setHistory((h) => [`${w?.name || w?.label || 'Weapon'} attack: miss`, ...h].slice(0, 3)); onClose(); }}>Miss</button>
+          </div>}
         </div> : <div className="roller-result idle">{dualityRolling ? 'Rolling…' : 'Choose a trait and roll.'}</div>}
         {ability?.damage && !rolling && (noRoll ? !!usedNote : !!result && result.success !== false) && <button type="button" className="roller-go secondary" onClick={rollAbilityDamage}>
           Roll damage: {ability.damage.useProficiency ? Math.max(1, proficiency) : ability.damage.count}d{ability.damage.sides}{ability.damage.flat ? '+' + ability.damage.flat : ''} {ability.damage.note}</button>}
@@ -408,7 +428,7 @@ export default function DiceRoller(props: RollerProps) {
           <div className="roller-outcome">{damage.note || 'Damage'}</div>
           <div className="roller-breakdown">{damage.dice.join(' + ')}{damage.flat ? ` ${damage.flat >= 0 ? '+' : '−'} ${Math.abs(damage.flat)}` : ''}{damage.crit ? ` + ${damage.crit} crit` : ''}</div>
         </div>}
-        <button type="button" className="roller-go" onClick={rollDamage} disabled={rolling || !parsedDamage}>{rolling ? 'Rolling…' : 'Roll damage'}</button>
+        <button type="button" className="roller-go" onClick={() => rollDamage()} disabled={rolling || !parsedDamage}>{rolling ? 'Rolling…' : 'Roll damage'}</button>
       </>}
 
       {history.length > 0 && <div className="roller-history"><span className="roller-label">Recent rolls</span>

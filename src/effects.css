@@ -144,3 +144,13 @@
 html { scrollbar-gutter: stable; }
 html:has(.inventory-scrim, .backup-scrim) { overflow: hidden; }
 .inventory-scrim, .backup-scrim, .inventory-drawer, .backup-panel { overscroll-behavior: contain; }
+
+/* Custom artwork on equipped and pinned cards is shown whole (zoomed out) instead of cropped */
+.equipped-art { aspect-ratio: auto; max-height: 190px; object-fit: contain; background: #0007; }
+.pinned-card .inventory-card-art { object-fit: contain; background: #0007; max-height: 200px; }
+.equipped-attack { position: relative; z-index: 1; justify-self: center; display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 8px; border: 1.5px solid var(--tint); background: color-mix(in srgb, var(--tint) 22%, #0000); color: #fff; font: 700 12px/1 inherit; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; }
+.equipped-attack:hover { background: color-mix(in srgb, var(--tint) 45%, #0000); }
+.equipped-attack svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+.roller-hitmiss { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; margin-top: 10px; }
+.roller-hitmiss .roller-go { margin: 0; }
+.roller-hitmiss .miss { background: transparent; border: 1.5px solid #8a93a3; color: #cfd4de; }

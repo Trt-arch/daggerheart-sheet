@@ -558,6 +558,20 @@ function ResourceTrack({ label, values, solid, onChange, onSolidChange }: {
   </div>;
 }
 
+/** A number box that shows base + bonus; typing edits the base so the bonus stays on top. */
+function shownNumber(base: string, delta: number, signed: boolean) {
+  if (!delta) return base;
+  const n = (Number(base.trim().replace(/^\+/, '')) || 0) + delta;
+  return signed && n > 0 ? '+' + n : String(n);
+}
+function baseFromShown(typed: string, delta: number, signed: boolean) {
+  const clean = signed ? typed.replace(/[^\d+-]/g, '').replace(/(?!^)[+-]/g, '') : typed.replace(/\D/g, '');
+  if (!delta) return clean;
+  if (!/\d/.test(clean)) return '';
+  const b = Number(clean.replace(/^\+/, '')) - delta;
+  return signed && b > 0 ? '+' + b : String(b);
+}
+
 /** A small green (bonus) or red (penalty) chip with an arrow and the amount added to or taken from the base. */
 function Delta({ value, title, className = '' }: { value: number; title: string; className?: string }) {
   if (!value) return null;
@@ -567,8 +581,8 @@ function Delta({ value, title, className = '' }: { value: number; title: string;
   </span>;
 }
 
-function StatWidget({ label, value, onChange, kind, total, delta = 0 }: {
-  label: string; value: string; onChange: (value: string) => void; kind: 'evasion' | 'armor'; total?: number; delta?: number;
+function StatWidget({ label, value, onChange, kind, delta = 0 }: {
+  label: string; value: string; onChange: (value: string) => void; kind: 'evasion' | 'armor'; delta?: number;
 }) {
   return <div className={`stat-widget stat-${kind}`}>
     <div className="stat-art">
@@ -586,9 +600,9 @@ function StatWidget({ label, value, onChange, kind, total, delta = 0 }: {
           <path className="bd-shine" d="M22 22c10 0 20-2 28-6" />
         </>}
       </svg>
-      <input aria-label={label} value={value} onChange={(event) => onChange(event.target.value)} />
-      {total !== undefined && <span className={'stat-total ' + (delta > 0 ? 'up' : delta < 0 ? 'down' : '')} title={`${label} with your active effects (base ${value || 0})`}>
-        {delta !== 0 && <svg viewBox="0 0 12 12" aria-hidden="true">{delta > 0 ? <path d="M6 1.5 11 10H1z" /> : <path d="M6 10.5 1 2h10z" />}</svg>}{delta > 0 ? '+' : delta < 0 ? '−' : ''}{Math.abs(delta)} <small>= {total}</small></span>}
+      <input aria-label={label} inputMode="numeric" value={shownNumber(value, delta, false)} onChange={(event) => onChange(baseFromShown(event.target.value, delta, false))} />
+      {delta !== 0 && <span className={'stat-total ' + (delta > 0 ? 'up' : 'down')} title={`${label} ${delta > 0 ? '+' : '−'}${Math.abs(delta)} from your active effects (base ${value || 0}, now ${shownNumber(value, delta, false)})`}>
+        <svg viewBox="0 0 12 12" aria-hidden="true">{delta > 0 ? <path d="M6 1.5 11 10H1z" /> : <path d="M6 10.5 1 2h10z" />}</svg>{delta > 0 ? '+' : '−'}{Math.abs(delta)}</span>}
     </div>
     <span className="stat-ribbon">{label}</span>
   </div>;
@@ -616,8 +630,8 @@ function DamageThresholds({ thresholds, onChange, delta = 0 }: {
             <label className="damage-number-box">
               <input type="text" inputMode="numeric" pattern="[0-9]*"
                 aria-label={`${index === 0 ? 'Major' : 'Severe'} damage threshold`}
-                value={thresholds[index === 0 ? 'major' : 'severe']}
-                onChange={(event) => onChange(index === 0 ? 'major' : 'severe', event.target.value.replace(/\D/g, ''))} />
+                value={shownNumber(thresholds[index === 0 ? 'major' : 'severe'], delta, false)}
+                onChange={(event) => onChange(index === 0 ? 'major' : 'severe', baseFromShown(event.target.value, delta, false))} />
               <Delta value={delta} className="threshold-delta" title={`${index === 0 ? 'Major' : 'Severe'} threshold ${delta > 0 ? '+' : '−'}${Math.abs(delta)} from your Beastform${thresholds[index === 0 ? 'major' : 'severe'] ? ` (base ${thresholds[index === 0 ? 'major' : 'severe']}, now ${(Number(thresholds[index === 0 ? 'major' : 'severe']) || 0) + delta})` : ''}`} />
             </label>
           )}
@@ -1509,8 +1523,8 @@ export default function App() {
       <div className="character-overview">
         <div className="overview-defenses">
           <div className="defenses">
-            <StatWidget label="Evasion" value={character.evasion} onChange={(v) => update({ evasion: v })} kind="evasion" delta={effectBonus.evasion} total={effectBonus.evasion ? (Number(character.evasion.trim().replace(/^\+/, '')) || 0) + effectBonus.evasion : undefined} />
-            <StatWidget label="Armor" value={character.armorValue} onChange={(v) => update({ armorValue: v })} kind="armor" delta={effectBonus.armor} total={effectBonus.armor ? (Number(character.armorValue.trim().replace(/^\+/, '')) || 0) + effectBonus.armor : undefined} />
+            <StatWidget label="Evasion" value={character.evasion} onChange={(v) => update({ evasion: v })} kind="evasion" delta={effectBonus.evasion}  />
+            <StatWidget label="Armor" value={character.armorValue} onChange={(v) => update({ armorValue: v })} kind="armor" delta={effectBonus.armor}  />
             {armorSlots > 0
               ? <Track label="Armor marks" values={character.armorMarks.slice(0, armorSlots)} shape="shield"
                   onChange={(v) => update({ armorMarks: character.armorMarks.map((_, i) => i < armorSlots ? !!v[i] : false) })} />
@@ -1550,7 +1564,7 @@ export default function App() {
                   <path className="bd-line" d="M21 12H79V74L50 58 21 74Z" />
                   <path className="bd-shine" d="M21 12H58" />
                 </svg>
-                <input aria-label={`${trait} modifier`} value={character.traits[trait]} onChange={(event) => updateTrait(trait, event.target.value)} />
+                <input aria-label={`${trait} modifier`} inputMode="numeric" value={shownNumber(character.traits[trait], beastFx?.traits[trait] ?? 0, true)} onChange={(event) => updateTrait(trait, baseFromShown(event.target.value, beastFx?.traits[trait] ?? 0, true))} />
                 <Delta value={beastFx?.traits[trait] ?? 0} className="trait-delta" title={`${trait} ${(beastFx?.traits[trait] ?? 0) > 0 ? '+' : '−'}${Math.abs(beastFx?.traits[trait] ?? 0)} from your Beastform (rolls use ${rollTraits[trait]})`} />
               </div>
               <div className="trait-moves">

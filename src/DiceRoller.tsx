@@ -234,7 +234,7 @@ export default function DiceRoller(props: RollerProps) {
     if (!parsed) return;
     const count = Math.max(1, proficiency);
     const dice = Array.from({ length: count }, () => roll(parsed.sides));
-    const crit = (critOverride ?? critDamage) ? parsed.sides : 0;
+    const crit = (critOverride ?? critDamage) ? parsed.sides * count : 0; // a critical adds the maximum of all the damage dice, on top of the normal roll
     const total = dice.reduce((a, b) => a + b, 0) + parsed.flat + crit;
     setDamage(null);
     playRoll(reduced ? 250 : 1100, count);
@@ -266,7 +266,7 @@ export default function DiceRoller(props: RollerProps) {
     if (!spec || rolling) return;
     const count = spec.useProficiency ? Math.max(1, proficiency) : spec.count;
     const dice = Array.from({ length: count }, () => roll(spec.sides));
-    const crit = result?.crit ? spec.sides : 0;
+    const crit = result?.crit ? spec.sides * count : 0;
     const total = dice.reduce((a, b) => a + b, 0) + spec.flat + crit;
     setDamage(null);
     playRoll(reduced ? 250 : 1100, count);
@@ -348,13 +348,13 @@ export default function DiceRoller(props: RollerProps) {
           <div className="roller-total">{result.total}</div>
           <div className="roller-outcome">{outcomeText}</div>
           {result.success !== undefined && <div className={'roller-verdict ' + (result.success ? 'ok' : 'bad')}>{result.success ? 'Success' : 'Failure'} <small>vs {result.difficulty}</small></div>}
-          <div className="roller-breakdown">
+          {!attack && <div className="roller-breakdown">
             {result.hope} + {result.fear}
             {result.extra !== null && <> {result.extra && mode !== 'disadvantage' ? '+' : '−'} {result.extra}<small> d6</small></>}
             {result.mods.map((m, i) => <span key={i}> {m.value >= 0 ? '+' : '−'} {Math.abs(m.value)}<small> {m.label}</small></span>)}
-          </div>
-          {changes.length > 0 && <p className="roller-applied">{changes.join(' · ')} <small>added to your sheet</small></p>}
-          {result.outcome === 'fear' && <p className="roller-note">The GM gains a Fear.</p>}
+          </div>}
+          {!attack && changes.length > 0 && <p className="roller-applied">{changes.join(' · ')} <small>added to your sheet</small></p>}
+          {!attack && result.outcome === 'fear' && <p className="roller-note">The GM gains a Fear.</p>}
           {successPay?.status === 'ask' && <button type="button" className="roller-apply" onClick={() => payOnSuccess(successPay)}>It succeeded: pay {[successPay.hope ? successPay.hope + ' Hope' : '', successPay.stress ? successPay.stress + ' Stress' : '', successPay.hp ? successPay.hp + ' Hit Point' : ''].filter(Boolean).join(', ')}</button>}
           {successPay?.status === 'paid' && <p className="roller-applied">Success: cost paid <small>on your sheet</small></p>}
           {successPay?.status === 'failed' && <p className="roller-note">Failed: the success cost was not spent.</p>}
@@ -374,6 +374,7 @@ export default function DiceRoller(props: RollerProps) {
           <div className="roller-breakdown">{damage.dice.join(' + ')}{damage.flat ? ` + ${damage.flat}` : ''}{damage.crit ? ` + ${damage.crit} crit` : ''}</div></div>}
         {usedNote && <p className="roller-applied">{usedNote}</p>}
 
+        {!(attack && result && !dualityRolling) && <>
         {!ability && <div className="roller-group">
           <span className="roller-label">Trait</span>
           <div className="roller-chips">
@@ -408,6 +409,7 @@ export default function DiceRoller(props: RollerProps) {
           ? <button type="button" className="roller-go" onClick={useAbilityOnly} disabled={cantPay || !!usedNote}>{usedNote ? 'Used (reopen the ability to use it again)' : cantPay ? 'Cannot pay the cost' : 'Use ' + ability.name}</button>
           : <button type="button" className="roller-go" onClick={rollDuality} disabled={rolling || cantPay || (!!ability && !castTrait)}>
             {rolling ? 'Rolling…' : cantPay ? 'Cannot pay the cost' : ability ? 'Cast: pay and roll' : 'Roll the dice'}</button>}
+        </>}
       </> : <>
         <div className="roller-group">
           <span className="roller-label">Weapon</span>
@@ -419,7 +421,7 @@ export default function DiceRoller(props: RollerProps) {
         <p className="roller-note">{parsedDamage
           ? `Rolls ${Math.max(1, proficiency)}d${parsedDamage.sides}${parsedDamage.flat ? signed(parsedDamage.flat) : ''} (your Proficiency is ${Math.max(1, proficiency)}).`
           : 'Add damage like “d8+1 phy” to the weapon on the sheet to roll it here.'}</p>
-        <label className="roller-check"><input type="checkbox" checked={critDamage} onChange={(event) => setCritDamage(event.target.checked)} /> Critical success (adds the maximum die value)</label>
+        <label className="roller-check"><input type="checkbox" checked={critDamage} onChange={(event) => setCritDamage(event.target.checked)} /> Critical success (adds the maximum of the damage dice)</label>
         <div className="roller-damage" aria-live="polite">
           {damage?.dice.map((value, i) => <div className={'dmg-die' + (rolling ? ' rolling' : '')} key={i + '-' + dmgSpin}><span>{value}</span><small>d{damage.sides}</small></div>)}
         </div>

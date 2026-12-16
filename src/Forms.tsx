@@ -1,12 +1,17 @@
 import { useState } from 'react';
-import { BEASTFORMS, beastformById, beastStats, type BeastAction, type Beastform } from './beastforms';
+import { BEASTFORMS, beastformById, beastStats, hybridAdvantages, hybridLimits, hybridPool, featureAction, type Beastform } from './beastforms';
+import { flowOf, PHASE_TITLE, type Flow, type FlowPhase } from './beastFlow';
 import './forms.css';
 
 type Trait = 'Agility' | 'Strength' | 'Finesse' | 'Instinct' | 'Presence' | 'Knowledge';
 const TRAITS: Trait[] = ['Agility', 'Strength', 'Finesse', 'Instinct', 'Presence', 'Knowledge'];
 
 /** A Druid's Beastform: the chosen form, the base form for Legendary / Mythic Beast, the Evolution trait, and whether it is active. */
-export type Beast = { formId: string; baseId: string; evolve: Trait | ''; active: boolean; /** Proficiency bonus for the next attack (Rampage, Vicious Maul, Takedown). */ profBonus?: number };
+export type Beast = { formId: string; baseId: string; evolve: Trait | ''; active: boolean; /** Proficiency bonus for the next attack (Rampage, Vicious Maul, Takedown). */ profBonus?: number;
+  /** Damage that replaces the form's for the next attack (Demolish). */ damageOverride?: string;
+  /** The attack move picked for the next attack (Trample, Takedown…). */ variant?: string;
+  /** Hybrid forms: the features and advantages picked. */ hybrid?: { features: string[]; advantages: string[] };
+  /** On/off things: in the shell (Armored Shell), once-per-rest moves already used. */ flags?: Record<string, boolean> };
 /** What something costs on the sheet. */
 export type Cost = { hope?: number; stress?: number; armor?: number };
 
@@ -55,18 +60,21 @@ export function companionStats(c: Companion) {
 export function beastEffect(beast: Beast | null | undefined) {
   if (!beast?.active) return null;
   const form = beastformById(beast.formId);
-  const stats = beastStats(form, beastformById(beast.baseId));
+  const stats = beastStats(form, beastformById(beast.baseId), beast.hybrid);
   if (!stats) return null;
   const traits: Partial<Record<Trait, number>> = { [stats.trait]: stats.traitBonus };
   if (beast.evolve) traits[beast.evolve] = (traits[beast.evolve] ?? 0) + 1;
-  return { ...stats, traits, profBonus: beast.profBonus ?? 0 };
+  return { ...stats, damage: beast.damageOverride || stats.damage, traits, profBonus: beast.profBonus ?? 0 };
 }
 
 /** Cleans stored data from a file or an older version. */
 export function normalizeBeast(raw: unknown): Beast | null {
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Partial<Beast>;
-  return { formId: beastformById(r.formId)?.id ?? '', baseId: beastformById(r.baseId)?.id ?? '', evolve: TRAITS.includes(r.evolve as Trait) ? (r.evolve as Trait) : '', active: r.active === true && !!beastformById(r.formId), profBonus: Math.max(0, Math.min(5, Number(r.profBonus) || 0)) };
+  return { formId: beastformById(r.formId)?.id ?? '', baseId: beastformById(r.baseId)?.id ?? '', evolve: TRAITS.includes(r.evolve as Trait) ? (r.evolve as Trait) : '', active: r.active === true && !!beastformById(r.formId), profBonus: Math.max(0, Math.min(5, Number(r.profBonus) || 0)),
+    variant: typeof r.variant === 'string' ? r.variant : '', damageOverride: typeof r.damageOverride === 'string' ? r.damageOverride : '',
+    hybrid: r.hybrid && Array.isArray(r.hybrid.features) ? { features: r.hybrid.features.filter((x) => typeof x === 'string').slice(0, 3), advantages: (r.hybrid.advantages ?? []).filter((x) => typeof x === 'string').slice(0, 5) } : undefined,
+    flags: r.flags && typeof r.flags === 'object' ? Object.fromEntries(Object.entries(r.flags).filter(([, v]) => v === true)) : {} };
 }
 export function normalizeCompanion(raw: unknown): Companion | null {
   if (!raw || typeof raw !== 'object') return null;
@@ -100,22 +108,75 @@ export default function Forms({ beast, companion, level, spellcastTrait, onBeast
   const baseOptions = form?.upgrade ? BEASTFORMS.filter((f) => !f.upgrade && f.tier <= form.upgrade!.maxTier) : [];
   const effect = beastEffect(beast ? { ...beast, active: true } : null);
   const costText = (c: Cost) => [c.hope ? `${c.hope} Hope` : '', c.stress ? `${c.stress} Stress` : '', c.armor ? 'an Armor Slot' : ''].filter(Boolean).join(' + ');
-  const actionLabel = (a: BeastAction) => [costText(a) ? (a.hope ? 'spend ' : 'mark ') + costText(a) : '', a.dice ? `roll d${a.dice}` : '', a.prof ? `+${a.prof} Proficiency` : ''].filter(Boolean).join(' · ') || 'use';
+  const pays = (c?: Cost) => !!c && !!(c.hope || c.stress || c.armor);
+  const flags = beast?.flags ?? {};
+  const setFlag = (k: string, v: boolean) => beast && onBeast({ ...beast, flags: { ...flags, [k]: v } });
   /** Transforming costs a Stress (or 3 Hope with Evolution), plus any extra Stress the form asks for. */
   const transform = (evolve: Trait | '') => {
     if (!beast || !effect) return;
     const cost: Cost = evolve ? { hope: 3, stress: effect.extraStress } : { stress: 1 + effect.extraStress };
     if (!onPay(cost, 'Beastform')) return;
-    onBeast({ ...beast, active: true, evolve, profBonus: 0 }); setNotes({});
+    onBeast({ ...beast, active: true, evolve, profBonus: 0, variant: '', damageOverride: '', flags: {} }); setNotes({});
   };
-  const useAction = (a: BeastAction) => {
+  const say = (name: string, text: string) => setNotes((n) => ({ ...n, [name]: text }));
+  /** One use of a move: pays its cost, rolls its die, adds Proficiency, and says what to do next. */
+  const useFlow = (name: string, f: Flow, extra?: boolean) => {
     if (!beast) return;
-    if ((a.hope || a.stress || a.armor) && !onPay({ hope: a.hope, stress: a.stress, armor: a.armor }, a.name)) return;
+    const cost = extra ? f.extra?.cost : f.cost;
+    if (pays(cost) && !onPay(cost!, name)) return;
     const parts: string[] = [];
-    if (a.hope || a.stress || a.armor) parts.push(`Paid ${costText(a)}.`);
-    if (a.dice) { const r = 1 + Math.floor(Math.random() * a.dice); parts.push(`Rolled d${a.dice}: ${r}${a.name === 'Elusive Prey' ? ` (+${r} Evasion against this attack)` : a.name === 'Pack Hunting' ? ` (add ${r} to damage)` : ''}.`); }
-    if (a.prof) { onBeast({ ...beast, profBonus: (beast.profBonus ?? 0) + a.prof }); parts.push(`+${a.prof} Proficiency on your next attack.`); }
-    setNotes((n) => ({ ...n, [a.name]: parts.join(' ') }));
+    if (pays(cost)) parts.push(`Paid ${costText(cost!)}.`);
+    let next = { ...beast };
+    if (extra) { parts.push(f.extra!.note); }
+    else {
+      if (f.dice) {
+        const r = 1 + Math.floor(Math.random() * f.dice.sides);
+        parts.push(f.dice.target === 'damage' ? `Rolled d${f.dice.sides}: ${r}. Add ${r} to your damage.`
+          : f.dice.target === 'evasion' ? `Rolled d${f.dice.sides}: ${r}. Add ${r} to your Evasion against this attack.`
+          : f.dice.successAt ? `Rolled d${f.dice.sides}: ${r}. ${r >= f.dice.successAt ? 'Success: reduce the severity by one threshold without marking the Armor Slot.' : 'No save.'}`
+          : `Rolled d${f.dice.sides}: ${r}. Use it as your ${f.dice.label}.`);
+      }
+      if (f.prof) { next.profBonus = (next.profBonus ?? 0) + f.prof; parts.push(`+${f.prof} Proficiency on this attack.`); }
+      if (f.state) { const on = !flags[f.state]; next.flags = { ...flags, [f.state]: on }; parts.push(on ? 'You are in your shell.' : 'You come out of your shell.'); }
+      if (f.once) next.flags = { ...next.flags, [name]: true };
+      if (f.note && !f.state) parts.push(f.note);
+    }
+    if (next !== beast) onBeast(next);
+    say(name, parts.join(' '));
+  };
+  /** Starts the attack: pays the chosen attack move and carries its Proficiency / damage into the roller. */
+  const attack = () => {
+    if (!beast || !effect) return;
+    const vf = beast.variant ? flowOf(beast.variant) : null;
+    if (vf && pays(vf.cost) && !onPay(vf.cost!, beast.variant!)) return;
+    const next = { ...beast, profBonus: (beast.profBonus ?? 0) + (vf?.prof ?? 0), damageOverride: vf?.damage ?? '' };
+    if (vf?.prof) say(beast.variant!, `+${vf.prof} Proficiency on this attack.`);
+    onBeast(next); onBeastAttack();
+  };
+  const grouped = (effect?.features ?? []).map((f) => ({ f, flow: flowOf(f.name), action: featureAction(f) }));
+  const variants = grouped.filter((g) => g.flow.phase === 'variant');
+  const phaseList = (phase: FlowPhase) => grouped.filter((g) => g.flow.phase === phase);
+  const hybridTier = form?.tier ?? 3;
+  const hyb = beast?.hybrid ?? { features: [], advantages: [] };
+  const lim = hybridLimits(hybridTier);
+  const isHybrid = !!effect?.hybrid;
+  const toggleIn = (key: 'features' | 'advantages', value: string, max: number) => {
+    if (!beast) return;
+    const cur = hyb[key], on = cur.includes(value);
+    if (!on && cur.length >= max) return;
+    onBeast({ ...beast, hybrid: { ...hyb, [key]: on ? cur.filter((x) => x !== value) : [...cur, value] } });
+  };
+  const step = (n: number, label: string) => <h5 className="flow-step"><i>{n}</i>{label}</h5>;
+  const moveButton = (g: { f: { name: string; text: string }; flow: Flow }) => {
+    const { f, flow } = g, used = flow.once && flags[f.name], on = flow.state && flags[flow.state];
+    return <div key={f.name} className="form-action">
+      <button type="button" className={'form-go' + (on ? ' on' : '')} disabled={!!used} onClick={() => useFlow(f.name, flow)}>
+        {f.name}: {on ? 'leave the shell' : flow.label}{pays(flow.cost) && !on ? ` · ${costText(flow.cost!)}` : ''}{flow.dice ? ` · d${flow.dice.sides}` : ''}{flow.prof ? ` · +${flow.prof} Proficiency` : ''}{used ? ' · used' : ''}</button>
+      {flow.once && used && <button type="button" className="form-undo" onClick={() => setFlag(f.name, false)}>after a rest</button>}
+      {flow.extra && <button type="button" className="form-go alt" onClick={() => useFlow(f.name, flow, true)}>{flow.extra.label} · {costText(flow.extra.cost)}</button>}
+      <small className="form-fine">{f.text.replace(/\*\*/g, '')}</small>
+      {notes[f.name] && <small className="form-result">{notes[f.name]}</small>}
+    </div>;
   };
 
   return (
@@ -149,7 +210,12 @@ export default function Forms({ beast, companion, level, spellcastTrait, onBeast
           <p className="form-stats"><b>{effect.name}</b> · {effect.trait} {signed(effect.traitBonus)} · Evasion {signed(effect.evasion)}</p>
           <p className="form-attack">{effect.range} · {effect.attackTrait} · <b>{effect.damage}</b></p>
           {effect.advantages.length > 0 && <p className="form-adv">Advantage on: {effect.advantages.map((a) => <span key={a}>{a}</span>)}</p>}
-          {effect.features.map((f) => <p className="form-text" key={f.name}><b>{f.name}.</b> {f.text}</p>)}
+          {isHybrid && <div className="form-hybrid">
+            <p className="form-text">Pick {lim.features} features and {lim.advantages} advantages from the Tier 1–{hybridTier - 1} forms. {hyb.features.length}/{lim.features} features · {hyb.advantages.length}/{lim.advantages} advantages.</p>
+            <div className="form-picks">{hybridAdvantages(hybridTier).map((a) => <button type="button" key={a} className={hyb.advantages.includes(a) ? 'on' : ''} aria-pressed={hyb.advantages.includes(a)} onClick={() => toggleIn('advantages', a, lim.advantages)}>{a}</button>)}</div>
+            <div className="form-picks">{hybridPool(hybridTier).map((f) => <button type="button" key={f.name} className={hyb.features.includes(f.name) ? 'on' : ''} aria-pressed={hyb.features.includes(f.name)} title={f.text.replace(/\*\*/g, '')} onClick={() => toggleIn('features', f.name, lim.features)}>{f.name}</button>)}</div>
+          </div>}
+          {!beast.active && grouped.map((g) => <p className="form-text" key={g.f.name}><b>{g.f.name}.</b> {g.f.text}</p>)}
           {!beast.active && <div className="form-transform">
             <button type="button" className="form-go" onClick={() => transform('')}>Transform: mark {1 + effect.extraStress} Stress</button>
             <span className="form-evolve">
@@ -158,15 +224,27 @@ export default function Forms({ beast, companion, level, spellcastTrait, onBeast
                 <option value="">+1 trait…</option>{TRAITS.map((t) => <option key={t} value={t}>{t}</option>)}
               </select></span>
           </div>}
-          {beast.active && effect.actions.length > 0 && <div className="form-actions">
-            {effect.actions.map((a) => <div key={a.name} className="form-action">
-              <button type="button" className="form-go" onClick={() => useAction(a)}>{a.name}: {actionLabel(a)}</button>
-              {notes[a.name] && <small>{notes[a.name]}</small>}
-            </div>)}
+          {beast.active && <div className="form-flow">
+            {phaseList('passive').length > 0 && <div className="flow-group passive"><h5>{PHASE_TITLE.passive}</h5>
+              {phaseList('passive').map((g) => <p className="form-fine" key={g.f.name}><b>{g.f.name}.</b> {g.f.text.replace(/\*\*/g, '')}</p>)}</div>}
+            <div className="flow-group attack">
+              {step(1, 'Attack')}
+              {variants.length > 0 && <div className="flow-variants" role="radiogroup" aria-label="Attack move">
+                <label><input type="radio" name="beast-variant" checked={!beast.variant} onChange={() => onBeast({ ...beast, variant: '' })} /> Standard attack</label>
+                {variants.map((g) => <label key={g.f.name} title={g.f.text.replace(/\*\*/g, '')}><input type="radio" name="beast-variant" checked={beast.variant === g.f.name} onChange={() => onBeast({ ...beast, variant: g.f.name })} /> {g.f.name}{pays(g.flow.cost) ? ` · ${costText(g.flow.cost!)}` : ''}{g.flow.prof ? ` · +${g.flow.prof} Prof.` : ''}{g.flow.damage ? ` · ${g.flow.damage}` : ''}</label>)}
+              </div>}
+              {beast.variant && flowOf(beast.variant).note && <small className="form-fine">{flowOf(beast.variant).note}</small>}
+              {phaseList('before').length > 0 && <>{step(2, PHASE_TITLE.before)}{phaseList('before').map(moveButton)}</>}
+              <button type="button" className="form-go" onClick={attack}>Roll the attack{beast.variant ? `: ${beast.variant}` : ''}{(beast.profBonus ?? 0) > 0 ? ` (+${beast.profBonus} Proficiency)` : ''}</button>
+              {phaseList('hit').length > 0 && <>{step(3, PHASE_TITLE.hit)}{phaseList('hit').map(moveButton)}</>}
+            </div>
+            {phaseList('reaction').length > 0 && <div className="flow-group"><h5>{PHASE_TITLE.reaction}</h5>{phaseList('reaction').map(moveButton)}</div>}
+            {phaseList('move').length > 0 && <div className="flow-group"><h5>{PHASE_TITLE.move}</h5>{phaseList('move').map(moveButton)}</div>}
+            {phaseList('drop').length > 0 && <div className="flow-group drop"><h5>{PHASE_TITLE.drop}</h5>{phaseList('drop').map((g) => <div key={g.f.name} className="form-action">
+              <button type="button" className="form-go alt" onClick={() => { onBeast({ ...beast, active: false, evolve: '', profBonus: 0, variant: '', damageOverride: '', flags: {} }); setNotes({}); }}>{g.f.name}: {g.flow.label}</button>
+              <small className="form-fine">{g.f.text.replace(/\*\*/g, '')}</small></div>)}</div>}
           </div>}
-          {beast.active
-            ? <button type="button" className="form-go" onClick={onBeastAttack}>Attack in this form{(beast.profBonus ?? 0) > 0 ? ` (+${beast.profBonus} Proficiency)` : ''}</button>
-            : <p className="form-hint">Transforming adds the form's bonuses to your sheet: Evasion, traits, damage thresholds.</p>}
+          {!beast.active && <p className="form-hint">Transforming adds the form's bonuses to your sheet: Evasion, traits, damage thresholds.</p>}
         </>}
       </section>}
 

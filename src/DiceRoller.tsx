@@ -43,9 +43,19 @@ const DICE3D_KEY = 'daggerheart-sheet:dice-3d';
 const dice3dOn = () => { try { return localStorage.getItem(DICE3D_KEY) !== 'off'; } catch { return true; } };
 
 /** A 3D die (three.js, loaded on first use) or, when 3D is off or unavailable, the flat one passed as `flat`. */
-function DieView({ three, sides, kind, value, rolling, crit, flat }: { three: boolean; sides: 12 | 6; kind: 'hope' | 'fear' | 'advantage' | 'disadvantage'; value: number; rolling: boolean; crit?: boolean; flat: ReactNode }) {
+function DieView({ three, sides, kind, value, rolling, crit, flat, size }: { three: boolean; sides: 4 | 6 | 8 | 10 | 12 | 20; kind: 'hope' | 'fear' | 'advantage' | 'disadvantage' | 'damage' | 'free'; value: number; rolling: boolean; crit?: boolean; flat: ReactNode; size?: number }) {
   if (!three) return <>{flat}</>;
-  return <Suspense fallback={flat}><Die3D sides={sides} kind={kind} value={value} rolling={rolling} crit={crit} fallback={flat} /></Suspense>;
+  return <Suspense fallback={flat}><Die3D sides={sides} kind={kind} value={value} rolling={rolling} crit={crit} fallback={flat} size={size} /></Suspense>;
+}
+
+const DIE_SIDES = [4, 6, 8, 10, 12, 20] as const;
+/** The dice of a damage or free roll: 3D dice when there are not too many of them (each is a WebGL canvas), flat tiles otherwise. */
+function DiceRow({ three, dice, sides, kind, rolling, spin }: { three: boolean; dice: number[]; sides: number; kind: 'damage' | 'free'; rolling: boolean; spin: number }) {
+  const ok = three && (DIE_SIDES as readonly number[]).includes(sides) && dice.length <= 8;
+  return <>{dice.map((value, i) => {
+    const tile = <div className={'dmg-die' + (rolling ? ' rolling' : '')} key={i + '-' + spin}><span>{value}</span><small>d{sides}</small></div>;
+    return ok ? <DieView key={i} three sides={sides as 4 | 6 | 8 | 10 | 12 | 20} kind={kind} value={value} rolling={rolling} size={dice.length > 4 ? 64 : 78} flat={tile} /> : tile;
+  })}</>;
 }
 
 const roll = (sides: number) => 1 + Math.floor(Math.random() * sides);
@@ -105,7 +115,11 @@ export default function DiceRoller(props: RollerProps) {
   const [material, setMaterialState] = useState(getMaterial);
   const [costOn, setCostOn] = useState<boolean[]>([]);
   const [usedNote, setUsedNote] = useState('');
-  const [tab, setTab] = useState<'duality' | 'damage'>('duality');
+  const [tab, setTab] = useState<'duality' | 'damage' | 'dice'>('duality');
+  const [freeSides, setFreeSides] = useState<number>(20);
+  const [freeCount, setFreeCount] = useState(1);
+  const [free, setFree] = useState<{ dice: number[]; sides: number } | null>(null);
+  const [freeSpin, setFreeSpin] = useState(0);
   const [trait, setTrait] = useState<Trait | ''>('');
   const [manual, setManual] = useState('0');
   const [useExp, setUseExp] = useState(false);
@@ -242,6 +256,18 @@ export default function DiceRoller(props: RollerProps) {
     });
   };
 
+  /** The Dice tab: any number of d4 to d20, rolled with the same animation and sound. */
+  const rollFree = () => {
+    if (rolling) return;
+    const dice = Array.from({ length: freeCount }, () => roll(freeSides));
+    setFree(null);
+    playRoll(reduced ? 250 : 1100, Math.min(freeCount, 6));
+    animate('damage', () => setFree({ dice: dice.map(() => roll(freeSides)), sides: freeSides }), () => {
+      setFree({ dice, sides: freeSides }); setFreeSpin((n) => n + 1);
+      setHistory((h) => [`${freeCount}d${freeSides}: ${dice.join(' + ')} = ${dice.reduce((a, b) => a + b, 0)}`, ...h].slice(0, 3));
+    });
+  };
+
   const rollDamage = (critOverride?: boolean) => {
     if (rolling) return;
     const weapon = weapons[weaponIndex];
@@ -310,6 +336,7 @@ export default function DiceRoller(props: RollerProps) {
         <div className="roller-tabs" role="tablist">
           <button type="button" role="tab" aria-selected={tab === 'duality'} className={tab === 'duality' ? 'on' : ''} onClick={() => setTab('duality')}>Duality</button>
           <button type="button" role="tab" aria-selected={tab === 'damage'} className={tab === 'damage' ? 'on' : ''} onClick={() => setTab('damage')}>Damage</button>
+          <button type="button" role="tab" aria-selected={tab === 'dice'} className={tab === 'dice' ? 'on' : ''} onClick={() => setTab('dice')}>Dice</button>
         </div>
         <div className="roller-head-actions">
           {sound && <select className="roller-material" aria-label="Dice sound" value={material} title="What the dice sound like"
@@ -387,7 +414,7 @@ export default function DiceRoller(props: RollerProps) {
         {ability?.damage && !rolling && (noRoll ? !!usedNote : !!result && result.success !== false) && <button type="button" className="roller-go secondary" onClick={rollAbilityDamage}>
           Roll damage: {ability.damage.useProficiency ? Math.max(1, proficiency) : ability.damage.count}d{ability.damage.sides}{ability.damage.flat ? '+' + ability.damage.flat : ''} {ability.damage.note}</button>}
         {ability?.damage && damage && <div className="roller-damage" aria-live="polite">
-          {damage.dice.map((value, i) => <div className={'dmg-die' + (rolling ? ' rolling' : '')} key={i + '-' + dmgSpin}><span>{value}</span><small>d{damage.sides}</small></div>)}
+          <DiceRow three={three} dice={damage.dice} sides={damage.sides} kind="damage" rolling={rolling} spin={dmgSpin} />
         </div>}
         {ability?.damage && damage && !rolling && damage.total > 0 && <div className="roller-result hope">
           <div className="roller-total">{damage.total}</div><div className="roller-outcome">{damage.note ? damage.note + ' damage' : 'Damage'}</div>
@@ -430,6 +457,28 @@ export default function DiceRoller(props: RollerProps) {
           : <button type="button" className="roller-go" onClick={rollDuality} disabled={rolling || cantPay || (!!ability && !castTrait)}>
             {rolling ? 'Rolling…' : cantPay ? 'Cannot pay the cost' : ability ? 'Cast: pay and roll' : 'Roll the dice'}</button>}
         </>}
+      </> : tab === 'dice' ? <>
+        <div className="roller-group">
+          <span className="roller-label">Dice</span>
+          <div className="roller-chips">
+            {DIE_SIDES.map((n) => <button type="button" key={n} className={freeSides === n ? 'on' : ''} aria-pressed={freeSides === n} onClick={() => { setFreeSides(n); setFree(null); }}>d{n}</button>)}
+          </div>
+        </div>
+        <div className="roller-group">
+          <span className="roller-label">How many</span>
+          <div className="roller-chips">
+            {[1, 2, 3, 4, 5, 6].map((n) => <button type="button" key={n} className={freeCount === n ? 'on' : ''} aria-pressed={freeCount === n} onClick={() => { setFreeCount(n); setFree(null); }}>{n}</button>)}
+          </div>
+        </div>
+        <div className="roller-damage" aria-live="polite">
+          {free && <DiceRow three={three} dice={free.dice} sides={free.sides} kind="free" rolling={rolling} spin={freeSpin} />}
+        </div>
+        {free && !rolling && <div className="roller-result hope">
+          <div className="roller-total">{free.dice.reduce((a, b) => a + b, 0)}</div>
+          <div className="roller-outcome">{free.dice.length}d{free.sides}</div>
+          {free.dice.length > 1 && <div className="roller-breakdown">{free.dice.join(' + ')}</div>}
+        </div>}
+        <button type="button" className="roller-go" onClick={rollFree} disabled={rolling}>{rolling ? 'Rolling…' : `Roll ${freeCount}d${freeSides}`}</button>
       </> : <>
         <div className="roller-group">
           <span className="roller-label">Weapon</span>
@@ -443,7 +492,7 @@ export default function DiceRoller(props: RollerProps) {
           : 'Add damage like “d8+1 phy” to the weapon on the sheet to roll it here.'}</p>
         <label className="roller-check"><input type="checkbox" checked={critDamage} onChange={(event) => setCritDamage(event.target.checked)} /> Critical success (adds the maximum of the damage dice)</label>
         <div className="roller-damage" aria-live="polite">
-          {damage?.dice.map((value, i) => <div className={'dmg-die' + (rolling ? ' rolling' : '')} key={i + '-' + dmgSpin}><span>{value}</span><small>d{damage.sides}</small></div>)}
+          {damage && <DiceRow three={three} dice={damage.dice} sides={damage.sides} kind="damage" rolling={rolling} spin={dmgSpin} />}
         </div>
         {damage && !rolling && damage.total > 0 && <div className="roller-result hope">
           <div className="roller-total">{damage.total}</div>

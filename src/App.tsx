@@ -580,12 +580,13 @@ function baseFromShown(typed: string, delta: number, signed: boolean) {
   return signed && b > 0 ? '+' + b : String(b);
 }
 
-/** A small green (bonus) or red (penalty) chip with an arrow and the amount added to or taken from the base. */
+/** A green arrow up (bonus) or red arrow down (penalty), centred over a number, with the amount it adds or takes away. */
 function Delta({ value, title, className = '' }: { value: number; title: string; className?: string }) {
   if (!value) return null;
   const up = value > 0;
-  return <span className={`delta-chip ${up ? 'up' : 'down'} ${className}`} title={title}>
-    <svg viewBox="0 0 12 12" aria-hidden="true">{up ? <path d="M6 1.5 11 10H1z" /> : <path d="M6 10.5 1 2h10z" />}</svg>{up ? '+' : '−'}{Math.abs(value)}
+  return <span className={`delta-chip ${up ? 'up' : 'down'} ${className}`} title={title} role="img" aria-label={title}>
+    <svg viewBox="0 0 36 32" aria-hidden="true">{up ? <path d="M18 1 35 16H26V31H10V16H1Z" /> : <path d="M18 31 1 16H10V1H26V16H35Z" />}</svg>
+    <b>{up ? '+' : '−'}{Math.abs(value)}</b>
   </span>;
 }
 
@@ -609,8 +610,7 @@ function StatWidget({ label, value, onChange, kind, delta = 0 }: {
         </>}
       </svg>
       <input aria-label={label} inputMode="numeric" value={shownNumber(value, delta, false)} onChange={(event) => onChange(baseFromShown(event.target.value, delta, false))} />
-      {delta !== 0 && <span className={'stat-total ' + (delta > 0 ? 'up' : 'down')} title={`${label} ${delta > 0 ? '+' : '−'}${Math.abs(delta)} from your active effects (base ${value || 0}, now ${shownNumber(value, delta, false)})`}>
-        <svg viewBox="0 0 12 12" aria-hidden="true">{delta > 0 ? <path d="M6 1.5 11 10H1z" /> : <path d="M6 10.5 1 2h10z" />}</svg>{delta > 0 ? '+' : '−'}{Math.abs(delta)}</span>}
+      <Delta value={delta} className="stat-delta" title={`${label} ${delta > 0 ? '+' : '−'}${Math.abs(delta)} from your active effects (base ${value || 0}, now ${shownNumber(value, delta, false)})`} />
     </div>
     <span className="stat-ribbon">{label}</span>
   </div>;
@@ -920,7 +920,7 @@ export default function App() {
   const hpMarkedCount = markedCount(character.hp);
   useEffect(() => {
     if (!character.beast?.active || hpMax < 1 || hpMarkedCount < hpMax) return;
-    setStore((current) => ({ ...current, characters: current.characters.map((item) => item.id === current.activeId && item.beast ? { ...item, beast: { ...item.beast, active: false, evolve: '', profBonus: 0 } } : item) }));
+    setStore((current) => ({ ...current, characters: current.characters.map((item) => item.id === current.activeId && item.beast ? { ...item, beast: { ...item.beast, active: false, evolve: '', profBonus: 0, variant: '', damageOverride: '', flags: {} } } : item) }));
     setNotice({ text: 'You marked your last Hit Point and dropped out of your Beastform.', tone: 'ok', key: Date.now() });
   }, [hpMarkedCount, hpMax, character.beast?.active]);
   const loadoutCards = character.inventoryCards.filter((card) => card.location === 'inventory' && card.kind === 'domain');
@@ -1716,7 +1716,7 @@ export default function App() {
           ...(hp ? { hp: markFirst(character.hp, character.hpSolid, Math.min(hpMax, count(character.hp) + hp)) } : {}),
         });
       }}
-      onClose={() => { setRollerOpen(false); setRollerAbility(null); setRollerCompanion(false); if (rollerBeast && character.beast?.profBonus) update({ beast: { ...character.beast, profBonus: 0 } }); setRollerBeast(false); }} />}
+      onClose={() => { setRollerOpen(false); setRollerAbility(null); setRollerCompanion(false); if (rollerBeast && (character.beast?.profBonus || character.beast?.damageOverride)) update({ beast: { ...character.beast!, profBonus: 0, damageOverride: '', variant: '' } }); setRollerBeast(false); }} />}
 
     {notice && <div className={'toast ' + notice.tone} role={notice.tone === 'error' ? 'alert' : 'status'} key={notice.key}>
       <span>{notice.text}</span><button type="button" aria-label="Dismiss" onClick={() => setNotice(null)}>×</button>

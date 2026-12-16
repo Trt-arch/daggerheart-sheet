@@ -172,3 +172,6 @@
 .die-3d .die-host, .die-3d .die-canvas { width: 100%; height: 100%; display: block; }
 .die-d6.die-3d, .die-3d.die-advantage, .die-3d.die-disadvantage { width: 76px; height: 76px; margin-top: 8px; }
 .roller-3d svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
+
+.roller-damage { align-items: center; }
+.roller-damage .die-3d { flex: none; }

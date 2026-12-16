@@ -673,11 +673,14 @@ export function extraStress(features: { text: string }[]): number {
 }
 
 /** The numbers a form gives you, including the Legendary / Mythic upgrade applied to a base form. */
-export function beastStats(form: Beastform | undefined, base: Beastform | undefined) {
+export function beastStats(form: Beastform | undefined, base: Beastform | undefined, hybrid?: { features: string[]; advantages: string[] }) {
   if (!form) return null;
   const up = form.upgrade;
   const src = up ? base : form;
   if (!src || src.trait === undefined) return null;
+  const isHybrid = !up && (src.features ?? []).some((f) => f.name === 'Hybrid Features');
+  // a hybrid has only the features you picked from the Tier 1-2 (or 1-3) forms
+  const features: { name: string; text: string }[] = isHybrid ? (hybrid?.features ?? []).map((n) => hybridPool(src.tier).find((f) => f.name === n)).filter((f): f is { name: string; text: string; from: string } => !!f) : src.features ?? [];
   const traitBonus = (src.traitBonus ?? 0) + (up?.trait ?? 0);
   return {
     name: up && base ? `${form.name}: ${base.name}` : form.name,
@@ -685,8 +688,20 @@ export function beastStats(form: Beastform | undefined, base: Beastform | undefi
     evasion: (src.evasion ?? 0) + (up?.evasion ?? 0),
     range: src.range ?? 'Melee', attackTrait: src.attackTrait ?? src.trait,
     damage: stepDamage(src.damage ?? 'd6 phy', up?.dieSteps ?? 0, up?.damage ?? 0),
-    advantages: src.advantages ?? [], features: src.features ?? [],
-    thresholds: thresholdMod(src.features ?? []), extraStress: extraStress(src.features ?? []),
-    actions: (src.features ?? []).map(featureAction).filter((a): a is BeastAction => !!a),
+    advantages: isHybrid ? (hybrid?.advantages ?? []) : src.advantages ?? [], features,
+    thresholds: thresholdMod(features), extraStress: extraStress(src.features ?? []),
+    actions: features.map(featureAction).filter((a): a is BeastAction => !!a), hybrid: isHybrid,
   };
 }
+
+/** What a hybrid form can pick from: the features and advantages of every form up to Tier 2 (Legendary Hybrid) or Tier 3 (Mythic Hybrid). */
+export function hybridPool(hybridTier: number): { name: string; text: string; from: string }[] {
+  const seen = new Set<string>();
+  return BEASTFORMS.filter((f) => !f.upgrade && f.tier <= hybridTier - 1 && !(f.features ?? []).some((x) => x.name === 'Hybrid Features'))
+    .flatMap((f) => (f.features ?? []).map((x) => ({ ...x, from: f.name }))).filter((x) => (seen.has(x.name) ? false : (seen.add(x.name), true)));
+}
+export function hybridAdvantages(hybridTier: number): string[] {
+  return [...new Set(BEASTFORMS.filter((f) => !f.upgrade && f.tier <= hybridTier - 1).flatMap((f) => f.advantages ?? []))].sort();
+}
+/** How many features and advantages a hybrid form lets you pick. */
+export const hybridLimits = (hybridTier: number) => (hybridTier >= 4 ? { features: 3, advantages: 5 } : { features: 2, advantages: 4 });

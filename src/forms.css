@@ -41,16 +41,17 @@
 .comp-up select { margin-left: 22px; justify-self: start; }
 .comp-ident input { height: 34px; padding: 4px 8px; }
 
-/* Buff / debuff chips: green when something is added to the base, red when it is taken away */
-.delta-chip, .stat-total.up, .stat-total.down { display: inline-flex; align-items: center; gap: 3px; border-radius: 999px; font: 800 11px/1.4 Georgia, serif; color: #fff; padding: 1px 7px 1px 5px; box-shadow: 0 2px 6px #0009; white-space: nowrap; }
-.delta-chip svg, .stat-total svg { width: 9px; height: 9px; fill: currentColor; }
-.delta-chip.up, .stat-total.up { background: linear-gradient(180deg, #2f9a4f, #1f6e37); border: 1px solid #7be39b; }
-.delta-chip.down, .stat-total.down { background: linear-gradient(180deg, #c04545, #8d2c2c); border: 1px solid #f09a9a; }
-.stat-total small { font: inherit; font-weight: 700; opacity: .9; }
+/* Buff / debuff arrows: green up for a bonus, red down for a penalty, centred above the number */
+.delta-chip { position: absolute; left: 50%; top: -17px; transform: translateX(-50%); width: 38px; height: 34px; display: grid; place-items: center; pointer-events: auto; z-index: 3; filter: drop-shadow(0 2px 3px #000b); }
+.delta-chip svg { position: absolute; inset: 0; width: 100%; height: 100%; stroke-width: 1.6; stroke-linejoin: round; }
+.delta-chip.up svg { fill: #2f9a4f; stroke: #8df0ac; }
+.delta-chip.down svg { fill: #b83a3a; stroke: #f5a4a4; }
+.delta-chip b { position: relative; font: 800 11px/1 Georgia, serif; color: #fff; text-shadow: 0 1px 2px #000a; }
+.delta-chip.up b { margin-top: 9px; }
+.delta-chip.down b { margin-top: -9px; }
+.stat-art { position: relative; }
 .trait-emblem { position: relative; }
-.trait-delta { position: absolute; right: -6px; top: -4px; pointer-events: auto; }
 .damage-number-box { position: relative; }
-.threshold-delta { position: absolute; right: -10px; top: -10px; }
 .form-transform { display: grid; gap: 6px; }
 .form-evolve { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .form-go.alt { background: linear-gradient(180deg, #1e2a3d, #151d2b); border-color: #5b83c0; color: #b9d2f5; flex: 1; }
@@ -58,8 +59,23 @@
 .form-actions { display: grid; gap: 6px; }
 .form-action { display: grid; gap: 2px; }
 .form-action small { color: #9bd7a8; line-height: 1.35; }
-.trait .trait-emblem .delta-chip { font-size: 12px; line-height: 1.4; }
-.trait .trait-emblem .delta-chip svg { width: 9px; height: 9px; fill: currentColor; stroke: none; filter: none; }
-.damage-number-box .delta-chip svg { fill: currentColor; }
-.stat-art .stat-total { font-size: 12px; }
-.stat-art .stat-total svg { position: static; width: 9px; height: 9px; fill: currentColor; stroke: none; filter: none; }
+.stat-delta { top: -19px; }
+.trait .trait-emblem .delta-chip svg { fill-rule: nonzero; filter: none; }
+.trait .trait-emblem .delta-chip.up svg { fill: #2f9a4f; stroke: #8df0ac; }
+.trait .trait-emblem .delta-chip.down svg { fill: #b83a3a; stroke: #f5a4a4; }
+.damage-number-box .delta-chip { top: -20px; }
+
+/* Beastform flow */
+.form-flow{display:grid;gap:8px}
+.flow-group{display:grid;gap:5px;padding:6px 8px;border:1px solid color-mix(in srgb,currentColor 18%,transparent);border-radius:6px}
+.flow-group h5,.flow-step{margin:0;font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;opacity:.75;display:flex;align-items:center;gap:6px}
+.flow-step i{font-style:normal;display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;background:currentColor;color:#111;font-weight:700;font-size:.68rem}
+.flow-variants{display:grid;gap:2px;font-size:.82rem}
+.flow-variants label{display:flex;gap:6px;align-items:center;cursor:pointer}
+.form-fine{font-size:.74rem;opacity:.75;line-height:1.3;margin:0}
+.form-result{display:block;font-size:.78rem;font-weight:600;color:#2f7a4a}
+.form-go.on{outline:2px solid #2f9a4f}
+.form-undo{font-size:.7rem;background:none;border:0;text-decoration:underline;cursor:pointer;justify-self:start;color:inherit}
+.form-picks{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}
+.form-picks button{font-size:.72rem;padding:2px 7px;border-radius:10px;border:1px solid color-mix(in srgb,currentColor 35%,transparent);background:none;color:inherit;cursor:pointer}
+.form-picks button.on{background:#2f9a4f;color:#fff;border-color:#2f9a4f}

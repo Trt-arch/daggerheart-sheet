@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import './styles.css';
 import './characterMenu.css';
 import LevelUpDrawer from './LevelUpDrawer';
@@ -486,11 +486,22 @@ function AutoField({ label, value, onChange, minChars = 10 }: { label: string; v
     </span></label>;
 }
 
+/** A text box that grows to show everything typed in it. */
 function Notes({ label, value, onChange, rows = 3 }: {
   label: string; value: string; onChange: (value: string) => void; rows?: number;
 }) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  const fit = () => { const el = ref.current; if (!el) return; el.style.height = 'auto'; el.style.height = `${el.scrollHeight + 2}px`; };
+  // refit when the text changes and when the box changes width (the layout reflows the lines)
+  useLayoutEffect(fit, [value]);
+  useEffect(() => {
+    const el = ref.current; if (!el || typeof ResizeObserver === 'undefined') return;
+    let width = el.clientWidth;
+    const observer = new ResizeObserver(() => { if (el.clientWidth !== width) { width = el.clientWidth; fit(); } });
+    observer.observe(el); return () => observer.disconnect();
+  }, []);
   return <label className="field notes"><span>{label}</span>
-    <textarea rows={rows} value={value} onChange={(event) => onChange(event.target.value)} /></label>;
+    <textarea ref={ref} className="auto-height" rows={rows} value={value} onChange={(event) => onChange(event.target.value)} /></label>;
 }
 
 /** Progress style marking: marking a box fills every box before it; clicking the last marked box removes just that one. */

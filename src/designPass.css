@@ -185,3 +185,6 @@ html[data-theme="light"] .inventory-scrim { background: rgba(0, 0, 0, .35); }
 /* Traits now have the whole panel: bigger banners */
 .character-overview .trait .trait-emblem { width: min(100%, clamp(70px, 7.4vw, 112px)); height: clamp(66px, 7vw, 106px); }
 .character-overview .trait .trait-emblem input { font-size: clamp(18px, 1.9vw, 28px); }
+
+/* Feature boxes grow with their text */
+.field.notes textarea.auto-height { overflow: hidden; resize: none; }

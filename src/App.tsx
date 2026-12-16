@@ -7,6 +7,9 @@ import PinnedDeck from './PinnedDeck';
 import DiceRoller from './DiceRoller';
 import RestPanel from './RestPanel';
 import Effects, { clearEffectsOnRest, effectTotals, type Effect } from './Effects';
+import TokenBar from './TokenBar';
+import { restTokens, tokenRule, resolveToken, type TokenCtx } from './tokens';
+import Forms, { beastEffect, companionStats, normalizeBeast, normalizeCompanion, type Beast, type Companion } from './Forms';
 import BackupPanel from './BackupPanel';
 import { canWrite, getHandle, grant, listSnapshots, saveSnapshot, writeFile, type FileHandle } from './backup';
 import { abilitiesOf, analyse, clearUsed, type Ability, type AbilityLimit, type AbilityRequest } from './abilities';
@@ -72,6 +75,8 @@ type InventoryCard = {
   equippedSlot?: 'primary' | 'secondary';
   /** Names of once-per-rest abilities on this card that have been used since the last rest. */
   usedAbilities?: string[];
+  /** Tokens placed on the card (for cards whose text uses tokens). */
+  tokens?: number;
 };
 type Character = {
   id: string; name: string; pronouns: string; heritage: string; classSubclass: string; level: string; evasion: string; armorValue: string;
@@ -86,6 +91,7 @@ type Character = {
   /** Order of the pinned cards on the sheet (card ids), and whether they are grouped by type. */
   pinnedOrder: string[]; pinnedGrouped: boolean; inventoryGrouped?: boolean; /** Character portrait (square WebP data URL). */ portrait?: string;
   /** Conditions and temporary effects (Hidden, a Shield spell, …) that may change Evasion and Armor. */ effects?: Effect[];
+  /** A Druid's Beastform and a Ranger's companion; absent when the character has none. */ beast?: Beast | null; companion?: Companion | null;
 };
 type Store = { version: 1; activeId: string; characters: Character[] };
 
@@ -431,6 +437,7 @@ function parseStore(raw: string | null): Store {
       pinnedGrouped: item.pinnedGrouped === true,
       inventoryGrouped: item.inventoryGrouped === true,
       effects: Array.isArray(item.effects) ? item.effects.filter((e): e is Effect => !!e && typeof e.id === 'string' && typeof e.label === 'string').map((e) => ({ ...e, evasion: Number(e.evasion) || 0, armor: Number(e.armor) || 0, until: (e.until === 'short' || e.until === 'long' ? e.until : 'manual') as Effect['until'] })) : [],
+      beast: normalizeBeast(item.beast), companion: normalizeCompanion(item.companion),
       portrait: typeof item.portrait === 'string' && item.portrait.startsWith('data:image/') ? item.portrait : undefined,
       gold: {
         ...item.gold,
@@ -654,7 +661,9 @@ function EquippedCard({ card, empty, onOpen, onUnequip, kind, onAttack }: { card
 /** Classes for a card in the inventory or pinned deck; domain cards also get their domain, which picks their icon and colour. */
 function cardClassName(card: InventoryCard) {
   const domain = card.kind === 'domain' ? (card.catalogMeta?.domain ?? '').toLowerCase().replace(/[^a-z]/g, '') : '';
-  return 'inventory-card inventory-card-' + card.kind + (card.catalogId ? ' inventory-card-catalog' : '') + (domain ? ' domain-' + domain : '');
+  const klass = card.kind === 'class' ? card.name : card.kind === 'subclass' ? (card.catalogMeta?.className ?? '') : '';
+  const slug = klass.toLowerCase().replace(/[^a-z]/g, '');
+  return 'inventory-card inventory-card-' + card.kind + (card.catalogId ? ' inventory-card-catalog' : '') + (domain ? ' domain-' + domain : '') + (slug ? ' class-' + slug : '');
 }
 
 function cardTypeLabelFor(card: InventoryCard): string {
@@ -706,7 +715,7 @@ function FeatureBlock({ card, feature, onAbility, onToggleUsed }: { card: Invent
   </div>;
 }
 
-function CardFace({ card, part = 'all', onAbility, onToggleUsed }: { card: InventoryCard; part?: 'all' | 'summary' | 'rest' } & AbilityHandlers) {
+function CardFace({ card, part = 'all', onAbility, onToggleUsed, tokens }: { card: InventoryCard; part?: 'all' | 'summary' | 'rest'; tokens?: { ctx: TokenCtx; onChange: (id: string, n: number) => void } } & AbilityHandlers) {
   const cardTypeLabel = cardTypeLabelFor(card);
   const showTop = part !== 'rest';
   const showMore = part !== 'summary';
@@ -729,6 +738,7 @@ function CardFace({ card, part = 'all', onAbility, onToggleUsed }: { card: Inven
         {card.subtitle && <div className="base-card-meta">{card.subtitle}</div>}
       </>
     ))}
+    {showTop && tokens && (card.location ?? 'inventory') === 'inventory' && (() => { const rule = tokenRule(card); return rule ? <TokenBar cardId={card.id} count={card.tokens ?? 0} rule={rule} ctx={tokens.ctx} onChange={tokens.onChange} /> : null; })()}
     {showTop && part === 'summary' && card.kind !== 'domain' && !!card.catalogDetails?.length && (card.kind === 'weapon' || card.kind === 'armor'
       ? <div className="base-card-meta base-card-compact">{card.catalogDetails.map((d) => d.value).filter(Boolean).join(' · ')}</div>
       : card.catalogDetails.map((detail, index) => <div className="base-card-detail" key={detail.label + '-' + index}><strong>{detail.label}:</strong> {detail.value}</div>))}
@@ -786,7 +796,9 @@ export default function App() {
   const snoozeBackup = () => { const until = Date.now() + 3 * 86400000; setBackupSnooze(until); try { localStorage.setItem('daggerheart-sheet:backupSnooze', String(until)); } catch { /* ignore */ } };
   const [firstUse] = useState<number>(() => { try { const k = 'daggerheart-sheet:firstUse'; const v = Number(localStorage.getItem(k)); if (v) return v; localStorage.setItem(k, String(Date.now())); return Date.now(); } catch { return Date.now(); } });
   const backupDue = Date.now() - Math.max(lastExport, firstUse) > 7 * 86400000 && Date.now() > backupSnooze;
-  const [rollerAttack, setRollerAttack] = useState<{ slot: 0 | 1; trait: Trait | ''; key: number } | null>(null);
+  const [rollerAttack, setRollerAttack] = useState<{ slot: 0 | 1 | 2 | 3; trait: Trait | ''; key: number } | null>(null);
+  /** True while the roller is rolling for the Ranger's companion (it then offers the companion's Experiences). */
+  const [rollerCompanion, setRollerCompanion] = useState(false);
   const [rollerTrait, setRollerTrait] = useState<{ trait: Trait; key: number; roll?: boolean } | null>(null);
   const [rollerAbility, setRollerAbility] = useState<AbilityRequest | null>(null);
   const openAbility = (card: InventoryCard, ability: Ability) => {
@@ -864,7 +876,8 @@ export default function App() {
   }, []);
   const character = useMemo(() => store.characters.find((item) => item.id === store.activeId) ?? store.characters[0], [store]);
   /** One armor mark per point of armor score, at most 12. */
-  const effectBonus = effectTotals(character.effects);
+  const beastFx = beastEffect(character.beast);
+  const effectBonus = (() => { const t = effectTotals(character.effects); return { evasion: t.evasion + (beastFx?.evasion ?? 0), armor: t.armor }; })();
   const armorSlots = Math.max(0, Math.min(12, (Math.floor(Number(character.armorValue.trim().replace(/^\+/, ''))) || 0) + effectBonus.armor));
   const loadoutCards = character.inventoryCards.filter((card) => card.location === 'inventory' && card.kind === 'domain');
   const loadoutCount = loadoutCards.length;
@@ -1088,11 +1101,32 @@ export default function App() {
   const update = (patch: Partial<Character>) => setStore((current) => ({
     ...current, characters: current.characters.map((item) => item.id === current.activeId ? { ...item, ...patch } : item),
   }));
+  /** Traits as the roller sees them: an active Beastform adds its trait bonus (and the Druid's Evolution +1). */
+  const rollTraits = beastFx ? (Object.fromEntries(TRAITS.map((t) => {
+    const add = beastFx.traits[t] ?? 0;
+    const base = Number(character.traits[t].trim().replace(/^\+/, '') || 0) || 0;
+    return [t, add ? (base + add >= 0 ? '+' : '') + (base + add) : character.traits[t]];
+  })) as Record<Trait, string>) : character.traits;
   const startAttack = (slot: 'primary' | 'secondary') => {
     const weapon = slot === 'primary' ? character.primaryWeapon : character.secondaryWeapon;
     const trait = TRAITS.find((t) => weapon.traitRange.toLowerCase().includes(t.toLowerCase())) ?? '';
     setRestOpen(false); setInventoryOpen(false); setJournalOpen(false); setRollerAbility(null); setRollerTrait(null);
+    setRollerCompanion(false);
     setRollerAttack({ slot: slot === 'primary' ? 0 : 1, trait, key: Date.now() }); setRollerOpen(true);
+  };
+  const openAttack = (slot: 2 | 3, trait: Trait | '', companion: boolean) => {
+    setRestOpen(false); setInventoryOpen(false); setJournalOpen(false); setRollerAbility(null); setRollerTrait(null);
+    setRollerCompanion(companion);
+    setRollerAttack({ slot, trait, key: Date.now() }); setRollerOpen(true);
+  };
+  const startBeastAttack = () => { if (beastFx) openAttack(2, beastFx.attackTrait, false); };
+  /** Commanding the companion is a Spellcast Roll; a hit rolls the companion's damage with your Proficiency. */
+  const startCommand = () => openAttack(3, character.spellcastTrait, true);
+  const updateCompanion = (next: Companion | null) => {
+    const had = !!character.companion?.upgrades.light, has = !!next?.upgrades.light;
+    // "Light in the Dark" is an additional Hope slot for the character.
+    const hope = had === has ? {} : { hope: has ? [...character.hope, false] : character.hope.slice(0, -1) };
+    update({ companion: next, ...hope });
   };
   const updateTrait = (trait: Trait, value: string) => update({ traits: { ...character.traits, [trait]: value } });
   const toggleTraitMark = (trait: Trait) => {
@@ -1215,6 +1249,26 @@ export default function App() {
     armor: armorFromCard(card),
   });
   const unequipCard = (card: InventoryCard) => updateInventoryCard(card.id, { equipped: false, equippedSlot: undefined });
+  const tokenCtx: TokenCtx = {
+    traits: character.traits, spellcast: character.spellcastTrait, level: Number(character.level) || 1,
+    sageCount: character.inventoryCards.filter((c) => c.kind === 'domain' && c.location !== 'trash' && (c.catalogMeta?.domain ?? '').toLowerCase() === 'sage').length,
+  };
+  const setCardTokens = (id: string, tokens: number) => setStore((current) => ({
+    ...current, characters: current.characters.map((item) => item.id === current.activeId ? { ...item, inventoryCards: item.inventoryCards.map((c) => c.id === id ? { ...c, tokens } : c) } : item),
+  }));
+  /** A successful use of an ability that says "place a number of tokens ..." puts them on its card. */
+  const placeTokensOnUse = (request: AbilityRequest) => {
+    const card = character.inventoryCards.find((c) => c.id === request.cardId);
+    if (!card) return;
+    const rule = tokenRule({ kind: 'domain', description: request.raw });
+    const n = rule?.placeOnUse ? resolveToken(rule.place, tokenCtx) : null;
+    if (!rule || !n) return;
+    const cardRule = tokenRule(card);
+    const cap = cardRule?.max ? resolveToken(cardRule.max, tokenCtx) : null;
+    const next = (card.tokens ?? 0) + n;
+    setCardTokens(card.id, cap ? Math.min(cap, next) : next);
+    tell(`${n} token${n === 1 ? '' : 's'} placed on ${card.name}.`);
+  };
   const setAbilityUsed = (card: InventoryCard, name: string, used: boolean) => update({
     inventoryCards: character.inventoryCards.map((other) => other.id !== card.id ? other : {
       ...other, usedAbilities: used ? [...new Set([...(other.usedAbilities ?? []), name])] : (other.usedAbilities ?? []).filter((entry) => entry !== name),
@@ -1469,6 +1523,9 @@ export default function App() {
         </section>
       </div>
 
+      <Forms beast={character.beast} companion={character.companion} level={Number(character.level) || 1} spellcastTrait={character.spellcastTrait}
+        onBeast={(beast) => update({ beast })} onCompanion={updateCompanion} onBeastAttack={startBeastAttack} onCommand={startCommand} />
+
       <div className="columns">
         <div className={`column ${tab === 'gear' ? 'mobile-hide' : ''}`}>
           <div className="vitals-anchor" ref={vitalsAnchorRef}>
@@ -1542,7 +1599,7 @@ export default function App() {
                   onUnpin={(card) => updateInventoryCard(card.id, { pinned: false })}
                   typeLabel={cardTypeLabelFor}
                   className={(card) => cardClassName(card)}
-                  renderCard={(card, part) => <CardFace card={card} part={part} onAbility={openAbility} onToggleUsed={setAbilityUsed} />} />
+                  renderCard={(card, part) => <CardFace card={card} part={part} onAbility={openAbility} onToggleUsed={setAbilityUsed} tokens={{ ctx: tokenCtx, onChange: setCardTokens }} />} />
               )}
             </Section>
           <Section title="Active weapons">
@@ -1569,12 +1626,15 @@ export default function App() {
     </div>
 
     {rollerOpen && <DiceRoller requestedTrait={rollerTrait} onRequestHandled={() => setRollerTrait(null)} attackRequest={rollerAttack} onAttackHandled={() => setRollerAttack(null)}
-      traits={character.traits} experiences={character.experiences}
+      traits={rollTraits}
+      experiences={rollerCompanion && character.companion ? character.companion.exps.map((exp, i) => ({ name: exp.name, modifier: '+' + companionStats(character.companion!).expBonus(i) })) : character.experiences}
       proficiency={character.proficiency.filter(Boolean).length}
       hopeCount={character.hope.filter(Boolean).length}
       weapons={[
         { label: 'Primary', name: character.primaryWeapon.name, damage: character.primaryWeapon.damage },
         { label: 'Secondary', name: character.secondaryWeapon.name, damage: character.secondaryWeapon.damage },
+        { label: 'Beastform', name: beastFx?.name ?? '', damage: beastFx?.damage ?? '', hidden: !beastFx },
+        { label: 'Companion', name: character.companion?.name || 'Companion', damage: character.companion ? `d${companionStats(character.companion).die} ${character.companion.damageType}` : '', hidden: !character.companion },
       ]}
       spellcastTrait={character.spellcastTrait}
       resources={{
@@ -1583,6 +1643,7 @@ export default function App() {
         hpFree: character.hpSlots - character.hp.slice(0, character.hpSlots).filter(Boolean).length,
       }}
       ability={rollerAbility} onClearAbility={() => setRollerAbility(null)}
+      onPlace={placeTokensOnUse}
       onUsed={(request) => { const card = character.inventoryCards.find((other) => other.id === request.cardId); if (card) setAbilityUsed(card, request.name, true); }}
       onApply={({ hope, stress, hp }) => {
         const count = (values: boolean[]) => values.filter(Boolean).length;
@@ -1593,7 +1654,7 @@ export default function App() {
           ...(hp ? { hp: fill(character.hp, count(character.hp) + hp, character.hpSlots) } : {}),
         });
       }}
-      onClose={() => { setRollerOpen(false); setRollerAbility(null); }} />}
+      onClose={() => { setRollerOpen(false); setRollerAbility(null); setRollerCompanion(false); }} />}
 
     {notice && <div className={'toast ' + notice.tone} role={notice.tone === 'error' ? 'alert' : 'status'} key={notice.key}>
       <span>{notice.text}</span><button type="button" aria-label="Dismiss" onClick={() => setNotice(null)}>×</button>
@@ -1614,8 +1675,10 @@ export default function App() {
           ...(change.stress ? { stress: fill(character.stress, count(character.stress) + change.stress) } : {}),
           ...(change.armor ? { armorMarks: fill(character.armorMarks, count(character.armorMarks.slice(0, armorSlots)) + change.armor, armorSlots) } : {}),
           ...(change.hope ? { hope: fill(character.hope, count(character.hope) + change.hope) } : {}),
-          inventoryCards: clearUsed(character.inventoryCards, kind === 'short' ? 'short' : 'long'),
+          inventoryCards: restTokens(clearUsed(character.inventoryCards, kind === 'short' ? 'short' : 'long'), kind, tokenCtx),
           effects: clearEffectsOnRest(character.effects, kind),
+          // A companion that dropped out of the scene is back after a long rest with 1 Stress cleared.
+          ...(kind !== 'short' && character.companion && character.companion.stressMarked >= companionStats(character.companion).slots ? { companion: { ...character.companion, stressMarked: companionStats(character.companion).slots - 1 } } : {}),
         });
       }}
       onClose={() => setRestOpen(false)} />}
@@ -2008,7 +2071,7 @@ export default function App() {
                     </>
                   );
                 }}
-                renderCard={(card, part) => <CardFace card={card} part={part} onAbility={openAbility} onToggleUsed={setAbilityUsed} />} />
+                renderCard={(card, part) => <CardFace card={card} part={part} onAbility={openAbility} onToggleUsed={setAbilityUsed} tokens={{ ctx: tokenCtx, onChange: setCardTokens }} />} />
             )}
           </div>
         )}

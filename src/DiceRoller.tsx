@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState, type ReactNode } from 'react';
 import './diceRoller.css';
 import { MATERIALS, getMaterial, playRoll, setMaterial, setSoundEnabled, soundEnabled } from './diceSound';
 import type { AbilityRequest } from './abilities';
@@ -12,7 +12,7 @@ export type RollerProps = {
   /** Called once the request has been carried out, so it is not replayed when the roller is reopened. */
   onRequestHandled?: () => void;
   /** Asks for an attack with an equipped weapon: duality roll with its trait, then Hit (roll damage) or Miss (close). */
-  attackRequest?: { slot: 0 | 1; trait: Trait | ''; key: number } | null;
+  attackRequest?: { slot: 0 | 1 | 2 | 3; trait: Trait | ''; key: number } | null;
   onAttackHandled?: () => void;
   traits: Record<Trait, string>;
   experiences: { name: string; modifier: string }[];
@@ -24,7 +24,10 @@ export type RollerProps = {
   ability: AbilityRequest | null;
   onClearAbility: () => void;
   onUsed: (request: AbilityRequest) => void;
-  weapons: { label: string; name: string; damage: string }[];
+  /** Called when an ability is used successfully, so tokens it places can be put on its card. */
+  onPlace?: (request: AbilityRequest) => void;
+  /** Primary, Secondary, then Beastform and Companion (`hidden` when the character has none). */
+  weapons: { label: string; name: string; damage: string; hidden?: boolean }[];
   onApply: (change: { hope: number; stress: number; hp: number }) => void;
   onClose: () => void;
 };
@@ -34,6 +37,16 @@ type Duality = {
   id: number; hope: number; fear: number; extra: number | null; mods: { label: string; value: number }[];
   total: number; crit: boolean; outcome: 'hope' | 'fear' | 'crit'; hopeGain: number; hopeSpent: number; stressChange: number; title: string; difficulty?: number; success?: boolean;
 };
+
+const Die3D = lazy(() => import('./Die3D'));
+const DICE3D_KEY = 'daggerheart-sheet:dice-3d';
+const dice3dOn = () => { try { return localStorage.getItem(DICE3D_KEY) !== 'off'; } catch { return true; } };
+
+/** A 3D die (three.js, loaded on first use) or, when 3D is off or unavailable, the flat one passed as `flat`. */
+function DieView({ three, sides, kind, value, rolling, crit, flat }: { three: boolean; sides: 12 | 6; kind: 'hope' | 'fear' | 'advantage' | 'disadvantage'; value: number; rolling: boolean; crit?: boolean; flat: ReactNode }) {
+  if (!three) return <>{flat}</>;
+  return <Suspense fallback={flat}><Die3D sides={sides} kind={kind} value={value} rolling={rolling} crit={crit} fallback={flat} /></Suspense>;
+}
 
 const roll = (sides: number) => 1 + Math.floor(Math.random() * sides);
 const num = (value: string) => { const n = parseInt(String(value).replace(/[^\d+-]/g, ''), 10); return Number.isFinite(n) ? n : 0; };
@@ -88,6 +101,7 @@ export default function DiceRoller(props: RollerProps) {
   const latest = useRef(props);
   latest.current = props;
   const [sound, setSound] = useState(soundEnabled);
+  const [three, setThree] = useState(dice3dOn);
   const [material, setMaterialState] = useState(getMaterial);
   const [costOn, setCostOn] = useState<boolean[]>([]);
   const [usedNote, setUsedNote] = useState('');
@@ -123,7 +137,7 @@ export default function DiceRoller(props: RollerProps) {
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  const [attack, setAttack] = useState<{ slot: 0 | 1 } | null>(null);
+  const [attack, setAttack] = useState<{ slot: 0 | 1 | 2 | 3 } | null>(null);
   const attackKey = props.attackRequest?.key;
   useEffect(() => {
     const request = latest.current.attackRequest;
@@ -205,6 +219,7 @@ export default function DiceRoller(props: RollerProps) {
     animate('duality', () => setShown({ hope: roll(12), fear: roll(12), extra: roll(6) }), () => {
       setShown({ hope, fear, extra: extra ?? 0 });
       setResult(next);
+      if (ability && next.success !== false) latest.current.onPlace?.(ability);
       const owed = (kind: 'hope' | 'stress' | 'hp') => (ability?.costs ?? []).reduce((sum, cost, i) => sum + (costOn[i] && cost.onSuccess && cost.kind === kind ? cost.n : 0), 0);
       const due = { hope: owed('hope'), stress: owed('stress'), hp: owed('hp') };
       const net = next.hopeGain - next.hopeSpent;
@@ -257,6 +272,7 @@ export default function DiceRoller(props: RollerProps) {
     if (need('hope') || need('stress') || need('hp')) props.onApply({ hope: -need('hope'), stress: need('stress'), hp: need('hp') });
     const paid = [need('hope') ? `${need('hope')} Hope` : '', need('stress') ? `${need('stress')} Stress` : '', need('hp') ? `${need('hp')} Hit Point` : ''].filter(Boolean).join(', ');
     if (ability.limit) props.onUsed(ability);
+    props.onPlace?.(ability);
     setUsedNote(paid ? `Paid ${paid}.` : 'Used.');
     setHistory((h) => [`${ability.name}: used${paid ? ' (' + paid + ')' : ''}`, ...h].slice(0, 3));
   };
@@ -300,6 +316,10 @@ export default function DiceRoller(props: RollerProps) {
             onChange={(event) => { setMaterialState(event.target.value); setMaterial(event.target.value); playRoll(900, 1); }}>
             {Object.entries(MATERIALS).map(([key, value]) => <option key={key} value={key}>{value.label}</option>)}
           </select>}
+          <button type="button" className={'roller-sound roller-3d' + (three ? ' on' : '')} aria-pressed={three} aria-label={three ? 'Use flat dice' : 'Use 3D dice'} title={three ? '3D dice on' : '3D dice off'}
+            onClick={() => { const next = !three; setThree(next); try { localStorage.setItem(DICE3D_KEY, next ? 'on' : 'off'); } catch { /* ignore */ } }}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 20.2 7.4v9.2L12 21.2 3.8 16.6V7.4zM12 12l8.2-4.6M12 12 3.8 7.4M12 12v9.2" /></svg>
+          </button>
           <button type="button" className={'roller-sound' + (sound ? ' on' : '')} aria-pressed={sound} aria-label={sound ? 'Mute dice sounds' : 'Turn dice sounds on'} title={sound ? 'Sound on' : 'Sound off'}
             onClick={() => { const next = !sound; setSound(next); setSoundEnabled(next); }}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />{!sound && <path d="M3 3l18 18" />}</svg>
@@ -340,9 +360,9 @@ export default function DiceRoller(props: RollerProps) {
             : <p className="roller-note">Pick your Spellcast trait: click the ★ next to a trait name on the sheet.</p>)}
         </div>}
         {!noRoll && <div className="roller-stage" aria-live="polite">
-          <div className="die-wrap"><D12 kind="hope" value={dualityRolling ? shown.hope : result?.hope ?? 0} rolling={dualityRolling} crit={!!result?.crit} spin={spin} /><span className="die-label hope">Hope</span></div>
-          <div className="die-wrap"><D12 kind="fear" value={dualityRolling ? shown.fear : result?.fear ?? 0} rolling={dualityRolling} crit={!!result?.crit} spin={spin} /><span className="die-label fear">Fear</span></div>
-          {mode !== 'normal' && <div className="die-wrap"><D6 mode={mode} value={dualityRolling ? shown.extra : result?.extra ?? 0} rolling={dualityRolling} spin={spin} /><span className={'die-label ' + mode}>{mode === 'advantage' ? 'Advantage' : 'Disadvantage'}</span></div>}
+          <div className="die-wrap"><DieView three={three} sides={12} kind="hope" value={dualityRolling ? shown.hope : result?.hope ?? 0} rolling={dualityRolling} crit={!!result?.crit} flat={<D12 kind="hope" value={dualityRolling ? shown.hope : result?.hope ?? 0} rolling={dualityRolling} crit={!!result?.crit} spin={spin} />} /><span className="die-label hope">Hope</span></div>
+          <div className="die-wrap"><DieView three={three} sides={12} kind="fear" value={dualityRolling ? shown.fear : result?.fear ?? 0} rolling={dualityRolling} crit={!!result?.crit} flat={<D12 kind="fear" value={dualityRolling ? shown.fear : result?.fear ?? 0} rolling={dualityRolling} crit={!!result?.crit} spin={spin} />} /><span className="die-label fear">Fear</span></div>
+          {mode !== 'normal' && <div className="die-wrap"><DieView three={three} sides={6} kind={mode} value={dualityRolling ? shown.extra : result?.extra ?? 0} rolling={dualityRolling} flat={<D6 mode={mode} value={dualityRolling ? shown.extra : result?.extra ?? 0} rolling={dualityRolling} spin={spin} />} /><span className={'die-label ' + mode}>{mode === 'advantage' ? 'Advantage' : 'Disadvantage'}</span></div>}
         </div>}
         {noRoll ? null : result && !dualityRolling ? <div className={`roller-result ${result.outcome}`}>
           <div className="roller-total">{result.total}</div>
@@ -414,7 +434,7 @@ export default function DiceRoller(props: RollerProps) {
         <div className="roller-group">
           <span className="roller-label">Weapon</span>
           <div className="roller-chips">
-            {weapons.map((w, i) => <button type="button" key={w.label} className={weaponIndex === i ? 'on' : ''} onClick={() => { setWeaponIndex(i); setDamage(null); }}>
+            {weapons.map((w, i) => w.hidden ? null : <button type="button" key={w.label} className={weaponIndex === i ? 'on' : ''} onClick={() => { setWeaponIndex(i); setDamage(null); }}>
               {w.label}: {w.name || 'unnamed'} <b>{w.damage || '—'}</b></button>)}
           </div>
         </div>

@@ -166,3 +166,9 @@
 .die-label.disadvantage { color: #e59a9a; }
 .roller-stage { gap: 14px; }
 @media (prefers-reduced-motion: reduce) { .die-d6.rolling { animation: none; } }
+
+/* 3D dice (three.js canvas) */
+.die-3d { width: 96px; height: 96px; }
+.die-3d .die-host, .die-3d .die-canvas { width: 100%; height: 100%; display: block; }
+.die-d6.die-3d, .die-3d.die-advantage, .die-3d.die-disadvantage { width: 76px; height: 76px; margin-top: 8px; }
+.roller-3d svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }

@@ -1,0 +1,14 @@
+.card-tokens { display: grid; gap: 5px; margin: 6px 0 2px; padding: 6px 8px; border-radius: 8px; background: color-mix(in srgb, var(--tint, #8d96a4) 9%, #11151b); border: 1px solid color-mix(in srgb, var(--tint, #8d96a4) 35%, #2b333e); font-size: 11px; cursor: default; }
+.card-tokens .tok-line { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+.card-tokens .tok-pips { display: inline-flex; gap: 3px; flex-wrap: wrap; }
+.card-tokens .tok-pips i { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--tint, #8d96a4); display: block; }
+.card-tokens .tok-pips i.on { background: var(--tint, #8d96a4); }
+.card-tokens .tok-count { margin-right: auto; font-size: 12px; color: #e6e9ee; }
+.card-tokens button { min-width: 22px; height: 22px; padding: 0 7px; border-radius: 6px; border: 1px solid #4a5563; background: #1b212a; color: #cfd6e0; font: 700 11px/1 inherit; cursor: pointer; }
+.card-tokens button:hover:not(:disabled) { border-color: var(--tint, #8d96a4); color: #fff; }
+.card-tokens button:disabled { opacity: .4; cursor: default; }
+.card-tokens .tok-place, .card-tokens .tok-go { border-color: color-mix(in srgb, var(--tint, #e2c78f) 70%, #4a5563); color: color-mix(in srgb, var(--tint, #e2c78f) 60%, #fff); }
+.card-tokens .tok-ask { display: flex; gap: 5px; }
+.card-tokens .tok-ask input { flex: 1; min-width: 0; height: 22px; padding: 0 6px; border-radius: 6px; border: 1px solid #4a5563; background: #0f1319; color: inherit; font: inherit; }
+.card-tokens .tok-readout { margin: 0; font-weight: 800; color: #f2e2b3; }
+.card-tokens .tok-hint { margin: 0; color: #8d96a4; font-size: 10px; }

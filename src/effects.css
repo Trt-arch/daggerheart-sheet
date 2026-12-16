@@ -170,3 +170,26 @@ html:has(.inventory-scrim, .backup-scrim) { overflow: hidden; }
 .card-art-reset { justify-self: start; }
 @media (max-width: 760px) { .card-art-adjust { grid-template-columns: 1fr; } }
 .card-art-sliders input[type=range] { accent-color: var(--ac2, #e2c78f); }
+
+/* Class, subclass and ability symbols (original line icons) */
+.inventory-card-ability { --kind-icon: url('./assets/class-ability.svg'); }
+.inventory-card-class, .inventory-card-subclass { --kind-icon: url('./assets/class-generic.svg'); }
+.inventory-card.class-bard { --kind-icon: url('./assets/class-bard.svg'); }
+.inventory-card.class-druid { --kind-icon: url('./assets/class-druid.svg'); }
+.inventory-card.class-guardian { --kind-icon: url('./assets/class-guardian.svg'); }
+.inventory-card.class-ranger { --kind-icon: url('./assets/class-ranger.svg'); }
+.inventory-card.class-rogue { --kind-icon: url('./assets/class-rogue.svg'); }
+.inventory-card.class-seraph { --kind-icon: url('./assets/class-seraph.svg'); }
+.inventory-card.class-sorcerer { --kind-icon: url('./assets/class-sorcerer.svg'); }
+.inventory-card.class-warlock { --kind-icon: url('./assets/class-warlock.svg'); }
+.inventory-card.class-warrior { --kind-icon: url('./assets/class-warrior.svg'); }
+.inventory-card.class-wizard { --kind-icon: url('./assets/class-wizard.svg'); }
+.inventory-card.class-assassin { --kind-icon: url('./assets/class-assassin.svg'); }
+.inventory-card.class-brawler { --kind-icon: url('./assets/class-brawler.svg'); }
+.inventory-card.class-witch { --kind-icon: url('./assets/class-witch.svg'); }
+
+.inventory-card-ability::after, .inventory-card-class::after, .inventory-card-subclass::after {
+  content: ''; position: absolute; right: 8px; bottom: 8px; width: 62px; height: 62px; background: var(--tint); opacity: .42; pointer-events: none;
+  -webkit-mask: var(--kind-icon) center / contain no-repeat; mask: var(--kind-icon) center / contain no-repeat;
+}
+.inventory-card-class .inventory-card-type, .inventory-card-subclass .inventory-card-type, .inventory-card-ability .inventory-card-type { color: color-mix(in srgb, var(--tint) 75%, #fff); }

@@ -171,6 +171,33 @@ function armorFromCard(card: InventoryCard): Character['armor'] {
   return { name: card.name, thresholds: detailOf(card, 'Base thresholds'), score: detailOf(card, 'Base score'), feature: featureText(card) };
 }
 
+const withoutDetail = (details: BaseCardDetail[] | undefined, ...labels: string[]) =>
+  (details ?? []).filter((d) => !labels.some((l) => l.toLowerCase() === d.label.toLowerCase()));
+const setDetail = (details: BaseCardDetail[] | undefined, label: string, value: string) => {
+  const list = details ?? [];
+  return list.some((d) => d.label.toLowerCase() === label.toLowerCase())
+    ? list.map((d) => d.label.toLowerCase() === label.toLowerCase() ? { ...d, value } : d)
+    : [...list, { label, value }];
+};
+/** What an edit made in the sheet's weapon boxes changes on the equipped card, so the card keeps the player's changes. */
+function cardPatchFromWeapon(card: InventoryCard, before: Weapon, after: Weapon): Partial<InventoryCard> {
+  const patch: Partial<InventoryCard> = {};
+  if (before.name !== after.name) patch.name = after.name;
+  if (before.traitRange !== after.traitRange) { patch.traitRange = after.traitRange; patch.catalogDetails = withoutDetail(patch.catalogDetails ?? card.catalogDetails, 'Trait', 'Range'); }
+  if (before.damage !== after.damage) { patch.damage = after.damage; patch.catalogDetails = withoutDetail(patch.catalogDetails ?? card.catalogDetails, 'Damage'); }
+  if (before.feature !== after.feature) { patch.feature = after.feature; patch.catalogFeatures = []; patch.description = ''; }
+  return patch;
+}
+function cardPatchFromArmor(card: InventoryCard, before: Character['armor'], after: Character['armor']): Partial<InventoryCard> {
+  const patch: Partial<InventoryCard> = {};
+  if (before.name !== after.name) patch.name = after.name;
+  if (before.thresholds !== after.thresholds) patch.catalogDetails = setDetail(patch.catalogDetails ?? card.catalogDetails, 'Base thresholds', after.thresholds);
+  if (before.score !== after.score) patch.catalogDetails = setDetail(patch.catalogDetails ?? card.catalogDetails, 'Base score', after.score);
+  if (before.feature !== after.feature) { patch.feature = after.feature; patch.catalogFeatures = []; patch.description = ''; }
+  return patch;
+}
+const TEXT_KEYS: (keyof InventoryCard)[] = ['name', 'traitRange', 'damage', 'feature', 'description', 'catalogFeatures', 'catalogDetails'];
+
 const PACKS_KEY = 'daggerheart-sheet:packs';
 const PACK_CATEGORIES: ReadonlySet<string> = new Set(['domain', 'class', 'subclass', 'ancestry', 'community', 'transformation', 'weapon', 'armor', 'item', 'consumable']);
 const text = (value: unknown, max = 6000) => typeof value === 'string' ? value.slice(0, max) : undefined;
@@ -595,6 +622,15 @@ function WeaponEditor({ title, weapon, onChange, showFlags = false }: {
       <Field label="Damage dice & type" value={weapon.damage} onChange={(v) => edit('damage', v)} />
     </div>
     <Notes label="Feature" value={weapon.feature} onChange={(v) => edit('feature', v)} rows={2} />
+  </div>;
+}
+
+/** The equipped weapon or armor card shown to the left of its boxes on the sheet. */
+function EquippedCard({ card, empty, onOpen, onUnequip }: { card?: InventoryCard; empty: string; onOpen: () => void; onUnequip: (card: InventoryCard) => void }) {
+  if (!card) return <button type="button" className="equipped-card empty" onClick={onOpen}>{empty}</button>;
+  return <div className={'equipped-card inventory-card inventory-card-' + card.kind + (card.catalogId ? ' inventory-card-catalog' : '')}>
+    <button type="button" className="equipped-unequip" aria-label={`Unequip ${card.name}`} title="Unequip (the sheet keeps the text)" onClick={() => onUnequip(card)}>×</button>
+    <CardFace card={card} part="summary" />
   </div>;
 }
 
@@ -1039,8 +1075,20 @@ export default function App() {
     }
     update(patch);
   };
-  const updateWeapon = (key: 'primaryWeapon' | 'secondaryWeapon', value: Weapon) =>
-    update(key === 'primaryWeapon' ? { primaryWeapon: value } : { secondaryWeapon: value });
+  /** The weapon boxes write their edits back to the equipped card too, so the card keeps the changes. */
+  const equippedCard = (kind: 'weapon' | 'armor', slot?: 'primary' | 'secondary') => character.inventoryCards.find((c) =>
+    c.kind === kind && c.equipped && (c.location ?? 'inventory') === 'inventory' && (kind === 'armor' || c.equippedSlot === slot));
+  const withCardPatch = (card: InventoryCard | undefined, patch: Partial<InventoryCard>) =>
+    card && Object.keys(patch).length ? { inventoryCards: character.inventoryCards.map((c) => c.id === card.id ? { ...c, ...patch } : c) } : {};
+  const updateWeapon = (key: 'primaryWeapon' | 'secondaryWeapon', value: Weapon) => {
+    const slot = key === 'primaryWeapon' ? 'primary' : 'secondary';
+    const card = equippedCard('weapon', slot);
+    update({ [key]: value, ...withCardPatch(card, card ? cardPatchFromWeapon(card, character[key], value) : {}) } as Partial<Character>);
+  };
+  const updateArmorBox = (armor: Character['armor']) => {
+    const card = equippedCard('armor');
+    update({ armor, ...withCardPatch(card, card ? cardPatchFromArmor(card, character.armor, armor) : {}) });
+  };
   const addBaseCardToInventory = (entry: BaseCardEntry) => {
     if (character.inventoryCards.some((card) => card.catalogId === entry.id)) return;
     update({ inventoryCards: [...character.inventoryCards, inventoryCardFromBase(entry)] });
@@ -1105,8 +1153,17 @@ export default function App() {
       return nextCard;
     }) });
   };
-  const updateInventoryCard = (id: string, patch: Partial<InventoryCard>) =>
-    update({ inventoryCards: character.inventoryCards.map((card) => card.id === id ? { ...card, ...patch } : card) });
+  const updateInventoryCard = (id: string, patch: Partial<InventoryCard>) => {
+    const inventoryCards = character.inventoryCards.map((card) => card.id === id ? { ...card, ...patch } : card);
+    const next = inventoryCards.find((card) => card.id === id);
+    const sheet: Partial<Character> = {};
+    // Editing an equipped card's text in the inventory updates the sheet's boxes as well.
+    if (next?.equipped && TEXT_KEYS.some((key) => key in patch)) {
+      if (next.kind === 'weapon' && next.equippedSlot) sheet[next.equippedSlot === 'primary' ? 'primaryWeapon' : 'secondaryWeapon'] = weaponFromCard(next);
+      if (next.kind === 'armor') sheet.armor = armorFromCard(next);
+    }
+    update({ inventoryCards, ...sheet });
+  };
   const equipWeapon = (card: InventoryCard, slot: 'primary' | 'secondary') => {
     const cards = character.inventoryCards.map((other) => {
       if (other.id === card.id) return { ...other, equipped: true, equippedSlot: slot };
@@ -1456,16 +1513,22 @@ export default function App() {
             </Section>
           <Section title="Active weapons">
             <Track label="Weapon proficiency" values={character.proficiency} onChange={(v) => update({ proficiency: v })} shape="circle" />
-            <WeaponEditor title="Primary weapon" weapon={character.primaryWeapon} onChange={(v) => updateWeapon('primaryWeapon', v)} />
-            <WeaponEditor title="Secondary weapon" weapon={character.secondaryWeapon} onChange={(v) => updateWeapon('secondaryWeapon', v)} />
+            {(['primary', 'secondary'] as const).map((slot) => <div className="equipped-row" key={slot}>
+              <EquippedCard card={equippedCard('weapon', slot)} empty={`Equip a weapon as ${slot} from your inventory`} onOpen={() => setInventoryOpen(true)} onUnequip={unequipCard} />
+              <WeaponEditor title={slot === 'primary' ? 'Primary weapon' : 'Secondary weapon'} weapon={character[slot === 'primary' ? 'primaryWeapon' : 'secondaryWeapon']} onChange={(v) => updateWeapon(slot === 'primary' ? 'primaryWeapon' : 'secondaryWeapon', v)} />
+            </div>)}
           </Section>
           <Section title="Active armor">
+            <div className="equipped-row">
+            <EquippedCard card={equippedCard('armor')} empty="Equip armor from your inventory" onOpen={() => setInventoryOpen(true)} onUnequip={unequipCard} />
+            <div className="equipped-fields">
             <div className="armor-fields">
-              <Field label="Name" value={character.armor.name} onChange={(v) => update({ armor: { ...character.armor, name: v } })} />
-              <Field label="Base thresholds" value={character.armor.thresholds} onChange={(v) => update({ armor: { ...character.armor, thresholds: v } })} />
-              <Field label="Base score" value={character.armor.score} onChange={(v) => update({ armor: { ...character.armor, score: v } })} />
+              <Field label="Name" value={character.armor.name} onChange={(v) => updateArmorBox({ ...character.armor, name: v })} />
+              <Field label="Base thresholds" value={character.armor.thresholds} onChange={(v) => updateArmorBox({ ...character.armor, thresholds: v })} />
+              <Field label="Base score" value={character.armor.score} onChange={(v) => updateArmorBox({ ...character.armor, score: v })} />
             </div>
-            <Notes label="Feature" value={character.armor.feature} onChange={(v) => update({ armor: { ...character.armor, feature: v } })} rows={2} />
+            <Notes label="Feature" value={character.armor.feature} onChange={(v) => updateArmorBox({ ...character.armor, feature: v })} rows={2} />
+            </div></div>
           </Section>
         </div>
       </div>

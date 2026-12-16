@@ -43,3 +43,14 @@
 .overview-defenses .effects { width: 0; min-width: 100%; box-sizing: border-box; }
 .character-overview .traits-panel { display: flex; align-items: center; }
 .character-overview .traits-panel .traits { width: 100%; }
+
+/* Equipped weapon / armor card beside its boxes */
+.equipped-row { display: grid; grid-template-columns: minmax(150px, 210px) minmax(0, 1fr); gap: 14px; align-items: start; }
+.equipped-fields { min-width: 0; }
+.equipped-card { position: relative; padding: 10px 12px; border-radius: 10px; border: 1.5px solid var(--icon, #c9ad76); background: #ffffff0a; min-height: 90px; font-size: 13px; }
+.equipped-card .inventory-card-content { padding: 0; }
+.equipped-card.empty { display: grid; place-items: center; text-align: center; border-style: dashed; color: inherit; opacity: .7; cursor: pointer; font: inherit; font-size: 12px; }
+.equipped-card.empty:hover { opacity: 1; background: #ffffff12; }
+.equipped-unequip { position: absolute; top: 4px; right: 6px; border: 0; background: none; color: inherit; font-size: 16px; cursor: pointer; opacity: .6; }
+.equipped-unequip:hover { opacity: 1; }
+@media (max-width: 760px) { .equipped-row { grid-template-columns: 1fr; } }

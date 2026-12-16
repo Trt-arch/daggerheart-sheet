@@ -558,8 +558,17 @@ function ResourceTrack({ label, values, solid, onChange, onSolidChange }: {
   </div>;
 }
 
-function StatWidget({ label, value, onChange, kind, total }: {
-  label: string; value: string; onChange: (value: string) => void; kind: 'evasion' | 'armor'; total?: number;
+/** A small green (bonus) or red (penalty) chip with an arrow and the amount added to or taken from the base. */
+function Delta({ value, title, className = '' }: { value: number; title: string; className?: string }) {
+  if (!value) return null;
+  const up = value > 0;
+  return <span className={`delta-chip ${up ? 'up' : 'down'} ${className}`} title={title}>
+    <svg viewBox="0 0 12 12" aria-hidden="true">{up ? <path d="M6 1.5 11 10H1z" /> : <path d="M6 10.5 1 2h10z" />}</svg>{up ? '+' : '−'}{Math.abs(value)}
+  </span>;
+}
+
+function StatWidget({ label, value, onChange, kind, total, delta = 0 }: {
+  label: string; value: string; onChange: (value: string) => void; kind: 'evasion' | 'armor'; total?: number; delta?: number;
 }) {
   return <div className={`stat-widget stat-${kind}`}>
     <div className="stat-art">
@@ -578,14 +587,15 @@ function StatWidget({ label, value, onChange, kind, total }: {
         </>}
       </svg>
       <input aria-label={label} value={value} onChange={(event) => onChange(event.target.value)} />
-      {total !== undefined && <span className="stat-total" title={`${label} with your active effects (base ${value || 0})`}>= {total}</span>}
+      {total !== undefined && <span className={'stat-total ' + (delta > 0 ? 'up' : delta < 0 ? 'down' : '')} title={`${label} with your active effects (base ${value || 0})`}>
+        {delta !== 0 && <svg viewBox="0 0 12 12" aria-hidden="true">{delta > 0 ? <path d="M6 1.5 11 10H1z" /> : <path d="M6 10.5 1 2h10z" />}</svg>}{delta > 0 ? '+' : delta < 0 ? '−' : ''}{Math.abs(delta)} <small>= {total}</small></span>}
     </div>
     <span className="stat-ribbon">{label}</span>
   </div>;
 }
 
-function DamageThresholds({ thresholds, onChange }: {
-  thresholds: Character['thresholds'];
+function DamageThresholds({ thresholds, onChange, delta = 0 }: {
+  thresholds: Character['thresholds']; delta?: number;
   onChange: (key: keyof Character['thresholds'], value: string) => void;
 }) {
   const levels = [
@@ -608,6 +618,7 @@ function DamageThresholds({ thresholds, onChange }: {
                 aria-label={`${index === 0 ? 'Major' : 'Severe'} damage threshold`}
                 value={thresholds[index === 0 ? 'major' : 'severe']}
                 onChange={(event) => onChange(index === 0 ? 'major' : 'severe', event.target.value.replace(/\D/g, ''))} />
+              <Delta value={delta} className="threshold-delta" title={`${index === 0 ? 'Major' : 'Severe'} threshold ${delta > 0 ? '+' : '−'}${Math.abs(delta)} from your Beastform${thresholds[index === 0 ? 'major' : 'severe'] ? ` (base ${thresholds[index === 0 ? 'major' : 'severe']}, now ${(Number(thresholds[index === 0 ? 'major' : 'severe']) || 0) + delta})` : ''}`} />
             </label>
           )}
         </Fragment>
@@ -799,6 +810,8 @@ export default function App() {
   const [rollerAttack, setRollerAttack] = useState<{ slot: 0 | 1 | 2 | 3; trait: Trait | ''; key: number } | null>(null);
   /** True while the roller is rolling for the Ranger's companion (it then offers the companion's Experiences). */
   const [rollerCompanion, setRollerCompanion] = useState(false);
+  /** True while the roller is rolling a Beastform attack, so its Proficiency bonus applies. */
+  const [rollerBeast, setRollerBeast] = useState(false);
   const [rollerTrait, setRollerTrait] = useState<{ trait: Trait; key: number; roll?: boolean } | null>(null);
   const [rollerAbility, setRollerAbility] = useState<AbilityRequest | null>(null);
   const openAbility = (card: InventoryCard, ability: Ability) => {
@@ -879,6 +892,13 @@ export default function App() {
   const beastFx = beastEffect(character.beast);
   const effectBonus = (() => { const t = effectTotals(character.effects); return { evasion: t.evasion + (beastFx?.evasion ?? 0), armor: t.armor }; })();
   const armorSlots = Math.max(0, Math.min(12, (Math.floor(Number(character.armorValue.trim().replace(/^\+/, ''))) || 0) + effectBonus.armor));
+  // "If you mark your last Hit Point, you automatically drop out" of the Beastform.
+  const hpMarkedCount = character.hp.slice(0, character.hpSlots).filter(Boolean).length;
+  useEffect(() => {
+    if (!character.beast?.active || character.hpSlots < 1 || hpMarkedCount < character.hpSlots) return;
+    setStore((current) => ({ ...current, characters: current.characters.map((item) => item.id === current.activeId && item.beast ? { ...item, beast: { ...item.beast, active: false, evolve: '', profBonus: 0 } } : item) }));
+    setNotice({ text: 'You marked your last Hit Point and dropped out of your Beastform.', tone: 'ok', key: Date.now() });
+  }, [hpMarkedCount, character.hpSlots, character.beast?.active]);
   const loadoutCards = character.inventoryCards.filter((card) => card.location === 'inventory' && card.kind === 'domain');
   const loadoutCount = loadoutCards.length;
   const loadoutRecall = loadoutCards.reduce((sum, card) => sum + (card.catalogMeta?.recallCost ?? 0), 0);
@@ -1111,15 +1131,32 @@ export default function App() {
     const weapon = slot === 'primary' ? character.primaryWeapon : character.secondaryWeapon;
     const trait = TRAITS.find((t) => weapon.traitRange.toLowerCase().includes(t.toLowerCase())) ?? '';
     setRestOpen(false); setInventoryOpen(false); setJournalOpen(false); setRollerAbility(null); setRollerTrait(null);
-    setRollerCompanion(false);
+    setRollerCompanion(false); setRollerBeast(false);
     setRollerAttack({ slot: slot === 'primary' ? 0 : 1, trait, key: Date.now() }); setRollerOpen(true);
   };
   const openAttack = (slot: 2 | 3, trait: Trait | '', companion: boolean) => {
     setRestOpen(false); setInventoryOpen(false); setJournalOpen(false); setRollerAbility(null); setRollerTrait(null);
-    setRollerCompanion(companion);
+    setRollerCompanion(companion); setRollerBeast(false);
     setRollerAttack({ slot, trait, key: Date.now() }); setRollerOpen(true);
   };
-  const startBeastAttack = () => { if (beastFx) openAttack(2, beastFx.attackTrait, false); };
+  const startBeastAttack = () => { if (beastFx) { openAttack(2, beastFx.attackTrait, false); setRollerBeast(true); } };
+  /** Pays Hope, Stress or an Armor Slot on the sheet for an ability. Returns false (and says why) when there is not enough. */
+  const payCost = (cost: { hope?: number; stress?: number; armor?: number }, what: string) => {
+    const count = (values: boolean[]) => values.filter(Boolean).length;
+    const hope = cost.hope ?? 0, stress = cost.stress ?? 0, armor = cost.armor ?? 0;
+    const lacks = hope > count(character.hope) ? 'Hope' : stress > character.stress.length - count(character.stress) ? 'room to mark Stress'
+      : armor > armorSlots - count(character.armorMarks.slice(0, armorSlots)) ? 'an unmarked Armor Slot' : '';
+    if (lacks) { tell(`Not enough ${lacks} for ${what}.`, 'error'); return false; }
+    const marks = [...character.armorMarks];
+    for (let k = 0; k < armor; k++) { const free = marks.findIndex((m, i) => i < armorSlots && !m); if (free >= 0) marks[free] = true; }
+    const fill = (values: boolean[], n: number) => values.map((_, i) => i < n);
+    update({
+      ...(hope ? { hope: fill(character.hope, count(character.hope) - hope) } : {}),
+      ...(stress ? { stress: fill(character.stress, count(character.stress) + stress) } : {}),
+      ...(armor ? { armorMarks: marks } : {}),
+    });
+    return true;
+  };
   /** Commanding the companion is a Spellcast Roll; a hit rolls the companion's damage with your Proficiency. */
   const startCommand = () => openAttack(3, character.spellcastTrait, true);
   const updateCompanion = (next: Companion | null) => {
@@ -1472,8 +1509,8 @@ export default function App() {
       <div className="character-overview">
         <div className="overview-defenses">
           <div className="defenses">
-            <StatWidget label="Evasion" value={character.evasion} onChange={(v) => update({ evasion: v })} kind="evasion" total={effectBonus.evasion ? (Number(character.evasion.trim().replace(/^\+/, '')) || 0) + effectBonus.evasion : undefined} />
-            <StatWidget label="Armor" value={character.armorValue} onChange={(v) => update({ armorValue: v })} kind="armor" total={effectBonus.armor ? (Number(character.armorValue.trim().replace(/^\+/, '')) || 0) + effectBonus.armor : undefined} />
+            <StatWidget label="Evasion" value={character.evasion} onChange={(v) => update({ evasion: v })} kind="evasion" delta={effectBonus.evasion} total={effectBonus.evasion ? (Number(character.evasion.trim().replace(/^\+/, '')) || 0) + effectBonus.evasion : undefined} />
+            <StatWidget label="Armor" value={character.armorValue} onChange={(v) => update({ armorValue: v })} kind="armor" delta={effectBonus.armor} total={effectBonus.armor ? (Number(character.armorValue.trim().replace(/^\+/, '')) || 0) + effectBonus.armor : undefined} />
             {armorSlots > 0
               ? <Track label="Armor marks" values={character.armorMarks.slice(0, armorSlots)} shape="shield"
                   onChange={(v) => update({ armorMarks: character.armorMarks.map((_, i) => i < armorSlots ? !!v[i] : false) })} />
@@ -1514,6 +1551,7 @@ export default function App() {
                   <path className="bd-shine" d="M21 12H58" />
                 </svg>
                 <input aria-label={`${trait} modifier`} value={character.traits[trait]} onChange={(event) => updateTrait(trait, event.target.value)} />
+                <Delta value={beastFx?.traits[trait] ?? 0} className="trait-delta" title={`${trait} ${(beastFx?.traits[trait] ?? 0) > 0 ? '+' : '−'}${Math.abs(beastFx?.traits[trait] ?? 0)} from your Beastform (rolls use ${rollTraits[trait]})`} />
               </div>
               <div className="trait-moves">
                 {MOVES[trait].split(' · ').map((move) => <span key={move}>{move}</span>)}
@@ -1524,13 +1562,13 @@ export default function App() {
       </div>
 
       <Forms beast={character.beast} companion={character.companion} level={Number(character.level) || 1} spellcastTrait={character.spellcastTrait}
-        onBeast={(beast) => update({ beast })} onCompanion={updateCompanion} onBeastAttack={startBeastAttack} onCommand={startCommand} />
+        onBeast={(beast) => update({ beast })} onCompanion={updateCompanion} onBeastAttack={startBeastAttack} onCommand={startCommand} onPay={payCost} />
 
       <div className="columns">
         <div className={`column ${tab === 'gear' ? 'mobile-hide' : ''}`}>
           <div className="vitals-anchor" ref={vitalsAnchorRef}>
           <Section title="Damage & health">
-            <DamageThresholds thresholds={character.thresholds}
+            <DamageThresholds thresholds={character.thresholds} delta={beastFx?.thresholds ?? 0}
               onChange={(key, value) => update({ thresholds: { ...character.thresholds, [key]: value } })} />
             <ResourceTrack
               label="HEALTH"
@@ -1628,7 +1666,7 @@ export default function App() {
     {rollerOpen && <DiceRoller requestedTrait={rollerTrait} onRequestHandled={() => setRollerTrait(null)} attackRequest={rollerAttack} onAttackHandled={() => setRollerAttack(null)}
       traits={rollTraits}
       experiences={rollerCompanion && character.companion ? character.companion.exps.map((exp, i) => ({ name: exp.name, modifier: '+' + companionStats(character.companion!).expBonus(i) })) : character.experiences}
-      proficiency={character.proficiency.filter(Boolean).length}
+      proficiency={character.proficiency.filter(Boolean).length + (rollerBeast ? beastFx?.profBonus ?? 0 : 0)}
       hopeCount={character.hope.filter(Boolean).length}
       weapons={[
         { label: 'Primary', name: character.primaryWeapon.name, damage: character.primaryWeapon.damage },
@@ -1654,7 +1692,7 @@ export default function App() {
           ...(hp ? { hp: fill(character.hp, count(character.hp) + hp, character.hpSlots) } : {}),
         });
       }}
-      onClose={() => { setRollerOpen(false); setRollerAbility(null); setRollerCompanion(false); }} />}
+      onClose={() => { setRollerOpen(false); setRollerAbility(null); setRollerCompanion(false); if (rollerBeast && character.beast?.profBonus) update({ beast: { ...character.beast, profBonus: 0 } }); setRollerBeast(false); }} />}
 
     {notice && <div className={'toast ' + notice.tone} role={notice.tone === 'error' ? 'alert' : 'status'} key={notice.key}>
       <span>{notice.text}</span><button type="button" aria-label="Dismiss" onClick={() => setNotice(null)}>×</button>

@@ -636,6 +636,42 @@ export function stepDamage(damage: string, steps: number, flat: number): string 
   return `${m[1] || ''}d${sides}${bonus ? (bonus > 0 ? '+' : '') + bonus : ''} ${m[4]}`.trim();
 }
 
+const plainText = (t: string) => t.replace(/\*\*/g, '');
+const count = (w: string) => (/^\d+$/.test(w) ? Number(w) : 1);
+/** Features that roll a die when used ("roll a d4 and add it to your Evasion"). */
+const FEATURE_DICE: Record<string, number> = { 'Elusive Prey': 4, 'Pack Hunting': 8, Rampage: 10, Unyielding: 6, Companion: 8 };
+
+/** What using a feature costs and does, read from its text, so the sheet can pay for it. */
+export type BeastAction = { name: string; text: string; hope: number; stress: number; armor: number; dice?: number; prof: number };
+export function featureAction(feature: { name: string; text: string }): BeastAction | null {
+  const text = plainText(feature.text);
+  const hope = /\bspend (a|an|one|\d+) hope\b/i.exec(text);
+  const stress = /\bmark (a|an|one|\d+) stress\b/i.exec(text);
+  const armor = /\bmark an armor slot to\b/i.test(text);
+  const prof = /([+]\d+) bonus to your proficiency/i.exec(text);
+  const dice = FEATURE_DICE[feature.name];
+  if (!hope && !stress && !armor && !dice && !prof) return null;
+  // "Fragile" and the like only say what drops you out; a cost has to be on something you choose to do
+  // only the first cost is the price of using it; later ones ("you can spend a Hope to target another") are optional extras
+  const first = Math.min(hope?.index ?? 1e9, stress?.index ?? 1e9);
+  return {
+    name: feature.name, text, hope: hope && hope.index === first ? count(hope[1]) : 0, stress: stress && stress.index === first ? count(stress[1]) : 0,
+    armor: armor ? 1 : 0, dice, prof: prof ? Number(prof[1]) : 0,
+  };
+}
+/** Net change to your damage thresholds from a form's features ("+2 bonus to your damage thresholds", "−2 penalty ..."). */
+export function thresholdMod(features: { text: string }[]): number {
+  return features.reduce((sum, f) => {
+    const m = /([+\u2212-])\s?(\d+)\s*(?:bonus|penalty)[^.]*damage thresholds/i.exec(plainText(f.text));
+    return m ? sum + (m[1] === '+' ? 1 : -1) * Number(m[2]) : sum;
+  }, 0);
+}
+/** Extra Stress some forms ask for on top of the one for transforming ("mark an additional Stress", "mark 2 additional Stress"). */
+export function extraStress(features: { text: string }[]): number {
+  for (const f of features) { const m = /mark (an|a|\d+) additional stress/i.exec(plainText(f.text)); if (m) return count(m[1]); }
+  return 0;
+}
+
 /** The numbers a form gives you, including the Legendary / Mythic upgrade applied to a base form. */
 export function beastStats(form: Beastform | undefined, base: Beastform | undefined) {
   if (!form) return null;
@@ -650,5 +686,7 @@ export function beastStats(form: Beastform | undefined, base: Beastform | undefi
     range: src.range ?? 'Melee', attackTrait: src.attackTrait ?? src.trait,
     damage: stepDamage(src.damage ?? 'd6 phy', up?.dieSteps ?? 0, up?.damage ?? 0),
     advantages: src.advantages ?? [], features: src.features ?? [],
+    thresholds: thresholdMod(src.features ?? []), extraStress: extraStress(src.features ?? []),
+    actions: (src.features ?? []).map(featureAction).filter((a): a is BeastAction => !!a),
   };
 }

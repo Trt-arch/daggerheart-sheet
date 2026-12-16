@@ -154,3 +154,8 @@ html:has(.inventory-scrim, .backup-scrim) { overflow: hidden; }
 .roller-hitmiss { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; margin-top: 10px; }
 .roller-hitmiss .roller-go { margin: 0; }
 .roller-hitmiss .miss { background: transparent; border: 1.5px solid #8a93a3; color: #cfd4de; }
+
+/* The bookmark and its sliding buttons float over the card corner so opening them never moves the card's text. */
+.inventory-drawer .pinned-card .inventory-card-top { min-height: 28px; padding-right: 28px; flex-wrap: nowrap; }
+.inventory-drawer .pinned-card .inventory-card-actions { position: absolute; top: 8px; right: 8px; margin: 0; z-index: 3; }
+.inventory-drawer .pinned-card .card-menu-items { padding: 2px 3px; border-radius: 9px; background: #12161cf2; box-shadow: 0 2px 10px #0008; }

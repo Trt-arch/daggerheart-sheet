@@ -35,24 +35,28 @@ export type RollerProps = {
 type Mode = 'normal' | 'advantage' | 'disadvantage';
 type Duality = {
   id: number; hope: number; fear: number; extra: number | null; mods: { label: string; value: number }[];
-  total: number; crit: boolean; outcome: 'hope' | 'fear' | 'crit'; hopeGain: number; hopeSpent: number; stressChange: number; title: string; difficulty?: number; success?: boolean;
+  total: number; crit: boolean; outcome: 'hope' | 'fear' | 'crit'; hopeGain: number; hopeSpent: number; stressChange: number; title: string; difficulty?: number; success?: boolean; extraSign?: 1 | -1;
 };
 
 const Die3D = lazy(() => import('./Die3D'));
 
 /** A 3D die (three.js, loaded on first use) or, when 3D is off or unavailable, the flat one passed as `flat`. */
-function DieView({ three, sides, kind, value, rolling, crit, flat, size }: { three: boolean; sides: 4 | 6 | 8 | 10 | 12 | 20; kind: 'hope' | 'fear' | 'advantage' | 'disadvantage' | 'damage' | 'free'; value: number; rolling: boolean; crit?: boolean; flat: ReactNode; size?: number }) {
-  if (!three) return <>{flat}</>;
-  return <Suspense fallback={flat}><Die3D sides={sides} kind={kind} value={value} rolling={rolling} crit={crit} fallback={flat} size={size} /></Suspense>;
+function DieView({ three, sides, kind, value, rolling, crit, flat, size, onReroll, locked }: { onReroll?: () => void; locked?: boolean; three: boolean; sides: 4 | 6 | 8 | 10 | 12 | 20; kind: 'hope' | 'fear' | 'advantage' | 'disadvantage' | 'damage' | 'free'; value: number; rolling: boolean; crit?: boolean; flat: ReactNode; size?: number }) {
+  const body = three ? <Suspense fallback={flat}><Die3D sides={sides} kind={kind} value={value} rolling={rolling} crit={crit} fallback={flat} size={size} /></Suspense> : flat;
+  // clicking a die rolls just that die again
+  return onReroll ? <button type="button" className="die-reroll" disabled={rolling || locked} title="Click to reroll this die" aria-label={`Reroll this d${sides}`} onClick={onReroll}>{body}</button> : <>{body}</>;
 }
 
 const DIE_SIDES = [4, 6, 8, 10, 12, 20] as const;
 /** The dice of a damage or free roll: 3D dice when there are not too many of them (each is a WebGL canvas), flat tiles otherwise. */
-function DiceRow({ three, dice, sides, kind, rolling, spin }: { three: boolean; dice: number[]; sides: number; kind: 'damage' | 'free'; rolling: boolean; spin: number }) {
+function DiceRow({ three, dice, sides, kind, rolling, spin, only, onReroll }: { only?: number | null; onReroll?: (index: number) => void; three: boolean; dice: number[]; sides: number; kind: 'damage' | 'free'; rolling: boolean; spin: number }) {
   const ok = three && (DIE_SIDES as readonly number[]).includes(sides) && dice.length <= 8;
   return <>{dice.map((value, i) => {
-    const tile = <div className={'dmg-die' + (rolling ? ' rolling' : '')} key={i + '-' + spin}><span>{value}</span><small>d{sides}</small></div>;
-    return ok ? <DieView key={i} three sides={sides as 4 | 6 | 8 | 10 | 12 | 20} kind={kind} value={value} rolling={rolling} size={dice.length > 4 ? 64 : 78} flat={tile} /> : tile;
+    const spinning = rolling && (only == null || only === i);
+    const flat = <div className={'dmg-die' + (spinning ? ' rolling' : '')} key={i + '-' + spin}><span>{value}</span><small>d{sides}</small></div>;
+    const reroll = onReroll ? () => onReroll(i) : undefined;
+    return ok ? <DieView key={i} three sides={sides as 4 | 6 | 8 | 10 | 12 | 20} kind={kind} value={value} rolling={spinning} size={dice.length > 4 ? 64 : 78} flat={flat} onReroll={reroll} />
+      : reroll ? <button type="button" key={i} className="die-reroll" disabled={rolling} title="Click to reroll this die" onClick={reroll}>{flat}</button> : flat;
   })}</>;
 }
 
@@ -123,6 +127,8 @@ export default function DiceRoller(props: RollerProps) {
   const [expIndex, setExpIndex] = useState(0);
   const [mode, setMode] = useState<Mode>('normal');
   const [rolling, setRolling] = useState(false);
+  /** While one die is being rerolled: which one ('hope' | 'fear' | 'extra' for the duality dice, an index for the others). */
+  const [only, setOnly] = useState<string | number | null>(null);
   const [shown, setShown] = useState({ hope: 0, fear: 0, extra: 0 });
   const [spin, setSpin] = useState(0);
   const [dmgSpin, setDmgSpin] = useState(0);
@@ -186,15 +192,16 @@ export default function DiceRoller(props: RollerProps) {
   const need = (kind: 'hope' | 'stress' | 'hp') => (ability?.costs ?? []).reduce((sum, cost, i) => sum + (costOn[i] && !cost.onSuccess && cost.kind === kind ? cost.n : 0), 0);
   const hopeNeeded = need('hope') + (useExp ? 1 : 0);
   const dualityRolling = rolling && rollKind === 'duality';
+  const spinsDie = (which: string) => dualityRolling && (only == null || only === which);
   const cantPay = !!ability && (hopeNeeded > resources.hope || need('stress') > resources.stressFree || need('hp') > resources.hpFree);
   const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const animate = (kind: 'duality' | 'damage', frame: () => void, done: () => void) => {
     window.clearTimeout(timer.current); window.clearInterval(ticker.current);
-    setRollKind(kind); setRolling(true);
+    setOnly(null); setRollKind(kind); setRolling(true);
     if (kind === 'duality') setSpin((s) => s + 1); else setDmgSpin((s) => s + 1);
     ticker.current = window.setInterval(frame, 70);
     pendingDone.current = done;
-    timer.current = window.setTimeout(() => { window.clearInterval(ticker.current); pendingDone.current = null; setRolling(false); done(); }, reduced ? 250 : 1100);
+    timer.current = window.setTimeout(() => { window.clearInterval(ticker.current); pendingDone.current = null; setRolling(false); setOnly(null); done(); }, reduced ? 250 : 1100);
   };
 
   const rollDualityRef = useRef<() => void>(() => {});
@@ -212,7 +219,7 @@ export default function DiceRoller(props: RollerProps) {
     const crit = hope === fear;
     const outcome = crit ? 'crit' : hope > fear ? 'hope' : 'fear';
     const next: Duality = {
-      id: Date.now(), hope, fear, extra, mods, total, crit, outcome,
+      id: Date.now(), extraSign: mode === 'disadvantage' ? -1 : 1, hope, fear, extra, mods, total, crit, outcome,
       hopeGain: outcome === 'fear' ? 0 : 1, hopeSpent: exp ? 1 : 0, stressChange: crit ? 1 : 0,
       title: [castTrait || 'Duality roll', mode !== 'normal' ? mode : ''].filter(Boolean).join(' · '),
     };
@@ -250,6 +257,60 @@ export default function DiceRoller(props: RollerProps) {
       };
       if (change.hope || change.stress || change.hp) latest.current.onApply(change);
       setHistory((h) => [`${next.title}: ${total}${next.success === undefined ? '' : next.success ? ' vs ' + next.difficulty + ' — success' : ' vs ' + next.difficulty + ' — failure'} ${crit ? '(critical)' : outcome === 'hope' ? '(Hope)' : '(Fear)'}`, ...h].slice(0, 3));
+    });
+  };
+
+  /** Clicking a duality die rolls that die again; the total, outcome, Hope gain and Stress follow, and success costs are paid or given back. */
+  const rerollDuality = (which: 'hope' | 'fear' | 'extra') => {
+    const old = result;
+    if (rolling || !old) return;
+    const hope = which === 'hope' ? roll(12) : old.hope, fear = which === 'fear' ? roll(12) : old.fear;
+    const extra = which === 'extra' && old.extra !== null ? roll(6) : old.extra;
+    const bonus = extra === null ? 0 : (old.extraSign ?? 1) * extra;
+    const total = hope + fear + bonus + old.mods.reduce((sum, m) => sum + m.value, 0);
+    const crit = hope === fear, outcome = crit ? 'crit' : hope > fear ? 'hope' : 'fear';
+    const next: Duality = { ...old, id: Date.now(), hope, fear, extra, total, crit, outcome, hopeGain: outcome === 'fear' ? 0 : 1, stressChange: crit ? 1 : 0 };
+    if (old.difficulty) next.success = crit || total >= old.difficulty;
+    playRoll(reduced ? 250 : 1100, 1);
+    setOnly(which);
+    animate('duality', () => setShown({ hope: which === 'hope' ? roll(12) : old.hope, fear: which === 'fear' ? roll(12) : old.fear, extra: which === 'extra' ? roll(6) : old.extra ?? 0 }), () => {
+      setShown({ hope, fear, extra: extra ?? 0 });
+      setResult(next);
+      // the new outcome changes Hope and Stress: apply the difference to the sheet
+      let dh = next.hopeGain - old.hopeGain, ds = -(next.stressChange - old.stressChange), dhp = 0;
+      const due = successPay && successPay.status !== 'ask' && successPay.status !== 'failed' && successPay.status !== 'short' ? successPay : null;
+      const wasPaid = successPay?.status === 'paid';
+      const winsNow = next.success ?? (crit && ability?.spellcast ? true : undefined);
+      if (successPay && wasPaid && winsNow === false) { dh += successPay.hope; ds -= successPay.stress; dhp -= successPay.hp; setSuccessPay({ ...successPay, status: 'failed' }); }
+      else if (successPay && (successPay.status === 'failed' || successPay.status === 'short') && winsNow === true) {
+        const left = latest.current.resources;
+        if (successPay.hope <= left.hope + dh && successPay.stress <= left.stressFree - ds && successPay.hp <= left.hpFree) { dh -= successPay.hope; ds += successPay.stress; dhp += successPay.hp; setSuccessPay({ ...successPay, status: 'paid' }); }
+        else setSuccessPay({ ...successPay, status: 'short' });
+      } else if (successPay && successPay.status === 'failed' && winsNow === undefined) setSuccessPay({ ...successPay, status: 'ask' });
+      void due;
+      if (dh || ds || dhp) latest.current.onApply({ hope: dh, stress: ds, hp: dhp });
+      setHistory((h) => [`${next.title}: ${total} (rerolled ${which === 'extra' ? (old.extraSign === -1 ? 'disadvantage' : 'advantage') : which}) ${crit ? '(critical)' : outcome === 'hope' ? '(Hope)' : '(Fear)'}`, ...h].slice(0, 3));
+    });
+  };
+
+  /** Clicking a damage or Dice-tab die rolls that die again and updates the total. */
+  const rerollDie = (target: 'damage' | 'free', index: number) => {
+    if (rolling) return;
+    const set = target === 'damage' ? damage : free;
+    if (!set) return;
+    const value = roll(set.sides);
+    playRoll(reduced ? 250 : 1100, 1);
+    setOnly(index);
+    const apply = (dice: number[]) => {
+      if (target === 'free') { setFree({ dice, sides: set.sides }); return; }
+      const d = damage!;
+      setDamage({ ...d, dice, total: dice.reduce((a, b) => a + b, 0) + d.flat + d.crit });
+    };
+    animate('damage', () => apply(set.dice.map((v, i) => i === index ? roll(set.sides) : v)), () => {
+      const dice = set.dice.map((v, i) => i === index ? value : v);
+      apply(dice);
+      const sum = dice.reduce((a, b) => a + b, 0);
+      setHistory((h) => [target === 'free' ? `${dice.length}d${set.sides}: ${dice.join(' + ')} = ${sum} (rerolled)` : `Damage: ${sum + damage!.flat + damage!.crit} (rerolled)`, ...h].slice(0, 3));
     });
   };
 
@@ -376,9 +437,9 @@ export default function DiceRoller(props: RollerProps) {
             : <p className="roller-note">Pick your Spellcast trait: click the ★ next to a trait name on the sheet.</p>)}
         </div>}
         {!noRoll && <div className="roller-stage" aria-live="polite">
-          <div className="die-wrap"><DieView three={three} sides={12} kind="hope" value={dualityRolling ? shown.hope : result?.hope ?? 0} rolling={dualityRolling} crit={!!result?.crit} flat={<D12 kind="hope" value={dualityRolling ? shown.hope : result?.hope ?? 0} rolling={dualityRolling} crit={!!result?.crit} spin={spin} />} /><span className="die-label hope">Hope</span></div>
-          <div className="die-wrap"><DieView three={three} sides={12} kind="fear" value={dualityRolling ? shown.fear : result?.fear ?? 0} rolling={dualityRolling} crit={!!result?.crit} flat={<D12 kind="fear" value={dualityRolling ? shown.fear : result?.fear ?? 0} rolling={dualityRolling} crit={!!result?.crit} spin={spin} />} /><span className="die-label fear">Fear</span></div>
-          {mode !== 'normal' && <div className="die-wrap"><DieView three={three} sides={6} kind={mode} value={dualityRolling ? shown.extra : result?.extra ?? 0} rolling={dualityRolling} flat={<D6 mode={mode} value={dualityRolling ? shown.extra : result?.extra ?? 0} rolling={dualityRolling} spin={spin} />} /><span className={'die-label ' + mode}>{mode === 'advantage' ? 'Advantage' : 'Disadvantage'}</span></div>}
+          <div className="die-wrap"><DieView three={three} sides={12} kind="hope" value={spinsDie('hope') ? shown.hope : result?.hope ?? 0} rolling={spinsDie('hope')} crit={!!result?.crit} onReroll={() => rerollDuality('hope')} locked={!result} flat={<D12 kind="hope" value={spinsDie('hope') ? shown.hope : result?.hope ?? 0} rolling={spinsDie('hope')} crit={!!result?.crit} spin={spin} />} /><span className="die-label hope">Hope</span></div>
+          <div className="die-wrap"><DieView three={three} sides={12} kind="fear" value={spinsDie('fear') ? shown.fear : result?.fear ?? 0} rolling={spinsDie('fear')} crit={!!result?.crit} onReroll={() => rerollDuality('fear')} locked={!result} flat={<D12 kind="fear" value={spinsDie('fear') ? shown.fear : result?.fear ?? 0} rolling={spinsDie('fear')} crit={!!result?.crit} spin={spin} />} /><span className="die-label fear">Fear</span></div>
+          {mode !== 'normal' && <div className="die-wrap"><DieView three={three} sides={6} kind={mode} value={spinsDie('extra') ? shown.extra : result?.extra ?? 0} rolling={spinsDie('extra')} onReroll={() => rerollDuality('extra')} locked={!result || result.extra === null} flat={<D6 mode={mode} value={spinsDie('extra') ? shown.extra : result?.extra ?? 0} rolling={spinsDie('extra')} spin={spin} />} /><span className={'die-label ' + mode}>{mode === 'advantage' ? 'Advantage' : 'Disadvantage'}</span></div>}
         </div>}
         {noRoll ? null : result && !dualityRolling ? <div className={`roller-result ${result.outcome}`}>
           <div className="roller-total">{result.total}</div>
@@ -403,7 +464,7 @@ export default function DiceRoller(props: RollerProps) {
         {ability?.damage && !rolling && (noRoll ? !!usedNote : !!result && result.success !== false) && <button type="button" className="roller-go secondary" onClick={rollAbilityDamage}>
           Roll damage: {ability.damage.useProficiency ? Math.max(1, proficiency) : ability.damage.count}d{ability.damage.sides}{ability.damage.flat ? '+' + ability.damage.flat : ''} {ability.damage.note}</button>}
         {ability?.damage && damage && <div className="roller-damage" aria-live="polite">
-          <DiceRow three={three} dice={damage.dice} sides={damage.sides} kind="damage" rolling={rolling} spin={dmgSpin} />
+          <DiceRow three={three} dice={damage.dice} sides={damage.sides} kind="damage" rolling={rolling} spin={dmgSpin} only={typeof only === 'number' ? only : null} onReroll={(i) => rerollDie('damage', i)} />
         </div>}
         {ability?.damage && damage && !rolling && damage.total > 0 && <div className="roller-result hope">
           <div className="roller-total">{damage.total}</div><div className="roller-outcome">{damage.note ? damage.note + ' damage' : 'Damage'}</div>
@@ -460,7 +521,7 @@ export default function DiceRoller(props: RollerProps) {
           </div>
         </div>
         <div className="roller-damage" aria-live="polite">
-          {free && <DiceRow three={three} dice={free.dice} sides={free.sides} kind="free" rolling={rolling} spin={freeSpin} />}
+          {free && <DiceRow three={three} dice={free.dice} sides={free.sides} kind="free" rolling={rolling} spin={freeSpin} only={typeof only === 'number' ? only : null} onReroll={(i) => rerollDie('free', i)} />}
         </div>
         {free && !rolling && <div className="roller-result hope">
           <div className="roller-total">{free.dice.reduce((a, b) => a + b, 0)}</div>
@@ -481,7 +542,7 @@ export default function DiceRoller(props: RollerProps) {
           : 'Add damage like “d8+1 phy” to the weapon on the sheet to roll it here.'}</p>
         <label className="roller-check"><input type="checkbox" checked={critDamage} onChange={(event) => setCritDamage(event.target.checked)} /> Critical success (adds the maximum of the damage dice)</label>
         <div className="roller-damage" aria-live="polite">
-          {damage && <DiceRow three={three} dice={damage.dice} sides={damage.sides} kind="damage" rolling={rolling} spin={dmgSpin} />}
+          {damage && <DiceRow three={three} dice={damage.dice} sides={damage.sides} kind="damage" rolling={rolling} spin={dmgSpin} only={typeof only === 'number' ? only : null} onReroll={(i) => rerollDie('damage', i)} />}
         </div>
         {damage && !rolling && damage.total > 0 && <div className="roller-result hope">
           <div className="roller-total">{damage.total}</div>

@@ -175,3 +175,7 @@
 
 .roller-damage { align-items: center; }
 .roller-damage .die-3d { flex: none; }
+.die-reroll { display: inline-grid; place-items: center; padding: 0; margin: 0; border: 0; background: none; color: inherit; font: inherit; border-radius: 12px; cursor: pointer; transition: transform .12s, filter .12s; }
+.die-reroll:hover:not(:disabled) { transform: translateY(-2px) scale(1.05); filter: brightness(1.18) drop-shadow(0 4px 8px rgba(0,0,0,.45)); }
+.die-reroll:focus-visible { outline: 2px solid #d9b46a; outline-offset: 2px; }
+.die-reroll:disabled { cursor: default; }

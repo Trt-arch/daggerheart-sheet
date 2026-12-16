@@ -17,3 +17,14 @@
 **Checked and fine:** export and import keep portrait and settings; long rest clears Hit Points, Stress and used abilities; **I/J/R/E** are ignored while typing; all four colour themes and light mode produce no console errors; no page errors anywhere during the sweep.
 
 **Notes (not bugs).** A critical roll adds the damage die's maximum to ability damage (by design). Stale ability names in `usedAbilities` (for example after a card is edited) are harmless and not cleaned up.
+
+## 2026-12-15: simulated player sessions
+
+**How it was tested.** A script played the sheet like a person would, with a pinned hand of 11 cards (domain, class, subclass). It took random actions: quick trait rolls, roller rolls with advantage, disadvantage, experiences and modifiers, weapon damage with and without a critical, card abilities (random cost ticks, pay-on-success, damage), short and long rests, clicking Hope/Stress/Health boxes, changing the Spellcast star, opening and closing drawers, reloading the page. After every action it compared Hope, Stress, Health and armor on the sheet with what the roll result implied, and checked the roller state. About 650 actions over 8 sessions, including sessions with the real dice animation.
+
+| # | Bug | Where | Fix |
+|---|-----|-------|-----|
+| 6 | After a quick trait roll (clicking a trait name), the same request was replayed every time the roller opened again: opening an ability showed no ability panel and silently rolled that trait instead, and pressing **R** rolled again. | `DiceRoller.tsx`, `App.tsx` | The roller reports the request as handled and the sheet clears it. |
+| 7 | The roller reopened (with **R** or the dice button) still showing the last ability used, until you pressed its ×. | `App.tsx` | Closing the roller clears the ability. |
+
+**Result after the fixes.** 4 sessions in a row (420 actions) with no mismatches in Hope/Stress/Health/armor, outcomes, totals, advantage/disadvantage dice, costs, success payments, damage dice counts, used marks, rests or reload persistence. Findings that turned out to be test mistakes (not logged as bugs): clicking a disabled cost checkbox, a sticky vitals strip catching a forced click, and the hidden vitals strip matching a button-name search.

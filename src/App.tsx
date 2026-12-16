@@ -626,11 +626,17 @@ function WeaponEditor({ title, weapon, onChange, showFlags = false }: {
 }
 
 /** The equipped weapon or armor card shown to the left of its boxes on the sheet. */
-function EquippedCard({ card, empty, onOpen, onUnequip }: { card?: InventoryCard; empty: string; onOpen: () => void; onUnequip: (card: InventoryCard) => void }) {
-  if (!card) return <button type="button" className="equipped-card empty" onClick={onOpen}>{empty}</button>;
-  return <div className={'equipped-card inventory-card inventory-card-' + card.kind + (card.catalogId ? ' inventory-card-catalog' : '')}>
+function EquippedCard({ card, empty, onOpen, onUnequip, kind }: { card?: InventoryCard; empty: string; onOpen: () => void; onUnequip: (card: InventoryCard) => void; kind: 'weapon' | 'armor' }) {
+  if (!card) return <button type="button" className={`equipped-card empty is-${kind}`} onClick={onOpen}>{empty}</button>;
+  return <div className={`equipped-card is-${kind}` + (card.artwork ? ' has-art' : '')}>
+    <svg className="equipped-mark" viewBox="0 0 24 24" aria-hidden="true">
+      {kind === 'weapon'
+        ? <path d="M20.5 3.5h-5.8L7.5 10.7l5.8 5.8 7.2-7.2ZM6 12l6 6M9.700 14.300 4.500 19.500M3.500 17.500l3 3" />
+        : <path d="M8 3 4 6v5l2 1v8h12v-8l2-1V6l-4-3c-.6 1.5-2 2.3-4 2.3S8.600 4.500 8 3Z" />}
+    </svg>
     <button type="button" className="equipped-unequip" aria-label={`Unequip ${card.name}`} title="Unequip (the sheet keeps the text)" onClick={() => onUnequip(card)}>×</button>
-    <CardFace card={card} part="summary" />
+    {card.artwork && <img className="equipped-art" src={card.artwork} alt="" />}
+    <h4 className="equipped-name">{card.name || 'Untitled card'}</h4>
   </div>;
 }
 
@@ -1514,13 +1520,13 @@ export default function App() {
           <Section title="Active weapons">
             <Track label="Weapon proficiency" values={character.proficiency} onChange={(v) => update({ proficiency: v })} shape="circle" />
             {(['primary', 'secondary'] as const).map((slot) => <div className="equipped-row" key={slot}>
-              <EquippedCard card={equippedCard('weapon', slot)} empty={`Equip a weapon as ${slot} from your inventory`} onOpen={() => setInventoryOpen(true)} onUnequip={unequipCard} />
+              <EquippedCard kind="weapon" card={equippedCard('weapon', slot)} empty={`Equip a weapon as ${slot} from your inventory`} onOpen={() => setInventoryOpen(true)} onUnequip={unequipCard} />
               <WeaponEditor title={slot === 'primary' ? 'Primary weapon' : 'Secondary weapon'} weapon={character[slot === 'primary' ? 'primaryWeapon' : 'secondaryWeapon']} onChange={(v) => updateWeapon(slot === 'primary' ? 'primaryWeapon' : 'secondaryWeapon', v)} />
             </div>)}
           </Section>
           <Section title="Active armor">
             <div className="equipped-row">
-            <EquippedCard card={equippedCard('armor')} empty="Equip armor from your inventory" onOpen={() => setInventoryOpen(true)} onUnequip={unequipCard} />
+            <EquippedCard kind="armor" card={equippedCard('armor')} empty="Equip armor from your inventory" onOpen={() => setInventoryOpen(true)} onUnequip={unequipCard} />
             <div className="equipped-fields">
             <div className="armor-fields">
               <Field label="Name" value={character.armor.name} onChange={(v) => updateArmorBox({ ...character.armor, name: v })} />

@@ -139,3 +139,8 @@
 .equip-btn.equip-icon { flex: none !important; width: 30px; height: 30px; }
 .card-menu-toggle.pinned { color: var(--ac2, #e2c78f); opacity: 1; }
 .card-menu-toggle.pinned svg { fill-opacity: .7; }
+
+/* While a drawer or dialog is open, the page behind it must not scroll (also stops scroll chaining at the end of a drawer). */
+html { scrollbar-gutter: stable; }
+html:has(.inventory-scrim, .backup-scrim) { overflow: hidden; }
+.inventory-scrim, .backup-scrim, .inventory-drawer, .backup-panel { overscroll-behavior: contain; }

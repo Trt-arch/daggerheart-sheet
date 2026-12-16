@@ -21,9 +21,9 @@ const NAMES: Record<RestKind, Record<Move, string>> = {
   full: { wounds: '', stress: '', armor: '', prepare: '', project: '' },
 };
 const HINT: Record<RestKind, string> = {
-  short: 'The GM gains 1d2 Fear. Each character takes two actions: Tend to Wounds, Catch Your Breath and Adjust Armor each recover 1 + your Tier; Prepare gains 1 Hope (2 with a party member). Other actions outside the system are allowed too (foraging, searching a document for clues).',
-  long: 'The GM gains 1 + 1d4 Fear. First you automatically recover Hit Points and Stress equal to your Tier. Then you take two more actions: Tend to Wounds, Recover Your Mind and Repair Armor each recover 1d4 (or 2); Prepare for the Next Day gains 1 Hope (2 with the party); or Work on a Project.',
-  full: 'A story milestone (days or weeks of rest). You recover all Hit Points, Stress and Armor, and Hope is restored up to 3. Advance personal projects and let the GM reward them. The GM may advance event countdowns and gains Fear equal to the number of party members.',
+  short: 'Take two actions: Tend to Wounds, Catch Your Breath and Adjust Armor each recover 1 + your Tier; Prepare gains 1 Hope (2 with a party member). Other actions outside the system are allowed too (foraging, searching a document for clues).',
+  long: 'First you automatically recover Hit Points and Stress equal to your Tier. Then you take two more actions: Tend to Wounds, Recover Your Mind and Repair Armor each recover 1d4 (or 2); Prepare for the Next Day gains 1 Hope (2 with the party); or Work on a Project.',
+  full: 'A story milestone (days or weeks of rest). You recover all Hit Points, Stress and Armor, and Hope is restored up to 3. Advance personal projects and let the GM reward them.',
 };
 
 /** Short, long and full rests following the table's house rules. */
@@ -59,9 +59,8 @@ export default function RestPanel({ level, marked, max, onRest, onClose }: Props
       clear('hp', Infinity, 'Hit Points', 'All Hit Points'); clear('stress', Infinity, 'Stress', 'All Stress'); clear('armor', Infinity, 'armor slots', 'All Armor');
       const gain = Math.max(0, Math.min(3, max.hope) - hope); change.hope += gain;
       lines.push(gain ? `Hope restored up to 3: +${gain} Hope` : 'Hope is already at 3 or more: no change');
-      lines.push('Advance personal projects; the GM may advance event countdowns and gains Fear equal to the number of party members.');
+      lines.push('Advance personal projects and let the GM reward them.');
     } else {
-      lines.push(kind === 'short' ? `The GM gains ${roll(2)} Fear (1d2).` : `The GM gains ${1 + roll(4)} Fear (1 + 1d4).`);
       if (kind === 'long') { clear('hp', tier, 'Hit Points', `Automatic recovery (Tier ${tier})`); clear('stress', tier, 'Stress', `Automatic recovery (Tier ${tier})`); }
       picks.forEach((move) => {
         const name = NAMES[kind][move];

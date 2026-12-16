@@ -56,8 +56,8 @@
 
 /* ---- Responsive overview: defenses hug their content, Traits take the rest ---- */
 .character-overview {
-  --d: clamp(54px, 5.6vw, 82px);          /* evasion / armor medallion size */
-  --sw: clamp(14px, 1.55vw, 24px);        /* armor mark width */
+  --d: clamp(78px, 7.6vw, 116px);          /* evasion / armor medallion size */
+  --sw: clamp(18px, 2vw, 30px);        /* armor mark width */
   grid-template-columns: max-content minmax(0, 1fr);
   gap: clamp(6px, 1vw, 12px);
 }
@@ -70,7 +70,7 @@
 .character-overview .overview-defenses .stat-widget { width: var(--d); }
 .character-overview .overview-defenses .stat-art { width: var(--d); height: calc(var(--d) * 1.07); }
 .character-overview .overview-defenses .stat-art input { width: calc(var(--d) * .56); min-height: 0; font-size: calc(var(--d) * .27); }
-.character-overview .overview-defenses .stat-ribbon { min-width: calc(var(--d) * .95); font-size: clamp(6px, .62vw, 8px); padding: 4px 4px; min-height: 0; }
+.character-overview .overview-defenses .stat-ribbon { min-width: calc(var(--d) * .95); font-size: clamp(8px, .75vw, 11px); padding: 5px 6px; min-height: 0; }
 .character-overview .overview-defenses .track-wrap-shields { width: max-content; }
 .character-overview .overview-defenses .track-shield {
   grid-template-columns: repeat(3, var(--sw));
@@ -88,7 +88,7 @@
 
 /* Narrow windows: defenses on top (centered), traits below */
 @media (max-width: 800px) {
-  .character-overview { --d: 70px; --sw: 20px; grid-template-columns: 1fr; }
+  .character-overview { --d: 88px; --sw: 24px; grid-template-columns: 1fr; }
   .character-overview .overview-defenses .defenses { justify-content: center; }
 }
 .character-overview .trait .trait-banner { padding: 3px calc(var(--tc) + 6px) 3px 6px; height: clamp(24px, 2.4vw, 32px); min-height: 0; }

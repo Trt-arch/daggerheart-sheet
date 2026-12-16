@@ -162,3 +162,6 @@ html[data-theme="light"] .inventory-scrim { background: rgba(0, 0, 0, .35); }
 .autosize::after { content: attr(data-value) ' '; grid-area: 1 / 1; visibility: hidden; white-space: pre; padding: 8px 9px; border: 1px solid transparent; font: inherit; min-height: 34px; box-sizing: border-box; overflow: hidden; }
 .autosize > input { grid-area: 1 / 1; width: 100%; min-width: 0; box-sizing: border-box; }
 .armor-hint { margin: 4px 0 0; max-width: 170px; font-size: 11px; line-height: 1.35; color: #9b9486; }
+.identity-grid .autosize { font-size: 16px; }
+.identity-grid .autosize > input { font: inherit; font-weight: 600; }
+.identity-grid .autosize::after { padding: 8px 11px; min-height: 40px; }

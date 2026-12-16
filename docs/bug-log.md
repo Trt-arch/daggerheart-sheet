@@ -28,3 +28,5 @@
 | 7 | The roller reopened (with **R** or the dice button) still showing the last ability used, until you pressed its ×. | `App.tsx` | Closing the roller clears the ability. |
 
 **Result after the fixes.** 4 sessions in a row (420 actions) with no mismatches in Hope/Stress/Health/armor, outcomes, totals, advantage/disadvantage dice, costs, success payments, damage dice counts, used marks, rests or reload persistence. Findings that turned out to be test mistakes (not logged as bugs): clicking a disabled cost checkbox, a sticky vitals strip catching a forced click, and the hidden vitals strip matching a button-name search.
+
+| 8 | Clicking "Use X" twice on an ability with a cost paid the cost twice. | `DiceRoller.tsx` | The button is disabled after use ("Used") until the ability is reopened. |

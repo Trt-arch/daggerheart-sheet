@@ -225,7 +225,7 @@ export default function DiceRoller(props: RollerProps) {
   };
 
   const useAbilityOnly = () => {
-    if (!ability || cantPay) return;
+    if (!ability || cantPay || usedNote) return;
     if (need('hope') || need('stress') || need('hp')) props.onApply({ hope: -need('hope'), stress: need('stress'), hp: need('hp') });
     const paid = [need('hope') ? `${need('hope')} Hope` : '', need('stress') ? `${need('stress')} Stress` : '', need('hp') ? `${need('hp')} Hit Point` : ''].filter(Boolean).join(', ');
     if (ability.limit) props.onUsed(ability);
@@ -371,7 +371,7 @@ export default function DiceRoller(props: RollerProps) {
             <input type="number" value={manual} onChange={(event) => setManual(event.target.value)} /></label>
         </div>}
         {ability && !ability.spellcast
-          ? <button type="button" className="roller-go" onClick={useAbilityOnly} disabled={cantPay}>{cantPay ? 'Cannot pay the cost' : 'Use ' + ability.name}</button>
+          ? <button type="button" className="roller-go" onClick={useAbilityOnly} disabled={cantPay || !!usedNote}>{usedNote ? 'Used (reopen the ability to use it again)' : cantPay ? 'Cannot pay the cost' : 'Use ' + ability.name}</button>
           : <button type="button" className="roller-go" onClick={rollDuality} disabled={rolling || cantPay || (!!ability && !castTrait)}>
             {rolling ? 'Rolling…' : cantPay ? 'Cannot pay the cost' : ability ? 'Cast: pay and roll' : 'Roll the dice'}</button>}
       </> : <>

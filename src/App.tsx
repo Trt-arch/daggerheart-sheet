@@ -1341,7 +1341,7 @@ export default function App() {
       </div>
     </div>
 
-    {rollerOpen && <DiceRoller requestedTrait={rollerTrait}
+    {rollerOpen && <DiceRoller requestedTrait={rollerTrait} onRequestHandled={() => setRollerTrait(null)}
       traits={character.traits} experiences={character.experiences}
       proficiency={character.proficiency.filter(Boolean).length}
       hopeCount={character.hope.filter(Boolean).length}
@@ -1366,7 +1366,7 @@ export default function App() {
           ...(hp ? { hp: fill(character.hp, count(character.hp) + hp, character.hpSlots) } : {}),
         });
       }}
-      onClose={() => setRollerOpen(false)} />}
+      onClose={() => { setRollerOpen(false); setRollerAbility(null); }} />}
 
     {notice && <div className={'toast ' + notice.tone} role={notice.tone === 'error' ? 'alert' : 'status'} key={notice.key}>
       <span>{notice.text}</span><button type="button" aria-label="Dismiss" onClick={() => setNotice(null)}>×</button>

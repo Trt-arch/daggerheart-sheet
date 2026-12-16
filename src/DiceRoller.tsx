@@ -9,6 +9,8 @@ const TRAITS: Trait[] = ['Agility', 'Strength', 'Finesse', 'Instinct', 'Presence
 export type RollerProps = {
   /** Asks the roller to roll a plain trait check (from the dice button on the sheet's trait). */
   requestedTrait?: { trait: Trait; key: number; roll?: boolean } | null;
+  /** Called once the request has been carried out, so it is not replayed when the roller is reopened. */
+  onRequestHandled?: () => void;
   traits: Record<Trait, string>;
   experiences: { name: string; modifier: string }[];
   proficiency: number;
@@ -113,6 +115,7 @@ export default function DiceRoller(props: RollerProps) {
     latest.current.onClearAbility();
     setTab('duality'); setResult(null); setDamage(null); setSuccessPay(null); setTrait(request.trait);
     if (request.roll) setQuickRoll((n) => n + 1);
+    latest.current.onRequestHandled?.();
   }, [traitRequestKey]);
 
   useEffect(() => { if (quickRoll) rollDualityRef.current(); }, [quickRoll]);

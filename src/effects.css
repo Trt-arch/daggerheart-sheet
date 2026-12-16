@@ -1,0 +1,45 @@
+.effects { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--ac-dim, #86734f55); display: grid; gap: 8px; }
+.effects-head span { font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--ac2, #e2c78f); }
+.effects-conditions { display: flex; flex-wrap: wrap; gap: 6px; }
+.effect-chip { padding: 4px 10px; border-radius: 999px; border: 1.5px solid var(--icon, #c9ad76); background: transparent; color: var(--ac-pale, #e8d6aa); font-size: 12px; font-weight: 700; cursor: pointer; }
+.effect-chip:hover { background: #ffffff10; }
+.effect-chip.on { background: var(--ac2, #e2c78f); color: #1a1408; }
+.effect-chip.add { border-style: dashed; }
+.effects-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.effects-list li { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; font-size: 12px; padding: 4px 8px; border-radius: 8px; background: #ffffff0d; }
+.effects-list b { color: var(--ac-pale2, #f3d99a); }
+.effects-list .effect-mods { color: var(--ac2, #e2c78f); font-weight: 700; }
+.effects-list small { opacity: .7; }
+.effects-list button { margin-left: auto; border: 0; background: none; color: inherit; font-size: 16px; line-height: 1; cursor: pointer; opacity: .7; }
+.effects-list button:hover { opacity: 1; }
+.effects-form { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.effects-form input:first-child { grid-column: 1 / -1; }
+.effects-form button { grid-column: 1 / -1; }
+.stat-total { position: absolute; right: -4px; top: -4px; min-width: 24px; padding: 1px 7px; border-radius: 999px; background: var(--ac2, #e2c78f); color: #1a1408; font: 800 12px/1.5 Georgia, serif; text-align: center; box-shadow: 0 2px 6px #0008; pointer-events: none; }
+.stat-art { position: relative; }
+
+.backup-scrim { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: #000a; }
+.backup-panel { width: min(560px, 94vw); max-height: 86vh; overflow: auto; padding: 18px 20px; border-radius: 14px; background: var(--panel-bg, #181b22); border: 1.5px solid var(--icon, #c9ad76); color: inherit; display: grid; gap: 16px; }
+.backup-panel header { display: flex; justify-content: space-between; align-items: center; }
+.backup-panel h2 { margin: 0; font-size: 18px; letter-spacing: .08em; text-transform: uppercase; color: var(--ac2, #e2c78f); }
+.backup-panel h3 { margin: 0 0 6px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; }
+.backup-panel h3 small { text-transform: none; letter-spacing: 0; opacity: .65; font-weight: 400; }
+.backup-panel header button { border: 0; background: none; color: inherit; font-size: 24px; cursor: pointer; }
+.backup-note { margin: 4px 0; font-size: 13px; opacity: .85; }
+.backup-warn { margin: 4px 0; font-size: 13px; color: #f2b36b; }
+.backup-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.snap-list { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 6px; }
+.snap-list li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 8px; background: #ffffff0d; }
+.snap-list li span { display: grid; }
+.snap-list small { opacity: .65; max-width: 330px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.snap-list button.danger { background: #8a2c2c; color: #fff; }
+
+.icon-btn { min-width: 34px; font-size: 18px; line-height: 1; }
+.icon-btn:disabled { opacity: .35; cursor: default; }
+.attention { border-color: #f2b36b !important; color: #f2b36b !important; }
+
+/* Effects sit under the medallions and never widen the defenses column. */
+.overview-defenses { flex-direction: column; justify-content: center !important; }
+.overview-defenses .effects { width: 0; min-width: 100%; box-sizing: border-box; }
+.character-overview .traits-panel { display: flex; align-items: center; }
+.character-overview .traits-panel .traits { width: 100%; }

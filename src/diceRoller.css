@@ -153,3 +153,16 @@
 
 .stop-hope-0 { stop-color: var(--hope-1, #3f78e8); } .stop-hope-1 { stop-color: var(--hope-2, #1b3f9c); } .stop-hope-2 { stop-color: var(--hope-3, #0b1f5a); }
 .stop-fear-0 { stop-color: var(--fear-1, #3a3b44); } .stop-fear-1 { stop-color: var(--fear-2, #14141a); } .stop-fear-2 { stop-color: var(--fear-3, #050507); }
+
+/* Advantage / disadvantage d6 */
+.die-d6 { width: 72px; height: 72px; margin-top: 10px; }
+.die-d6.advantage .die-body { fill: #14391f; stroke: #7fdc96; }
+.die-d6.disadvantage .die-body { fill: #3d1616; stroke: #e58a8a; }
+.die-d6 .die-facet { stroke: #ffffff30; }
+.die-d6.advantage .die-value { color: #b9f2c6; }
+.die-d6.disadvantage .die-value { color: #f6b9b9; }
+.die-d6.rolling { animation: tumbleHope 1.1s cubic-bezier(.25,.7,.35,1) both; }
+.die-label.advantage { color: #8fdca3; }
+.die-label.disadvantage { color: #e59a9a; }
+.roller-stage { gap: 14px; }
+@media (prefers-reduced-motion: reduce) { .die-d6.rolling { animation: none; } }

@@ -36,6 +36,19 @@ const roll = (sides: number) => 1 + Math.floor(Math.random() * sides);
 const num = (value: string) => { const n = parseInt(String(value).replace(/[^\d+-]/g, ''), 10); return Number.isFinite(n) ? n : 0; };
 const signed = (n: number) => (n >= 0 ? '+' : '−') + Math.abs(n);
 
+/** The advantage / disadvantage d6: a rounded cube face with the value on it. */
+function D6({ value, rolling, mode, spin }: { value: number; rolling: boolean; mode: 'advantage' | 'disadvantage'; spin: number }) {
+  return (
+    <div className={`die die-d6 ${mode}${rolling ? ' rolling' : ''}`} key={'d6' + spin}>
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <rect className="die-body" x="10" y="10" width="80" height="80" rx="16" />
+        <rect className="die-facet" x="22" y="22" width="56" height="56" rx="10" />
+      </svg>
+      <span className="die-value">{value || ''}</span>
+    </div>
+  );
+}
+
 /** A face-on d12: outer decagon, inner pentagon and the edges between them. */
 function D12({ value, kind, rolling, crit, spin }: { value: number; kind: 'hope' | 'fear'; rolling: boolean; crit: boolean; spin: number }) {
   const pt = (r: number, deg: number) => [50 + r * Math.cos((deg * Math.PI) / 180), 50 + r * Math.sin((deg * Math.PI) / 180)] as const;
@@ -313,6 +326,7 @@ export default function DiceRoller(props: RollerProps) {
         {!noRoll && <div className="roller-stage" aria-live="polite">
           <div className="die-wrap"><D12 kind="hope" value={dualityRolling ? shown.hope : result?.hope ?? 0} rolling={dualityRolling} crit={!!result?.crit} spin={spin} /><span className="die-label hope">Hope</span></div>
           <div className="die-wrap"><D12 kind="fear" value={dualityRolling ? shown.fear : result?.fear ?? 0} rolling={dualityRolling} crit={!!result?.crit} spin={spin} /><span className="die-label fear">Fear</span></div>
+          {mode !== 'normal' && <div className="die-wrap"><D6 mode={mode} value={dualityRolling ? shown.extra : result?.extra ?? 0} rolling={dualityRolling} spin={spin} /><span className={'die-label ' + mode}>{mode === 'advantage' ? 'Advantage' : 'Disadvantage'}</span></div>}
         </div>}
         {noRoll ? null : result && !dualityRolling ? <div className={`roller-result ${result.outcome}`}>
           <div className="roller-total">{result.total}</div>

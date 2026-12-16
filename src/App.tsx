@@ -6,6 +6,9 @@ import ConfirmButton from './ConfirmButton';
 import PinnedDeck from './PinnedDeck';
 import DiceRoller from './DiceRoller';
 import RestPanel from './RestPanel';
+import Effects, { clearEffectsOnRest, effectTotals, type Effect } from './Effects';
+import BackupPanel from './BackupPanel';
+import { canWrite, getHandle, grant, listSnapshots, saveSnapshot, writeFile, type FileHandle } from './backup';
 import { abilitiesOf, analyse, clearUsed, type Ability, type AbilityLimit, type AbilityRequest } from './abilities';
 import VitalsStrip from './VitalsStrip';
 import JournalDrawer from './JournalDrawer';
@@ -80,6 +83,7 @@ type Character = {
   inventory: string[]; inventoryWeapons: Weapon[]; inventoryCards: InventoryCard[]; levelUp: LevelUpProgress; journal: Journal;
   /** Order of the pinned cards on the sheet (card ids), and whether they are grouped by type. */
   pinnedOrder: string[]; pinnedGrouped: boolean; inventoryGrouped?: boolean; /** Character portrait (square WebP data URL). */ portrait?: string;
+  /** Conditions and temporary effects (Hidden, a Shield spell, …) that may change Evasion and Armor. */ effects?: Effect[];
 };
 type Store = { version: 1; activeId: string; characters: Character[] };
 
@@ -359,8 +363,13 @@ function freshStore(): Store {
 }
 
 function loadStore(): Store {
+  let raw: string | null = null;
+  try { raw = localStorage.getItem(KEY); } catch { /* storage blocked */ }
+  return parseStore(raw);
+}
+
+function parseStore(raw: string | null): Store {
   try {
-    const raw = localStorage.getItem(KEY);
     if (!raw) return freshStore();
     const parsed = JSON.parse(raw) as Partial<Store>;
     if (parsed.version !== 1 || !Array.isArray(parsed.characters) || !parsed.characters.length) return freshStore();
@@ -380,6 +389,7 @@ function loadStore(): Store {
       pinnedOrder: Array.isArray(item.pinnedOrder) ? item.pinnedOrder.filter((id): id is string => typeof id === 'string') : [],
       pinnedGrouped: item.pinnedGrouped === true,
       inventoryGrouped: item.inventoryGrouped === true,
+      effects: Array.isArray(item.effects) ? item.effects.filter((e): e is Effect => !!e && typeof e.id === 'string' && typeof e.label === 'string').map((e) => ({ ...e, evasion: Number(e.evasion) || 0, armor: Number(e.armor) || 0, until: (e.until === 'short' || e.until === 'long' ? e.until : 'manual') as Effect['until'] })) : [],
       portrait: typeof item.portrait === 'string' && item.portrait.startsWith('data:image/') ? item.portrait : undefined,
       gold: {
         ...item.gold,
@@ -500,8 +510,8 @@ function ResourceTrack({ label, values, solid, onChange, onSolidChange }: {
   </div>;
 }
 
-function StatWidget({ label, value, onChange, kind }: {
-  label: string; value: string; onChange: (value: string) => void; kind: 'evasion' | 'armor';
+function StatWidget({ label, value, onChange, kind, total }: {
+  label: string; value: string; onChange: (value: string) => void; kind: 'evasion' | 'armor'; total?: number;
 }) {
   return <div className={`stat-widget stat-${kind}`}>
     <div className="stat-art">
@@ -520,6 +530,7 @@ function StatWidget({ label, value, onChange, kind }: {
         </>}
       </svg>
       <input aria-label={label} value={value} onChange={(event) => onChange(event.target.value)} />
+      {total !== undefined && <span className="stat-total" title={`${label} with your active effects (base ${value || 0})`}>= {total}</span>}
     </div>
     <span className="stat-ribbon">{label}</span>
   </div>;
@@ -789,7 +800,8 @@ export default function App() {
   }, []);
   const character = useMemo(() => store.characters.find((item) => item.id === store.activeId) ?? store.characters[0], [store]);
   /** One armor mark per point of armor score, at most 12. */
-  const armorSlots = Math.max(0, Math.min(12, Math.floor(Number(character.armorValue.trim().replace(/^\+/, ''))) || 0));
+  const effectBonus = effectTotals(character.effects);
+  const armorSlots = Math.max(0, Math.min(12, (Math.floor(Number(character.armorValue.trim().replace(/^\+/, ''))) || 0) + effectBonus.armor));
   const loadoutCards = character.inventoryCards.filter((card) => card.location === 'inventory' && card.kind === 'domain');
   const loadoutCount = loadoutCards.length;
   const loadoutRecall = loadoutCards.reduce((sum, card) => sum + (card.catalogMeta?.recallCost ?? 0), 0);
@@ -830,6 +842,108 @@ export default function App() {
       return catalogSort === 'name-desc' ? b.name.localeCompare(a.name) : a.name.localeCompare(b.name);
     });
   }, [catalog, catalogFilter, catalogSearch, catalogSort]);
+
+  // ---- Undo / redo: snapshots of the whole library, merged when changes come in quick bursts (typing, dragging)
+  const past = useRef<Store[]>([]);
+  const future = useRef<Store[]>([]);
+  const prevStore = useRef<Store>(store);
+  const lastChange = useRef(0);
+  const fromHistory = useRef(false);
+  const [historySize, setHistorySize] = useState({ undo: 0, redo: 0 });
+  useEffect(() => {
+    if (prevStore.current === store) return;
+    if (fromHistory.current) fromHistory.current = false;
+    else {
+      const now = Date.now();
+      if (now - lastChange.current > 500) { past.current.push(prevStore.current); if (past.current.length > 50) past.current.shift(); }
+      lastChange.current = now;
+      future.current = [];
+    }
+    prevStore.current = store;
+    setHistorySize({ undo: past.current.length, redo: future.current.length });
+  }, [store]);
+  const undo = () => {
+    const back = past.current.pop();
+    if (!back) { tell('Nothing to undo.'); return; }
+    future.current.push(store); fromHistory.current = true; lastChange.current = 0;
+    setStore(back); tell('Undone.');
+  };
+  const redo = () => {
+    const next = future.current.pop();
+    if (!next) { tell('Nothing to redo.'); return; }
+    past.current.push(store); fromHistory.current = true; lastChange.current = 0;
+    setStore(next); tell('Redone.');
+  };
+  const historyRef = useRef({ undo, redo });
+  historyRef.current = { undo, redo };
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+      const key = event.key.toLowerCase();
+      if (key !== 'z' && key !== 'y') return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) return; // typing keeps the browser's own undo
+      event.preventDefault();
+      if (key === 'y' || event.shiftKey) historyRef.current.redo(); else historyRef.current.undo();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  // ---- Automatic backups: rolling snapshots in IndexedDB and an optional file on the computer
+  const [backupOpen, setBackupOpen] = useState(false);
+  const [snapRefresh, setSnapRefresh] = useState(0);
+  const [fileHandle, setFileHandle] = useState<FileHandle | null>(null);
+  const [fileReady, setFileReady] = useState(false);
+  const [lastFileWrite, setLastFileWrite] = useState(0);
+  const lastSnap = useRef(0);
+  const storeRef = useRef(store);
+  storeRef.current = store;
+  const isBlankStore = (value: Store) => value.characters.length === 1 && value.characters[0].name === 'Unnamed character'
+    && JSON.stringify({ ...value.characters[0], id: '' }) === JSON.stringify({ ...freshStore().characters[0], id: '' });
+  const snapshotNow = () => {
+    const current = storeRef.current;
+    if (isBlankStore(current)) return;
+    lastSnap.current = Date.now();
+    void saveSnapshot(JSON.stringify(current), current.characters.map((c) => c.name || 'Unnamed').join(', ')).then(() => setSnapRefresh((n) => n + 1));
+  };
+  useEffect(() => {
+    const timer = window.setTimeout(() => { if (Date.now() - lastSnap.current > 5 * 60000) snapshotNow(); }, 8000);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [store]);
+  useEffect(() => {
+    const onHide = () => { if (document.visibilityState === 'hidden' && Date.now() - lastSnap.current > 60000) snapshotNow(); };
+    document.addEventListener('visibilitychange', onHide);
+    return () => document.removeEventListener('visibilitychange', onHide);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    let alive = true;
+    void getHandle().then(async (handle) => { if (alive && handle) { setFileHandle(handle); setFileReady(await canWrite(handle)); } });
+    // A wiped browser profile starts blank: offer the snapshots straight away.
+    void (async () => {
+      let empty = false;
+      try { empty = !localStorage.getItem(KEY); } catch { /* ignore */ }
+      if (empty && (await listSnapshots()).length) { setBackupOpen(true); tell('Your sheet was empty, but backups exist. Pick one to restore.'); }
+    })();
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    if (!fileHandle || !fileReady) return;
+    const timer = window.setTimeout(async () => {
+      if (await writeFile(fileHandle, JSON.stringify(store, null, 2))) { setLastFileWrite(Date.now()); markExported(); }
+      else setFileReady(false);
+    }, 4000);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [store, fileHandle, fileReady]);
+  const restoreSnapshot = (json: string) => {
+    snapshotNow();
+    const restored = parseStore(json);
+    setStore(restored); setBackupOpen(false); tell('Backup restored. Ctrl+Z undoes it.');
+  };
 
   useEffect(() => {
     setSaveState('saving');
@@ -1149,6 +1263,9 @@ export default function App() {
             ? <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z" /></svg>
             : <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4" /></svg>}
         </button>
+        <button type="button" className="icon-btn" onClick={undo} disabled={!historySize.undo} aria-label="Undo" title="Undo (Ctrl+Z)">↶</button>
+        <button type="button" className="icon-btn" onClick={redo} disabled={!historySize.redo} aria-label="Redo" title="Redo (Ctrl+Shift+Z)">↷</button>
+        <button type="button" className={fileHandle && !fileReady ? 'attention' : ''} onClick={() => setBackupOpen(true)} title={fileHandle && !fileReady ? 'Backup file paused: click to continue' : 'Automatic backups'}>Backups{fileHandle && !fileReady ? ' !' : ''}</button>
         <button onClick={() => { downloadJson(`${safeFilename(character.name)}.json`, { format: 'daggerheart-character', version: 1, character }); markExported(); }}>Export character</button>
         <button onClick={() => { downloadJson('daggerheart-library.json', store); markExported(); }}>Export library</button>
         <button className="primary" onClick={() => fileRef.current?.click()}>Import JSON</button>
@@ -1210,13 +1327,14 @@ export default function App() {
       <div className="character-overview">
         <div className="overview-defenses">
           <div className="defenses">
-            <StatWidget label="Evasion" value={character.evasion} onChange={(v) => update({ evasion: v })} kind="evasion" />
-            <StatWidget label="Armor" value={character.armorValue} onChange={(v) => update({ armorValue: v })} kind="armor" />
+            <StatWidget label="Evasion" value={character.evasion} onChange={(v) => update({ evasion: v })} kind="evasion" total={effectBonus.evasion ? (Number(character.evasion.trim().replace(/^\+/, '')) || 0) + effectBonus.evasion : undefined} />
+            <StatWidget label="Armor" value={character.armorValue} onChange={(v) => update({ armorValue: v })} kind="armor" total={effectBonus.armor ? (Number(character.armorValue.trim().replace(/^\+/, '')) || 0) + effectBonus.armor : undefined} />
             {armorSlots > 0
               ? <Track label="Armor marks" values={character.armorMarks.slice(0, armorSlots)} shape="shield"
                   onChange={(v) => update({ armorMarks: character.armorMarks.map((_, i) => i < armorSlots ? !!v[i] : false) })} />
               : <div className="track-wrap track-wrap-shields"><div className="track-title"><span>Armor marks</span></div><p className="armor-hint">Type your armor score to get one mark per point (up to 12).</p></div>}
           </div>
+          <Effects effects={character.effects ?? []} onChange={(effects) => update({ effects })} />
         </div>
         <section className="panel traits-panel" aria-label="Traits">
           <div className="traits">
@@ -1383,7 +1501,7 @@ export default function App() {
     {notice && <div className={'toast ' + notice.tone} role={notice.tone === 'error' ? 'alert' : 'status'} key={notice.key}>
       <span>{notice.text}</span><button type="button" aria-label="Dismiss" onClick={() => setNotice(null)}>×</button>
     </div>}
-    {backupDue && !notice && <div className="toast backup" role="status">
+    {backupDue && !(fileHandle && fileReady) && !notice && <div className="toast backup" role="status">
       <span>It has been a while since your last backup. Export your library so your characters are safe.</span>
       <button type="button" onClick={() => { downloadJson('daggerheart-library.json', store); markExported(); tell('Library exported.'); }}>Export now</button>
       <button type="button" aria-label="Remind me later" title="Remind me in 3 days" onClick={snoozeBackup}>Later</button>
@@ -1400,9 +1518,16 @@ export default function App() {
           ...(change.armor ? { armorMarks: fill(character.armorMarks, count(character.armorMarks.slice(0, armorSlots)) + change.armor, armorSlots) } : {}),
           ...(change.hope ? { hope: fill(character.hope, count(character.hope) + change.hope) } : {}),
           inventoryCards: clearUsed(character.inventoryCards, kind === 'short' ? 'short' : 'long'),
+          effects: clearEffectsOnRest(character.effects, kind),
         });
       }}
       onClose={() => setRestOpen(false)} />}
+
+    {backupOpen && <BackupPanel fileName={fileHandle?.name ?? ''} fileReady={fileReady} lastFileWrite={lastFileWrite} refreshKey={snapRefresh}
+      onFileChosen={(handle) => { setFileHandle(handle); setFileReady(true); }}
+      onFileGrant={async () => { if (fileHandle && await grant(fileHandle)) setFileReady(true); }}
+      onFileForget={() => { setFileHandle(null); setFileReady(false); }}
+      onRestore={restoreSnapshot} onClose={() => setBackupOpen(false)} />}
 
     {journalOpen && <JournalDrawer characterName={character.name} journal={character.journal}
       onChange={(journal) => update({ journal })} onClose={() => setJournalOpen(false)} />}

@@ -644,7 +644,6 @@ function EquippedCard({ card, empty, onOpen, onUnequip, kind, onAttack }: { card
   if (!card) return <button type="button" className={`equipped-card empty is-${kind}`} onClick={onOpen}>{empty}</button>;
   return <div className={`equipped-card is-${kind}` + (card.artwork ? ' has-art' : '')}>
     <span className="equipped-mark" aria-hidden="true" />
-    <button type="button" className="equipped-unequip" aria-label={`Unequip ${card.name}`} title="Unequip (the sheet keeps the text)" onClick={() => onUnequip(card)}>×</button>
     {card.artwork && <CardArt card={card} className="equipped-art" />}
     <h4 className="equipped-name">{card.name || 'Untitled card'}</h4>
     {kind === 'weapon' && onAttack && <button type="button" className="equipped-attack" onClick={onAttack} title="Attack: roll Duality with this weapon, then Hit or Miss">

@@ -195,10 +195,11 @@ export default function DiceRoller(props: RollerProps) {
   const spinsDie = (which: string) => dualityRolling && (only == null || only === which);
   const cantPay = !!ability && (hopeNeeded > resources.hope || need('stress') > resources.stressFree || need('hp') > resources.hpFree);
   const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const animate = (kind: 'duality' | 'damage', frame: () => void, done: () => void) => {
+  const animate = (kind: 'duality' | 'damage', frame: () => void, done: () => void, single: string | number | null = null) => {
     window.clearTimeout(timer.current); window.clearInterval(ticker.current);
-    setOnly(null); setRollKind(kind); setRolling(true);
-    if (kind === 'duality') setSpin((s) => s + 1); else setDmgSpin((s) => s + 1);
+    setOnly(single); setRollKind(kind); setRolling(true);
+    // a single rerolled die keeps the others as they are: no new spin key for them
+    if (single === null) { if (kind === 'duality') setSpin((s) => s + 1); else setDmgSpin((s) => s + 1); }
     ticker.current = window.setInterval(frame, 70);
     pendingDone.current = done;
     timer.current = window.setTimeout(() => { window.clearInterval(ticker.current); pendingDone.current = null; setRolling(false); setOnly(null); done(); }, reduced ? 250 : 1100);
@@ -272,7 +273,6 @@ export default function DiceRoller(props: RollerProps) {
     const next: Duality = { ...old, id: Date.now(), hope, fear, extra, total, crit, outcome, hopeGain: outcome === 'fear' ? 0 : 1, stressChange: crit ? 1 : 0 };
     if (old.difficulty) next.success = crit || total >= old.difficulty;
     playRoll(reduced ? 250 : 1100, 1);
-    setOnly(which);
     animate('duality', () => setShown({ hope: which === 'hope' ? roll(12) : old.hope, fear: which === 'fear' ? roll(12) : old.fear, extra: which === 'extra' ? roll(6) : old.extra ?? 0 }), () => {
       setShown({ hope, fear, extra: extra ?? 0 });
       setResult(next);
@@ -290,7 +290,7 @@ export default function DiceRoller(props: RollerProps) {
       void due;
       if (dh || ds || dhp) latest.current.onApply({ hope: dh, stress: ds, hp: dhp });
       setHistory((h) => [`${next.title}: ${total} (rerolled ${which === 'extra' ? (old.extraSign === -1 ? 'disadvantage' : 'advantage') : which}) ${crit ? '(critical)' : outcome === 'hope' ? '(Hope)' : '(Fear)'}`, ...h].slice(0, 3));
-    });
+    }, which);
   };
 
   /** Clicking a damage or Dice-tab die rolls that die again and updates the total. */
@@ -300,7 +300,6 @@ export default function DiceRoller(props: RollerProps) {
     if (!set) return;
     const value = roll(set.sides);
     playRoll(reduced ? 250 : 1100, 1);
-    setOnly(index);
     const apply = (dice: number[]) => {
       if (target === 'free') { setFree({ dice, sides: set.sides }); return; }
       const d = damage!;
@@ -311,7 +310,7 @@ export default function DiceRoller(props: RollerProps) {
       apply(dice);
       const sum = dice.reduce((a, b) => a + b, 0);
       setHistory((h) => [target === 'free' ? `${dice.length}d${set.sides}: ${dice.join(' + ')} = ${sum} (rerolled)` : `Damage: ${sum + damage!.flat + damage!.crit} (rerolled)`, ...h].slice(0, 3));
-    });
+    }, index);
   };
 
   /** The Dice tab: any number of d4 to d20, rolled with the same animation and sound. */

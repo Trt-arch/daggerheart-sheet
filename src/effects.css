@@ -45,16 +45,16 @@
 .character-overview .traits-panel .traits { width: 100%; }
 
 /* Equipped weapon / armor card beside its boxes: just the name and the player's artwork, tinted by card type */
-.equipped-row { display: grid; grid-template-columns: minmax(130px, 170px) minmax(0, 1fr); gap: 14px; align-items: start; }
+.equipped-row { display: grid; grid-template-columns: minmax(130px, 170px) minmax(0, 1fr); gap: 14px; align-items: center; }
 .equipped-fields { min-width: 0; }
-.equipped-card { --tint: #d36a6a; position: relative; overflow: hidden; display: grid; gap: 8px; align-content: start; padding: 12px; min-height: 84px; border-radius: 10px; border: 1.5px solid var(--tint);
+.equipped-card { justify-self: center; width: 100%; text-align: center; --tint: #d36a6a; position: relative; overflow: hidden; display: grid; gap: 8px; align-content: start; padding: 12px; min-height: 84px; border-radius: 10px; border: 1.5px solid var(--tint);
   background: linear-gradient(160deg, color-mix(in srgb, var(--tint) 22%, transparent), color-mix(in srgb, var(--tint) 6%, transparent)); }
 .equipped-card.is-armor { --tint: #62b57a; }
 .equipped-mark { position: absolute; right: -6px; bottom: -8px; width: 74px; height: 74px; background: var(--tint); opacity: .3; pointer-events: none; -webkit-mask: var(--kind-icon) center / contain no-repeat; mask: var(--kind-icon) center / contain no-repeat; }
 .equipped-card.is-weapon { --kind-icon: url('./assets/kind-weapon.png'); }
 .equipped-card.is-armor { --kind-icon: url('./assets/kind-armor.png'); }
 .equipped-art { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--tint) 60%, transparent); }
-.equipped-name { margin: 0; padding-right: 18px; font: 700 14px/1.25 Georgia, serif; letter-spacing: .04em; text-transform: uppercase; color: color-mix(in srgb, var(--tint) 45%, #fff); }
+.equipped-name { margin: 0; padding: 0 14px; font: 700 14px/1.25 Georgia, serif; letter-spacing: .04em; text-transform: uppercase; color: color-mix(in srgb, var(--tint) 45%, #fff); }
 .equipped-card.empty { place-items: center; text-align: center; border-style: dashed; color: inherit; opacity: .75; cursor: pointer; font: inherit; font-size: 12px; background: transparent; }
 .equipped-card.empty:hover { opacity: 1; background: color-mix(in srgb, var(--tint) 10%, transparent); }
 .equipped-unequip { position: absolute; top: 4px; right: 6px; z-index: 1; border: 0; background: none; color: inherit; font-size: 16px; cursor: pointer; opacity: .6; }
@@ -91,3 +91,20 @@
   background: linear-gradient(160deg, color-mix(in srgb, var(--tint) 14%, transparent), transparent 55%), linear-gradient(145deg, rgba(255,255,255,.035), transparent 45%), #1a1f27; }
 .inventory-card-domain[class*="domain-"]::after { content: ''; position: absolute; right: 8px; bottom: 8px; width: 58px; height: 58px; background: var(--tint); opacity: .4; pointer-events: none;
   -webkit-mask: var(--kind-icon) center / contain no-repeat; mask: var(--kind-icon) center / contain no-repeat; }
+
+/* Domain cards: border and a light accent only */
+.inventory-card-domain[class*="domain-"] { background: linear-gradient(160deg, color-mix(in srgb, var(--tint) 5%, transparent), transparent 55%), linear-gradient(145deg, rgba(255,255,255,.035), transparent 45%), #1a1f27; border-color: color-mix(in srgb, var(--tint) 85%, #545d68); }
+.inventory-card-domain[class*="domain-"] .inventory-card-type { color: color-mix(in srgb, var(--tint) 75%, #fff); }
+/* Compact detail rows (Trait, Range, Damage...) on cards in the inventory */
+.inventory-secondary-view .pinned-card .base-card-detail, .pinned-card .base-card-detail { display: inline-block; margin: 0 10px 0 0; padding: 0; border: 0; font-size: 11px; }
+.pinned-card .inventory-card-content { gap: 4px; }
+.inventory-card.pinned-card .inventory-card-content .base-card-detail { display: inline-block; margin: 0 10px 0 0; padding: 0; border: 0; font-size: 11px; }
+
+/* Card database: denser cards so more fit on screen */
+.base-card-grid { grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 10px; align-items: start; }
+.base-card { gap: 5px; padding: 10px 11px; }
+.base-card h4 { font-size: 15px; margin: 0; }
+.base-card .base-card-meta { font-size: 10px; line-height: 1.35; letter-spacing: .03em; }
+.base-card .base-card-description, .base-card .base-card-feature p { font-size: 12px; line-height: 1.45; }
+.base-card .base-card-feature { padding: 5px 8px; }
+.base-card .base-card-add { padding: 6px 8px; font-size: 12px; margin-top: 2px; }

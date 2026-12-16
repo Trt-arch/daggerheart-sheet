@@ -715,7 +715,7 @@ function CardFace({ card, part = 'all', onAbility, onToggleUsed }: { card: Inven
       </>
     ))}
     {showTop && card.catalogDetails?.map((detail, index) => <div className="base-card-detail" key={detail.label + '-' + index}><strong>{detail.label}:</strong> {detail.value}</div>)}
-    {showMore && card.description && (card.kind === 'domain' && onAbility && abilitiesOf(card).length
+    {showMore && card.description && !((card.kind === 'weapon' || card.kind === 'armor') && card.catalogFeatures?.length) && (card.kind === 'domain' && onAbility && abilitiesOf(card).length
       ? <AbilityList card={card} onAbility={onAbility} onToggleUsed={onToggleUsed} />
       : <p className="base-card-description"><CardText value={card.description} /></p>)}
     {showTop && card.catalogMeta?.personalities?.length ? <div className="base-card-tags">{card.catalogMeta.personalities.map((tag) => <span key={tag}>{tag}</span>)}</div> : null}
@@ -733,7 +733,7 @@ function CardFace({ card, part = 'all', onAbility, onToggleUsed }: { card: Inven
         </div>))}
     </div>)}
     {showTop && card.kind === 'domain' && card.catalogMeta?.recallCost !== undefined && <div className="base-card-footnote">Recall cost: {card.catalogMeta.recallCost}</div>}
-    {showTop && (card.kind === 'weapon' || card.kind === 'item' || card.kind === 'consumable') && (
+    {showTop && (card.kind === 'weapon' || card.kind === 'item' || card.kind === 'consumable') && !(card.kind === 'weapon' && card.catalogDetails?.some((d) => /^(trait|range|damage)$/i.test(d.label))) && (
       <div className="base-card-detail">
         {card.kind === 'weapon' && <>{card.traitRange && <span>{card.traitRange} · </span>}{card.damage}</>}
         {(card.kind === 'item' || card.kind === 'consumable') && 'Quantity: ' + card.quantity}
@@ -1757,7 +1757,7 @@ export default function App() {
                     </div>
                     <h4>{entry.name}</h4>
                     {metadata && <div className="base-card-meta">{metadata}</div>}
-                    {entry.description && <p className="base-card-description"><CardText value={entry.description} /></p>}
+                    {entry.description && !(entry.features?.length && (entry.category === 'weapon' || entry.category === 'armor')) && <p className="base-card-description"><CardText value={entry.description} /></p>}
                     {entry.features?.map((feature, index) => <div className="base-card-feature" key={index}>
                       {feature.name && <strong>{feature.name}</strong>}
                       {feature.text && <p><CardText value={feature.text} /></p>}

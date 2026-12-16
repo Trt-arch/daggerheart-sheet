@@ -188,3 +188,5 @@ html[data-theme="light"] .inventory-scrim { background: rgba(0, 0, 0, .35); }
 
 /* Feature boxes grow with their text */
 .field.notes textarea.auto-height { overflow: hidden; resize: none; }
+
+.equip-btn.equip-text { width: auto; height: auto; padding: 4px 12px; font-size: .78rem; font-weight: 700; border-radius: 14px; }

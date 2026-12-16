@@ -139,6 +139,31 @@ const LORE_CATEGORIES: ReadonlySet<string> = new Set(['class', 'subclass', 'ance
 const isLoreCard = (card: Pick<InventoryCard, 'catalogId' | 'catalogCategory'>) =>
   !!card.catalogId && !!card.catalogCategory && LORE_CATEGORIES.has(card.catalogCategory);
 
+/** Homebrew class and subclass cards keep only their abilities: backstory, connections, questions and notes about intent are dropped. */
+const FLAVOR_NAME = /^(new domain card type|intended flavou?r|background questions?|connections?|class items?|notes?)\b/i;
+const isHomebrew = (book?: string) => /homebrew/i.test(book ?? '');
+const stripFlavor = (features: CardFeature[]) => features.filter((f) => !FLAVOR_NAME.test(f.name.trim()));
+function cleanHomebrewClass<T extends { category?: string; kind?: string; source?: { book: string }; catalogSource?: { book: string }; features?: CardFeature[]; catalogFeatures?: CardFeature[]; description?: string }>(item: T): T {
+  const kind = item.category ?? item.kind;
+  if ((kind !== 'class' && kind !== 'subclass') || !isHomebrew((item.source ?? item.catalogSource)?.book)) return item;
+  return { ...item, description: '', ...(item.features ? { features: stripFlavor(item.features) } : {}), ...(item.catalogFeatures ? { catalogFeatures: stripFlavor(item.catalogFeatures) } : {}) };
+}
+const plainText = (v: string) => v.replace(/\*\*(.+?)\*\*/g, '$1').replace(/(^|[\s(])_(.+?)_(?=[\s).,;:!?]|$)/g, '$1$2').trim();
+/** What an equipped class card writes into the sheet: its Hope feature, and its other abilities. */
+function classSheetText(card: InventoryCard) {
+  const feats = card.catalogFeatures ?? [];
+  const line = (f: CardFeature, name: string) => plainText(name ? `${name}: ${f.text}` : f.text);
+  const hope = feats.filter((f) => /^hope feature/i.test(f.name)).map((f) => line(f, f.name.replace(/^hope feature:?\s*/i, '').trim())).join('\n\n');
+  const rest = feats.filter((f) => !/^hope feature/i.test(f.name) && f.text).map((f) => line(f, f.name)).join('\n\n');
+  return { hope, rest };
+}
+/** The subclass abilities, in the order you gain them. */
+function subclassSheetText(card: InventoryCard) {
+  const tiers = (card.catalogSections ?? []).filter((t) => t.features.length).map((t) => `${t.tier.toUpperCase()}\n` + t.features.map((f) => plainText(`${f.name}: ${f.text}`)).join('\n'));
+  const loose = (card.catalogFeatures ?? []).filter((f) => f.text).map((f) => plainText(`${f.name}: ${f.text}`));
+  return [...loose, ...tiers].join('\n\n');
+}
+
 function inventoryCardFromBase(entry: BaseCardEntry): InventoryCard {
   let subtitle = '';
   if (entry.category === 'domain') subtitle = [entry.domain, entry.cardType, entry.level ? `Level ${entry.level}` : ''].filter(Boolean).join(' · ');
@@ -243,6 +268,7 @@ function parseCardPack(raw: unknown): CardPack | null {
       domains: Array.isArray(item.domains) ? item.domains.filter((d) => typeof d === 'string') : undefined,
       source: item.source && typeof item.source.book === 'string' ? { book: item.source.book.slice(0, 160) } : undefined,
     });
+    entries[entries.length - 1] = cleanHomebrewClass(entries[entries.length - 1]);
   }
   if (!entries.length) return null;
   const name = text(data.name, 120)?.trim() || 'Card pack';
@@ -289,7 +315,7 @@ function transformationFeaturesFromText(value: string): CardFeature[] {
 
 function migrateInventoryCards(character: Character): InventoryCard[] {
   const existing = Array.isArray(character.inventoryCards)
-    ? character.inventoryCards.filter(isInventoryCard).map((card) => ({
+    ? character.inventoryCards.filter(isInventoryCard).map(cleanHomebrewClass).map((card) => ({
         ...card,
         location: card.location ?? 'inventory',
         ...(isLoreCard(card) ? { description: '' } : {}),
@@ -1328,6 +1354,18 @@ export default function App() {
       other.id === card.id ? { ...other, equipped: true } : other.kind === 'armor' ? { ...other, equipped: false } : other),
     armor: armorFromCard(card),
   });
+  /** Equipping a class writes its Hope feature and abilities into the sheet; a subclass adds its abilities after them. */
+  const equipLore = (card: InventoryCard) => {
+    const kind = card.kind;
+    const cards = character.inventoryCards.map((other) => other.id === card.id ? { ...other, equipped: true } : other.kind === kind ? { ...other, equipped: false } : other);
+    const cls = kind === 'class' ? card : cards.find((c) => c.kind === 'class' && c.equipped);
+    const sub = kind === 'subclass' ? card : cards.find((c) => c.kind === 'subclass' && c.equipped);
+    const patch: Partial<Character> = {};
+    const { hope, rest } = cls ? classSheetText(cls) : { hope: '', rest: '' };
+    if (cls) patch.hopeFeature = hope || character.hopeFeature;
+    patch.classFeature = [rest, sub ? subclassSheetText(sub) : ''].filter(Boolean).join('\n\n') || character.classFeature;
+    update({ inventoryCards: cards, ...patch });
+  };
   const unequipCard = (card: InventoryCard) => updateInventoryCard(card.id, { equipped: false, equippedSlot: undefined });
   const tokenCtx: TokenCtx = {
     traits: character.traits, spellcast: character.spellcastTrait, level: Number(character.level) || 1,
@@ -2160,6 +2198,11 @@ export default function App() {
                   const location = card.location ?? 'inventory';
                   return (
                     <>
+                    {location === 'inventory' && (card.kind === 'class' || card.kind === 'subclass') && <div className="equip-row">
+                      <button type="button" className={'equip-btn equip-text' + (card.equipped ? ' on' : '')} aria-pressed={!!card.equipped}
+                        title={card.equipped ? `Equipped ${card.kind} (click to remove the mark; the sheet keeps its text)` : card.kind === 'class' ? 'Equip as your class: fills the Hope feature and Class feature boxes' : 'Equip as your subclass: adds its abilities to the Class feature box'}
+                        onClick={() => card.equipped ? unequipCard(card) : equipLore(card)}>{card.equipped ? `Equipped ${card.kind}` : `Equip ${card.kind}`}</button>
+                    </div>}
                     {location === 'inventory' && (card.kind === 'weapon' || card.kind === 'armor') && <div className="equip-row">
                       {card.kind === 'weapon' ? (['primary', 'secondary'] as const).map((slot) => {
                         const on = card.equipped && card.equippedSlot === slot;

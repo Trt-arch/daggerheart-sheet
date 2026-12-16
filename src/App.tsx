@@ -636,6 +636,12 @@ function EquippedCard({ card, empty, onOpen, onUnequip, kind }: { card?: Invento
   </div>;
 }
 
+/** Classes for a card in the inventory or pinned deck; domain cards also get their domain, which picks their icon and colour. */
+function cardClassName(card: InventoryCard) {
+  const domain = card.kind === 'domain' ? (card.catalogMeta?.domain ?? '').toLowerCase().replace(/[^a-z]/g, '') : '';
+  return 'inventory-card inventory-card-' + card.kind + (card.catalogId ? ' inventory-card-catalog' : '') + (domain ? ' domain-' + domain : '');
+}
+
 function cardTypeLabelFor(card: InventoryCard): string {
   return card.catalogCategory
     ? CATEGORY_LABELS[card.catalogCategory].toUpperCase()
@@ -1509,7 +1515,7 @@ export default function App() {
                   onReorder={(pinnedOrder) => update({ pinnedOrder })}
                   onUnpin={(card) => updateInventoryCard(card.id, { pinned: false })}
                   typeLabel={cardTypeLabelFor}
-                  className={(card) => 'inventory-card inventory-card-' + card.kind + (card.catalogId ? ' inventory-card-catalog' : '')}
+                  className={(card) => cardClassName(card)}
                   renderCard={(card, part) => <CardFace card={card} part={part} onAbility={openAbility} onToggleUsed={setAbilityUsed} />} />
               )}
             </Section>
@@ -1819,7 +1825,7 @@ export default function App() {
                     ? character.inventoryCards.find((other) => other.id === orderedIds[next++]) ?? card : card) });
                 }}
                 typeLabel={cardTypeLabelFor}
-                className={(card) => 'inventory-card inventory-card-' + card.kind + (card.catalogId ? ' inventory-card-catalog' : '')}
+                className={(card) => cardClassName(card)}
                 renderActions={(card) => {
                   const location = card.location ?? 'inventory';
                   return (

@@ -75,3 +75,19 @@
   content: ''; position: absolute; right: 8px; bottom: 8px; width: 54px; height: 54px; background: var(--tint); opacity: .22; pointer-events: none;
   -webkit-mask: var(--kind-icon) center / contain no-repeat; mask: var(--kind-icon) center / contain no-repeat;
 }
+
+/* Domain cards: the SRD domain icon and a colour per domain */
+.inventory-card-domain.domain-arcana { --tint: #9b7be0; --kind-icon: url('./assets/domain-arcana.png'); }
+.inventory-card-domain.domain-blade { --tint: #e0784f; --kind-icon: url('./assets/domain-blade.png'); }
+.inventory-card-domain.domain-bone { --tint: #cfc7a6; --kind-icon: url('./assets/domain-bone.png'); }
+.inventory-card-domain.domain-codex { --tint: #5aa9c9; --kind-icon: url('./assets/domain-codex.png'); }
+.inventory-card-domain.domain-grace { --tint: #e08ab4; --kind-icon: url('./assets/domain-grace.png'); }
+.inventory-card-domain.domain-midnight { --tint: #7a7ae0; --kind-icon: url('./assets/domain-midnight.png'); }
+.inventory-card-domain.domain-sage { --tint: #6cbf6c; --kind-icon: url('./assets/domain-sage.png'); }
+.inventory-card-domain.domain-splendor { --tint: #e8c24f; --kind-icon: url('./assets/domain-splendor.png'); }
+.inventory-card-domain.domain-valor { --tint: #d9605e; --kind-icon: url('./assets/domain-valor.png'); }
+.inventory-card-domain.domain-dread { --tint: #a05fb0; --kind-icon: url('./assets/domain-dread.png'); }
+.inventory-card-domain[class*="domain-"] { border-color: color-mix(in srgb, var(--tint) 70%, #545d68);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--tint) 14%, transparent), transparent 55%), linear-gradient(145deg, rgba(255,255,255,.035), transparent 45%), #1a1f27; }
+.inventory-card-domain[class*="domain-"]::after { content: ''; position: absolute; right: 8px; bottom: 8px; width: 58px; height: 58px; background: var(--tint); opacity: .4; pointer-events: none;
+  -webkit-mask: var(--kind-icon) center / contain no-repeat; mask: var(--kind-icon) center / contain no-repeat; }

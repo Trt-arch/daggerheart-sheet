@@ -190,3 +190,19 @@ html[data-theme="light"] .inventory-scrim { background: rgba(0, 0, 0, .35); }
 .field.notes textarea.auto-height { overflow: hidden; resize: none; }
 
 .equip-btn.equip-text { width: auto; height: auto; padding: 4px 12px; font-size: .78rem; font-weight: 700; border-radius: 14px; }
+
+/* Hope / class feature text: part of the sheet, not a form box */
+.feature-label { display: block; width: 100%; margin-bottom: 6px; color: var(--gold-bright); text-align: center; font-size: 10px; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; }
+.feature-read .feature-body { padding: 2px 4px; border-radius: 6px; cursor: text; line-height: 1.55; font-size: .93rem; color: #dcd8cf; outline: none; border: 1px solid transparent; transition: border-color .15s, background .15s; }
+.feature-read .feature-body:hover { border-color: rgba(217,180,106,.25); background: rgba(255,255,255,.02); }
+.feature-read .feature-body:focus-visible { border-color: var(--gold); }
+.feature-read p { margin: 0 0 .65em; }
+.feature-read p:last-child { margin-bottom: 0; }
+.feature-read strong { color: #f3ecda; font-weight: 700; }
+.feature-read.center { text-align: center; }
+.feature-read .feature-tier { margin: .9em 0 .35em; color: var(--gold-bright); font-size: .7rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; opacity: .9; }
+.feature-read .feature-tier:first-child { margin-top: 0; }
+.feature-read .feature-tier::first-letter { text-transform: uppercase; }
+.feature-empty { opacity: .45; font-style: italic; }
+.field.feature-edit textarea { min-height: 3.2em; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

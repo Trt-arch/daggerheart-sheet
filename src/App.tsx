@@ -512,6 +512,35 @@ function AutoField({ label, value, onChange, minChars = 10 }: { label: string; v
     </span></label>;
 }
 
+/**
+ * Feature text that reads like part of the sheet: each "Ability: text" paragraph shows the ability in bold and the rest as normal text.
+ * Click it (or the pencil) to edit the raw text; it returns to the formatted view when you leave the box.
+ */
+function FeatureText({ label, value, onChange, center = false, placeholder }: { label: string; value: string; onChange: (value: string) => void; center?: boolean; placeholder: string }) {
+  const [editing, setEditing] = useState(false);
+  const area = useRef<HTMLTextAreaElement>(null);
+  const fit = () => { const el = area.current; if (!el) return; el.style.height = 'auto'; el.style.height = `${el.scrollHeight + 2}px`; };
+  useLayoutEffect(() => { if (editing) { fit(); area.current?.focus(); } }, [editing, value]);
+  if (editing) {
+    return <label className="field notes feature-edit"><span className="sr-only">{label}</span>
+      <textarea ref={area} aria-label={label} className="auto-height" value={value} onChange={(event) => onChange(event.target.value)}
+        onBlur={() => setEditing(false)} onKeyDown={(event) => { if (event.key === 'Escape') setEditing(false); }} /></label>;
+  }
+  const blocks = value.split(/\n{2,}/).map((block) => block.trim()).filter(Boolean);
+  const body = blocks.flatMap((block, i) => block.split('\n').map((line, j) => {
+    const text = line.trim();
+    if (/^[A-Z][A-Z ]{3,}$/.test(text)) return <h4 key={`${i}-${j}`} className="feature-tier">{text.toLowerCase()}</h4>;
+    const m = /^([^:\n]{1,70}):\s+([\s\S]*)$/.exec(text);
+    return <p key={`${i}-${j}`}>{m ? <><strong>{m[1]}{/[.!?]$/.test(m[1]) ? "" : "."}</strong> {m[2]}</> : text}</p>;
+  }));
+  return <div className={'feature-read' + (center ? ' center' : '') + (value.trim() ? '' : ' empty')}>
+    <div className="feature-body" role="button" tabIndex={0} aria-label={`${label}: click to edit`} title="Click to edit"
+      onClick={() => setEditing(true)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setEditing(true); } }}>
+      {value.trim() ? body : <p className="feature-empty">{placeholder}</p>}
+    </div>
+  </div>;
+}
+
 /** A text box that grows to show everything typed in it. */
 function Notes({ label, value, onChange, rows = 3 }: {
   label: string; value: string; onChange: (value: string) => void; rows?: number;
@@ -1704,7 +1733,8 @@ export default function App() {
                 <Track label="Hope" fill values={character.hope} onChange={(v) => update({ hope: v })} shape="diamond" />
               </div>
               <div className="hope-feature">
-                <Notes label="Hope feature" value={character.hopeFeature} onChange={(v) => update({ hopeFeature: v })} rows={2} />
+                <span className="feature-label">Hope feature</span>
+                <FeatureText label="Hope feature" center value={character.hopeFeature} onChange={(v) => update({ hopeFeature: v })} placeholder="Equip a class card to fill this in, or click to write your own." />
               </div>
             </div>
           </Section>
@@ -1733,7 +1763,7 @@ export default function App() {
               </div>
             </div>
           </Section>
-          <Section title="Class feature"><Notes label="Class feature notes" value={character.classFeature} onChange={(v) => update({ classFeature: v })} rows={5} /></Section>
+          <Section title="Class feature"><FeatureText label="Class feature" value={character.classFeature} onChange={(v) => update({ classFeature: v })} placeholder="Equip a class and subclass card to fill this in, or click to write your own." /></Section>
         </div>
 
         <div className={`column ${tab === 'core' ? 'mobile-hide' : ''}`}>

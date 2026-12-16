@@ -415,6 +415,14 @@ function Field({ label, value, onChange, type = 'text', className = '' }: {
     <input type={type} value={value} onChange={(event) => onChange(event.target.value)} /></label>;
 }
 
+/** A text field that grows with what is typed (a hidden copy of the text sets the width, so it works in every browser). */
+function AutoField({ label, value, onChange, minChars = 10 }: { label: string; value: string; onChange: (value: string) => void; minChars?: number }) {
+  return <label className="field auto-field"><span>{label}</span>
+    <span className="autosize" data-value={value || ' '} style={{ ['--min' as string]: `${minChars}ch` }}>
+      <input type="text" value={value} size={1} onChange={(event) => onChange(event.target.value)} />
+    </span></label>;
+}
+
 function Notes({ label, value, onChange, rows = 3 }: {
   label: string; value: string; onChange: (value: string) => void; rows?: number;
 }) {
@@ -780,6 +788,8 @@ export default function App() {
     return () => { observer.disconnect(); window.removeEventListener('scroll', onScroll); };
   }, []);
   const character = useMemo(() => store.characters.find((item) => item.id === store.activeId) ?? store.characters[0], [store]);
+  /** One armor mark per point of armor score, at most 12. */
+  const armorSlots = Math.max(0, Math.min(12, Math.floor(Number(character.armorValue.trim().replace(/^\+/, ''))) || 0));
   const loadoutCards = character.inventoryCards.filter((card) => card.location === 'inventory' && card.kind === 'domain');
   const loadoutCount = loadoutCards.length;
   const loadoutRecall = loadoutCards.reduce((sum, card) => sum + (card.catalogMeta?.recallCost ?? 0), 0);
@@ -1168,10 +1178,9 @@ export default function App() {
           {character.portrait && <button type="button" className="portrait-remove" aria-label="Remove portrait" title="Remove portrait" onClick={() => update({ portrait: undefined })}>×</button>}
         </div>
         <div className="identity-grid">
-          <Field label="Name" value={character.name} onChange={(v) => update({ name: v })} />
-          <Field label="Pronouns" value={character.pronouns} onChange={(v) => update({ pronouns: v })} />
-          <Field label="Heritage" value={character.heritage} onChange={(v) => update({ heritage: v })} />
-          <Field label="Class & subclass" value={character.classSubclass} onChange={(v) => update({ classSubclass: v })} />
+          <AutoField label="Name" value={character.name} minChars={14} onChange={(v) => update({ name: v })} />
+          <AutoField label="Heritage" value={character.heritage} minChars={12} onChange={(v) => update({ heritage: v })} />
+          <AutoField label="Class & subclass" value={character.classSubclass} minChars={16} onChange={(v) => update({ classSubclass: v })} />
         </div>
         <div className="level-box">
           <div className="drawer-tools">
@@ -1203,7 +1212,10 @@ export default function App() {
           <div className="defenses">
             <StatWidget label="Evasion" value={character.evasion} onChange={(v) => update({ evasion: v })} kind="evasion" />
             <StatWidget label="Armor" value={character.armorValue} onChange={(v) => update({ armorValue: v })} kind="armor" />
-            <Track label="Armor marks" values={character.armorMarks} onChange={(v) => update({ armorMarks: v })} shape="shield" />
+            {armorSlots > 0
+              ? <Track label="Armor marks" values={character.armorMarks.slice(0, armorSlots)} shape="shield"
+                  onChange={(v) => update({ armorMarks: character.armorMarks.map((_, i) => i < armorSlots ? !!v[i] : false) })} />
+              : <div className="track-wrap track-wrap-shields"><div className="track-title"><span>Armor marks</span></div><p className="armor-hint">Type your armor score to get one mark per point (up to 12).</p></div>}
           </div>
         </div>
         <Section title="Traits">
@@ -1377,16 +1389,17 @@ export default function App() {
       <button type="button" aria-label="Remind me later" title="Remind me in 3 days" onClick={snoozeBackup}>Later</button>
     </div>}
     {restOpen && <RestPanel level={character.level}
-      marked={{ hp: character.hp.slice(0, character.hpSlots).filter(Boolean).length, stress: character.stress.filter(Boolean).length, armor: character.armorMarks.filter(Boolean).length }}
+      marked={{ hp: character.hp.slice(0, character.hpSlots).filter(Boolean).length, stress: character.stress.filter(Boolean).length, armor: character.armorMarks.slice(0, armorSlots).filter(Boolean).length, hope: character.hope.filter(Boolean).length }}
+      max={{ hp: character.hpSlots, stress: character.stress.length, armor: armorSlots, hope: character.hope.length }}
       onRest={(change, kind) => {
         const count = (values: boolean[]) => values.filter(Boolean).length;
         const fill = (values: boolean[], n: number, cap = values.length) => values.map((_, i) => i < Math.max(0, Math.min(cap, n)));
         update({
           ...(change.hp ? { hp: fill(character.hp, count(character.hp) + change.hp, character.hpSlots) } : {}),
           ...(change.stress ? { stress: fill(character.stress, count(character.stress) + change.stress) } : {}),
-          ...(change.armor ? { armorMarks: fill(character.armorMarks, count(character.armorMarks) + change.armor) } : {}),
+          ...(change.armor ? { armorMarks: fill(character.armorMarks, count(character.armorMarks.slice(0, armorSlots)) + change.armor, armorSlots) } : {}),
           ...(change.hope ? { hope: fill(character.hope, count(character.hope) + change.hope) } : {}),
-          inventoryCards: clearUsed(character.inventoryCards, kind),
+          inventoryCards: clearUsed(character.inventoryCards, kind === 'short' ? 'short' : 'long'),
         });
       }}
       onClose={() => setRestOpen(false)} />}

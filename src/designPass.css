@@ -154,3 +154,11 @@ html[data-theme="light"] .inventory-scrim { background: rgba(0, 0, 0, .35); }
 /* Custom card artwork: a bit smaller */
 .inventory-card-art { aspect-ratio: 1 / 1; max-height: 230px; min-height: 150px; object-position: center 30%; }
 .inventory-card-art-frame { width: 86%; margin-inline: auto; }
+
+/* Identity fields grow with their text */
+.identity-grid { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: flex-end; min-width: 0; }
+.identity-grid .auto-field { flex: 0 1 auto; max-width: 100%; }
+.autosize { display: inline-grid; max-width: 100%; min-width: var(--min, 10ch); }
+.autosize::after { content: attr(data-value) ' '; grid-area: 1 / 1; visibility: hidden; white-space: pre; padding: 8px 9px; border: 1px solid transparent; font: inherit; min-height: 34px; box-sizing: border-box; overflow: hidden; }
+.autosize > input { grid-area: 1 / 1; width: 100%; min-width: 0; box-sizing: border-box; }
+.armor-hint { margin: 4px 0 0; max-width: 170px; font-size: 11px; line-height: 1.35; color: #9b9486; }

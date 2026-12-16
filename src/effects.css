@@ -113,3 +113,8 @@
 .inventory-drawer { scrollbar-gutter: stable; }
 .inventory-card-grid, .pinned-grid { overflow-anchor: none; }
 .inventory-drawer .pinned-deck .pinned-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 245px), 1fr)); }
+
+/* A card's pop-out is absolutely positioned, so near the end of the list it used to make the drawer taller while hovered and shorter when not;
+   the scroll position jumped, the card under the cursor changed and the whole grid flickered. Reserve the room permanently and cap the pop height. */
+.inventory-drawer .pinned-pop { max-height: min(58vh, 460px); overflow-y: auto; overscroll-behavior: contain; }
+.inventory-drawer .pinned-deck { padding-bottom: min(58vh, 460px); }

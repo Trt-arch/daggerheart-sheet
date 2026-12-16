@@ -50,7 +50,9 @@
 .equipped-card { --tint: #d36a6a; position: relative; overflow: hidden; display: grid; gap: 8px; align-content: start; padding: 12px; min-height: 84px; border-radius: 10px; border: 1.5px solid var(--tint);
   background: linear-gradient(160deg, color-mix(in srgb, var(--tint) 22%, transparent), color-mix(in srgb, var(--tint) 6%, transparent)); }
 .equipped-card.is-armor { --tint: #62b57a; }
-.equipped-mark { position: absolute; right: -10px; bottom: -12px; width: 78px; height: 78px; fill: none; stroke: var(--tint); stroke-width: 1.4; stroke-linejoin: round; stroke-linecap: round; opacity: .28; pointer-events: none; }
+.equipped-mark { position: absolute; right: -6px; bottom: -8px; width: 74px; height: 74px; background: var(--tint); opacity: .3; pointer-events: none; -webkit-mask: var(--kind-icon) center / contain no-repeat; mask: var(--kind-icon) center / contain no-repeat; }
+.equipped-card.is-weapon { --kind-icon: url('./assets/kind-weapon.png'); }
+.equipped-card.is-armor { --kind-icon: url('./assets/kind-armor.png'); }
 .equipped-art { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--tint) 60%, transparent); }
 .equipped-name { margin: 0; padding-right: 18px; font: 700 14px/1.25 Georgia, serif; letter-spacing: .04em; text-transform: uppercase; color: color-mix(in srgb, var(--tint) 45%, #fff); }
 .equipped-card.empty { place-items: center; text-align: center; border-style: dashed; color: inherit; opacity: .75; cursor: pointer; font: inherit; font-size: 12px; background: transparent; }
@@ -58,3 +60,18 @@
 .equipped-unequip { position: absolute; top: 4px; right: 6px; z-index: 1; border: 0; background: none; color: inherit; font-size: 16px; cursor: pointer; opacity: .6; }
 .equipped-unequip:hover { opacity: 1; }
 @media (max-width: 760px) { .equipped-row { grid-template-columns: 1fr; } }
+
+/* Card type colour + icon on every card (inventory and pinned) */
+.inventory-card-weapon { --tint: #d36a6a; --kind-icon: url('./assets/kind-weapon.png'); }
+.inventory-card-armor { --tint: #62b57a; --kind-icon: url('./assets/kind-armor.png'); }
+.inventory-card-item, .inventory-card-consumable { --tint: #d9a441; --kind-icon: url('./assets/kind-item.png'); }
+.inventory-card-artifact { --tint: #a67ad9; --kind-icon: url('./assets/kind-artifact.png'); }
+.inventory-card-ability, .inventory-card-class, .inventory-card-subclass { --tint: #6a9bd3; }
+.inventory-card-weapon, .inventory-card-armor, .inventory-card-item, .inventory-card-consumable, .inventory-card-artifact, .inventory-card-ability, .inventory-card-class, .inventory-card-subclass {
+  border-color: color-mix(in srgb, var(--tint) 70%, #545d68);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--tint) 14%, transparent), transparent 55%), linear-gradient(145deg, rgba(255,255,255,.035), transparent 45%), #1a1f27;
+}
+.inventory-card-weapon::after, .inventory-card-armor::after, .inventory-card-item::after, .inventory-card-consumable::after, .inventory-card-artifact::after {
+  content: ''; position: absolute; right: 8px; bottom: 8px; width: 54px; height: 54px; background: var(--tint); opacity: .22; pointer-events: none;
+  -webkit-mask: var(--kind-icon) center / contain no-repeat; mask: var(--kind-icon) center / contain no-repeat;
+}

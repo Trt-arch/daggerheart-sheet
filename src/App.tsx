@@ -581,14 +581,8 @@ function baseFromShown(typed: string, delta: number, signed: boolean) {
 }
 
 /** A green arrow up (bonus) or red arrow down (penalty), centred over a number, with the amount it adds or takes away. */
-function Delta({ value, title, className = '' }: { value: number; title: string; className?: string }) {
-  if (!value) return null;
-  const up = value > 0;
-  return <span className={`delta-chip ${up ? 'up' : 'down'} ${className}`} title={title} role="img" aria-label={title}>
-    <svg viewBox="0 0 36 32" aria-hidden="true">{up ? <path d="M18 1 35 16H26V31H10V16H1Z" /> : <path d="M18 31 1 16H10V1H26V16H35Z" />}</svg>
-    <b>{up ? '+' : '−'}{Math.abs(value)}</b>
-  </span>;
-}
+/** A bonus or penalty is shown by colouring the number itself: green for a buff, red for a debuff (hover for the amount). */
+const buffProps = (delta: number, what: string) => delta ? { className: delta > 0 ? 'buffed' : 'debuffed', title: `${what}: ${delta > 0 ? '+' : '−'}${Math.abs(delta)} from your Beastform / effects` } : {};
 
 function StatWidget({ label, value, onChange, kind, delta = 0 }: {
   label: string; value: string; onChange: (value: string) => void; kind: 'evasion' | 'armor'; delta?: number;
@@ -609,8 +603,7 @@ function StatWidget({ label, value, onChange, kind, delta = 0 }: {
           <path className="bd-shine" d="M22 22c10 0 20-2 28-6" />
         </>}
       </svg>
-      <input aria-label={label} inputMode="numeric" value={shownNumber(value, delta, false)} onChange={(event) => onChange(baseFromShown(event.target.value, delta, false))} />
-      <Delta value={delta} className="stat-delta" title={`${label} ${delta > 0 ? '+' : '−'}${Math.abs(delta)} from your active effects (base ${value || 0}, now ${shownNumber(value, delta, false)})`} />
+      <input aria-label={label} {...buffProps(delta, label)} inputMode="numeric" value={shownNumber(value, delta, false)} onChange={(event) => onChange(baseFromShown(event.target.value, delta, false))} />
     </div>
     <span className="stat-ribbon">{label}</span>
   </div>;
@@ -637,10 +630,9 @@ function DamageThresholds({ thresholds, onChange, delta = 0 }: {
           {index < 2 && (
             <label className="damage-number-box">
               <input type="text" inputMode="numeric" pattern="[0-9]*"
-                aria-label={`${index === 0 ? 'Major' : 'Severe'} damage threshold`}
+                aria-label={`${index === 0 ? 'Major' : 'Severe'} damage threshold`} {...buffProps(delta, index === 0 ? 'Major threshold' : 'Severe threshold')}
                 value={shownNumber(thresholds[index === 0 ? 'major' : 'severe'], delta, false)}
                 onChange={(event) => onChange(index === 0 ? 'major' : 'severe', baseFromShown(event.target.value, delta, false))} />
-              <Delta value={delta} className="threshold-delta" title={`${index === 0 ? 'Major' : 'Severe'} threshold ${delta > 0 ? '+' : '−'}${Math.abs(delta)} from your Beastform${thresholds[index === 0 ? 'major' : 'severe'] ? ` (base ${thresholds[index === 0 ? 'major' : 'severe']}, now ${(Number(thresholds[index === 0 ? 'major' : 'severe']) || 0) + delta})` : ''}`} />
             </label>
           )}
         </Fragment>
@@ -1574,8 +1566,7 @@ export default function App() {
                   <path className="bd-line" d="M21 12H79V74L50 58 21 74Z" />
                   <path className="bd-shine" d="M21 12H58" />
                 </svg>
-                <input aria-label={`${trait} modifier`} inputMode="numeric" value={shownNumber(character.traits[trait], beastFx?.traits[trait] ?? 0, true)} onChange={(event) => updateTrait(trait, baseFromShown(event.target.value, beastFx?.traits[trait] ?? 0, true))} />
-                <Delta value={beastFx?.traits[trait] ?? 0} className="trait-delta" title={`${trait} ${(beastFx?.traits[trait] ?? 0) > 0 ? '+' : '−'}${Math.abs(beastFx?.traits[trait] ?? 0)} from your Beastform (rolls use ${rollTraits[trait]})`} />
+                <input aria-label={`${trait} modifier`} {...buffProps(beastFx?.traits[trait] ?? 0, trait)} inputMode="numeric" value={shownNumber(character.traits[trait], beastFx?.traits[trait] ?? 0, true)} onChange={(event) => updateTrait(trait, baseFromShown(event.target.value, beastFx?.traits[trait] ?? 0, true))} />
               </div>
               <div className="trait-moves">
                 {MOVES[trait].split(' · ').map((move) => <span key={move}>{move}</span>)}

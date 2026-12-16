@@ -1218,7 +1218,7 @@ export default function App() {
               : <div className="track-wrap track-wrap-shields"><div className="track-title"><span>Armor marks</span></div><p className="armor-hint">Type your armor score to get one mark per point (up to 12).</p></div>}
           </div>
         </div>
-        <Section title="Traits">
+        <section className="panel traits-panel" aria-label="Traits">
           <div className="traits">
             {TRAITS.map((trait) => <div className="trait" key={trait}>
               <div className="trait-banner">
@@ -1257,7 +1257,7 @@ export default function App() {
               </div>
             </div>)}
           </div>
-        </Section>
+        </section>
       </div>
 
       <div className="columns">

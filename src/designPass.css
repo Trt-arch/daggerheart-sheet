@@ -165,3 +165,23 @@ html[data-theme="light"] .inventory-scrim { background: rgba(0, 0, 0, .35); }
 .identity-grid .autosize { font-size: 16px; }
 .identity-grid .autosize > input { font: inherit; font-weight: 600; }
 .identity-grid .autosize::after { padding: 8px 11px; min-height: 40px; }
+
+/* Uniform icon language: every icon uses the same gold outline, muted inner line and stroke weight */
+:root { --icon: var(--ac3, #c9ad76); --icon-dim: var(--ac-dim, #86734f); }
+.bd-rim { stroke: var(--icon); stroke-width: 2.6; }
+.bd-line { stroke: var(--icon-dim); stroke-width: 1.4; }
+.bd-wind { stroke: var(--icon-dim); stroke-width: 2.6; }
+.track-shield .shield-shape, .overview-defenses .track-shield .shield-shape { stroke: var(--icon); stroke-width: 1.9; }
+.track-shield .shield-detail { stroke: var(--icon-dim); opacity: 1; }
+.track-circle button, .track-diamond button, .hope-marks .track-diamond button { border: 2px solid var(--icon); }
+.track-circle button.marked, .hope-marks .track-diamond button.marked { border-color: var(--ac-pale2, #fff0c8); }
+.trait-star { color: var(--icon); opacity: .9; }
+.trait-check { border-color: var(--icon); }
+.trait-check svg { stroke: var(--icon); }
+.trait-check.checked svg { stroke: #fff8e9; }
+.drawer-tool, .levelup-trigger { border-color: var(--icon); color: var(--ac2, #e2c78f); }
+.drawer-tool svg { stroke-width: 1.8; }
+
+/* Traits now have the whole panel: bigger banners */
+.character-overview .trait .trait-emblem { width: min(100%, clamp(70px, 7.4vw, 112px)); height: clamp(66px, 7vw, 106px); }
+.character-overview .trait .trait-emblem input { font-size: clamp(18px, 1.9vw, 28px); }

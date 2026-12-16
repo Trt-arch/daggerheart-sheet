@@ -22,7 +22,7 @@ let noise: AudioBuffer | null = null;
 
 export const soundEnabled = () => { try { return localStorage.getItem(KEY) !== 'off'; } catch { return true; } };
 export const setSoundEnabled = (on: boolean) => { try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch { /* storage unavailable */ } };
-export const getMaterial = (): string => { try { const m = localStorage.getItem(MATERIAL_KEY); return m && MATERIALS[m] ? m : 'resin'; } catch { return 'resin'; } };
+export const getMaterial = (): string => { try { const m = localStorage.getItem(MATERIAL_KEY); return m && MATERIALS[m] ? m : 'felt'; } catch { return 'resin'; } };
 export const setMaterial = (name: string) => { try { localStorage.setItem(MATERIAL_KEY, name); } catch { /* storage unavailable */ } };
 
 function audio(): AudioContext | null {
@@ -110,7 +110,7 @@ function rolling(c: AudioContext, m: Material, at: number, length: number, vol: 
  */
 export function playRoll(durationMs: number, dice = 2) {
   const c = audio(); if (!c) return;
-  const m = MATERIALS[getMaterial()];
+  const m = MATERIALS.felt;
   const k = durationMs / 1100, t0 = c.currentTime + 0.02;
   // dice knocking together in the hand
   for (let i = 0; i < 9; i++) impact(c, m, t0 + rand(0, 0.2) * k, rand(0.05, 0.13), rand(1.25, 1.5));

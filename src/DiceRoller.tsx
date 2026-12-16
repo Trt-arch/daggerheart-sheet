@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useRef, useState, type ReactNode } from 'react';
 import './diceRoller.css';
-import { MATERIALS, getMaterial, playRoll, setMaterial, setSoundEnabled, soundEnabled } from './diceSound';
+import { playRoll, setSoundEnabled, soundEnabled } from './diceSound';
 import type { AbilityRequest } from './abilities';
 
 type Trait = 'Agility' | 'Strength' | 'Finesse' | 'Instinct' | 'Presence' | 'Knowledge';
@@ -39,8 +39,6 @@ type Duality = {
 };
 
 const Die3D = lazy(() => import('./Die3D'));
-const DICE3D_KEY = 'daggerheart-sheet:dice-3d';
-const dice3dOn = () => { try { return localStorage.getItem(DICE3D_KEY) !== 'off'; } catch { return true; } };
 
 /** A 3D die (three.js, loaded on first use) or, when 3D is off or unavailable, the flat one passed as `flat`. */
 function DieView({ three, sides, kind, value, rolling, crit, flat, size }: { three: boolean; sides: 4 | 6 | 8 | 10 | 12 | 20; kind: 'hope' | 'fear' | 'advantage' | 'disadvantage' | 'damage' | 'free'; value: number; rolling: boolean; crit?: boolean; flat: ReactNode; size?: number }) {
@@ -111,8 +109,7 @@ export default function DiceRoller(props: RollerProps) {
   const latest = useRef(props);
   latest.current = props;
   const [sound, setSound] = useState(soundEnabled);
-  const [three, setThree] = useState(dice3dOn);
-  const [material, setMaterialState] = useState(getMaterial);
+  const three = true;
   const [costOn, setCostOn] = useState<boolean[]>([]);
   const [usedNote, setUsedNote] = useState('');
   const [tab, setTab] = useState<'duality' | 'damage' | 'dice'>('duality');
@@ -339,14 +336,6 @@ export default function DiceRoller(props: RollerProps) {
           <button type="button" role="tab" aria-selected={tab === 'dice'} className={tab === 'dice' ? 'on' : ''} onClick={() => setTab('dice')}>Dice</button>
         </div>
         <div className="roller-head-actions">
-          {sound && <select className="roller-material" aria-label="Dice sound" value={material} title="What the dice sound like"
-            onChange={(event) => { setMaterialState(event.target.value); setMaterial(event.target.value); playRoll(900, 1); }}>
-            {Object.entries(MATERIALS).map(([key, value]) => <option key={key} value={key}>{value.label}</option>)}
-          </select>}
-          <button type="button" className={'roller-sound roller-3d' + (three ? ' on' : '')} aria-pressed={three} aria-label={three ? 'Use flat dice' : 'Use 3D dice'} title={three ? '3D dice on' : '3D dice off'}
-            onClick={() => { const next = !three; setThree(next); try { localStorage.setItem(DICE3D_KEY, next ? 'on' : 'off'); } catch { /* ignore */ } }}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 20.2 7.4v9.2L12 21.2 3.8 16.6V7.4zM12 12l8.2-4.6M12 12 3.8 7.4M12 12v9.2" /></svg>
-          </button>
           <button type="button" className={'roller-sound' + (sound ? ' on' : '')} aria-pressed={sound} aria-label={sound ? 'Mute dice sounds' : 'Turn dice sounds on'} title={sound ? 'Sound on' : 'Sound off'}
             onClick={() => { const next = !sound; setSound(next); setSoundEnabled(next); }}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />{!sound && <path d="M3 3l18 18" />}</svg>

@@ -94,6 +94,11 @@ const CATEGORY_LABELS: Record<BaseCardCategory, string> = {
   community: 'Communities', transformation: 'Transformations', weapon: 'Weapons',
   armor: 'Armor', item: 'Items', consumable: 'Consumables',
 };
+/** Card type names as shown on a single card (the plural CATEGORY_LABELS are for tabs and counts). */
+const CATEGORY_SINGULAR: Record<BaseCardCategory, string> = {
+  domain: 'Domain card', class: 'Class', subclass: 'Subclass', ancestry: 'Ancestry', community: 'Community',
+  transformation: 'Transformation', weapon: 'Weapon', armor: 'Armor', item: 'Item', consumable: 'Consumable',
+};
 const MOVES: Record<Trait, string> = {
   Agility: 'Sprint · Leap · Maneuver',
   Strength: 'Lift · Smash · Grapple',
@@ -644,8 +649,8 @@ function cardClassName(card: InventoryCard) {
 
 function cardTypeLabelFor(card: InventoryCard): string {
   return card.catalogCategory
-    ? CATEGORY_LABELS[card.catalogCategory].toUpperCase()
-    : card.kind === 'ability' ? 'ABILITY' : card.kind === 'item' ? 'ITEM' : card.kind === 'artifact' ? 'MAGICAL ARTIFACT' : CATEGORY_LABELS[card.kind as BaseCardCategory]?.toUpperCase() ?? card.kind.toUpperCase();
+    ? CATEGORY_SINGULAR[card.catalogCategory].toUpperCase()
+    : card.kind === 'ability' ? 'ABILITY' : card.kind === 'item' ? 'ITEM' : card.kind === 'artifact' ? 'MAGICAL ARTIFACT' : CATEGORY_SINGULAR[card.kind as BaseCardCategory]?.toUpperCase() ?? card.kind.toUpperCase();
 }
 
 /** The read-only face of a card; shared by the inventory drawer and the pinned cards on the sheet. */
@@ -1755,7 +1760,7 @@ export default function App() {
                     : (entry.details ?? []).map((detail) => detail.label + ': ' + detail.value).join(' · ');
                   return <article className={'base-card base-card-' + entry.category} key={entry.id}>
                     <div className="base-card-top">
-                      <span>{CATEGORY_LABELS[entry.category].toUpperCase()}</span>
+                      <span>{CATEGORY_SINGULAR[entry.category].toUpperCase()}</span>
                       {entry.category === 'subclass' && <b>3 TIERS</b>}
                       {entry.category === 'domain' && <b>LEVEL {entry.level}</b>}
                     </div>

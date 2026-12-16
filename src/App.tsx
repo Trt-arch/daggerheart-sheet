@@ -714,7 +714,11 @@ function CardFace({ card, part = 'all', onAbility, onToggleUsed }: { card: Inven
         {card.subtitle && <div className="base-card-meta">{card.subtitle}</div>}
       </>
     ))}
-    {showTop && card.catalogDetails?.map((detail, index) => <div className="base-card-detail" key={detail.label + '-' + index}><strong>{detail.label}:</strong> {detail.value}</div>)}
+    {showTop && part === 'summary' && card.kind !== 'domain' && !!card.catalogDetails?.length && (card.kind === 'weapon' || card.kind === 'armor'
+      ? <div className="base-card-meta base-card-compact">{card.catalogDetails.map((d) => d.value).filter(Boolean).join(' · ')}</div>
+      : card.catalogDetails.map((detail, index) => <div className="base-card-detail" key={detail.label + '-' + index}><strong>{detail.label}:</strong> {detail.value}</div>))}
+    {part === 'rest' && (card.kind === 'weapon' || card.kind === 'armor') && card.catalogDetails?.map((detail, index) => <div className="base-card-detail" key={detail.label + '-' + index}><strong>{detail.label}:</strong> {detail.value}</div>)}
+    {showTop && part === 'all' && card.catalogDetails?.map((detail, index) => <div className="base-card-detail" key={detail.label + '-' + index}><strong>{detail.label}:</strong> {detail.value}</div>)}
     {showMore && card.description && !((card.kind === 'weapon' || card.kind === 'armor') && card.catalogFeatures?.length) && (card.kind === 'domain' && onAbility && abilitiesOf(card).length
       ? <AbilityList card={card} onAbility={onAbility} onToggleUsed={onToggleUsed} />
       : <p className="base-card-description"><CardText value={card.description} /></p>)}

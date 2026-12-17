@@ -28,7 +28,7 @@ import './readability.css';
 import './goldRows.css';
 import './designPass.css';
 import './themes.css';
-import { emptyLevelUpProgress, normalizeLevelUpProgress, type LevelUpProgress } from './levelUp';
+import { emptyLevelUpProgress, levelFx, normalizeLevelUpProgress, type LevelUpProgress } from './levelUp';
 
 type Trait = 'Agility' | 'Strength' | 'Finesse' | 'Instinct' | 'Presence' | 'Knowledge';
 type Weapon = { name: string; traitRange: string; damage: string; feature: string; primary: boolean; secondary: boolean };
@@ -693,7 +693,7 @@ function DamageThresholds({ thresholds, onChange, delta: deltas = { major: 0, se
     { key: 'severe' as const, title: <>SEVERE<br />DAMAGE</>, instruction: 'Mark 3 HP' },
   ];
   return <div className="damage-thresholds">
-    <p className="damage-hint">Add your current level to your damage thresholds.</p>
+    <p className="damage-hint">Type your armor's base thresholds. Your level is added for you.</p>
     <div className="damage-flow">
       {levels.map((level, index) => (
         <Fragment key={level.key}>
@@ -981,7 +981,8 @@ export default function App() {
   const beastFx = beastEffect(character.beast);
   /** Only solid-bordered boxes are yours: their number is your Hit Point and Stress limit. */
   const effTotals = effectTotals(character.effects);
-  const loreExtra = loreSlots(character.inventoryCards, tierForLevel(Number(character.level) || 1));
+  const lv = levelFx(character.levelUp, Number(character.level) || 1);
+  const loreExtra = (() => { const l = loreSlots(character.inventoryCards, tierForLevel(Number(character.level) || 1)); return { hp: l.hp + lv.hp, stress: l.stress + lv.stress }; })();
   const hpBoxes = effectiveSolid(character.hpSolid, effTotals.hp + loreExtra.hp), stressBoxes = effectiveSolid(character.stressSolid, effTotals.stress + loreExtra.stress);
   /** Marks only count on boxes you can use right now (a crossed-out box keeps its mark hidden until the effect ends). */
   const hpMarks = character.hp.map((m, i) => m && hpBoxes.owned[i]), stressMarks = character.stress.map((m, i) => m && stressBoxes.owned[i]);
@@ -995,6 +996,7 @@ export default function App() {
     baseMajor: numOf(character.thresholds.major), baseSevere: numOf(character.thresholds.severe), baseArmor: numOf(character.armorValue), prof: character.proficiency.filter(Boolean).length,
   };
   const fx = cardTotals(character.inventoryCards, fxCtx);
+  if (Number(character.level) >= 1) { const t = fx.total; t.evasion = (t.evasion ?? 0) + lv.evasion; t.major = (t.major ?? 0) + lv.thresholds; t.severe = (t.severe ?? 0) + lv.thresholds; t.prof = (t.prof ?? 0) + lv.prof; }
   /** What a trait gets from the Beastform and from domain cards. */
   const traitFx = (t: Trait) => (beastFx?.traits[t] ?? 0) + (fx.total.traits?.[t] ?? 0) + (effTotals.traits[t] ?? 0);
   const effectBonus = (() => { const t = effTotals; return { evasion: t.evasion + (beastFx?.evasion ?? 0) + (fx.total.evasion ?? 0), armor: t.armor + (fx.total.armor ?? 0) }; })();
@@ -1819,6 +1821,7 @@ export default function App() {
             </Section>
           <Section title="Active weapons">
             <Track label="Weapon proficiency" values={character.proficiency} onChange={(v) => update({ proficiency: v })} shape="circle" />
+            {lv.prof > 0 && Number(character.level) >= 1 && <p className="damage-hint">Your level adds +{lv.prof} Proficiency to rolls; mark only the extra circles you gain by other means.</p>}
             {(['primary', 'secondary'] as const).map((slot) => <div className="equipped-row" key={slot}>
               <EquippedCard kind="weapon" card={equippedCard('weapon', slot)} onAttack={() => startAttack(slot)} empty={`Equip a weapon as ${slot} from your inventory`} onOpen={() => setInventoryOpen(true)} onUnequip={unequipCard} />
               <WeaponEditor title={slot === 'primary' ? 'Primary weapon' : 'Secondary weapon'} weapon={character[slot === 'primary' ? 'primaryWeapon' : 'secondaryWeapon']} onChange={(v) => updateWeapon(slot === 'primary' ? 'primaryWeapon' : 'secondaryWeapon', v)} />

@@ -123,3 +123,14 @@ export function toggleBox(progress: LevelUpProgress, tier: LevelUpTierKey, optio
   if (next > 0) checks[option.id] = next; else delete checks[option.id];
   return { ...progress, [tier]: { checks } };
 }
+
+/** What your level and the level-up sheet give by themselves: the level is added to both thresholds, +1 Proficiency at levels 2, 5 and 8, and each ticked option. */
+export function levelFx(progress: LevelUpProgress, level: number) {
+  const lvl = Math.max(1, Math.min(10, Math.floor(level) || 1));
+  const sum = (id: string) => (['tier2', 'tier3', 'tier4'] as LevelUpTierKey[]).reduce((n, t) => n + (progress[t].checks[id] ?? 0), 0);
+  const profOptions = (['tier2', 'tier3', 'tier4'] as LevelUpTierKey[]).filter((t) => (progress[t].checks.proficiency ?? 0) >= 2).length;
+  return {
+    thresholds: lvl, evasion: sum('evasion'), hp: sum('hp'), stress: sum('stress'),
+    prof: [2, 5, 8].filter((l) => lvl >= l).length + profOptions,
+  };
+}

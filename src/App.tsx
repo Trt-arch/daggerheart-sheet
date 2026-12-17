@@ -693,8 +693,8 @@ function StatWidget({ label, value, onChange, kind, delta = 0, plain = 0 }: {
   </div>;
 }
 
-function DamageThresholds({ thresholds, onChange, delta: deltas = { major: 0, severe: 0 }, plain = 0 }: {
-  thresholds: Character['thresholds']; delta?: { major: number; severe: number }; /** Your level: part of the number, not a buff. */ plain?: number;
+function DamageThresholds({ thresholds, onChange, delta: deltas = { major: 0, severe: 0 }, plain = { major: 0, severe: 0 } }: {
+  thresholds: Character['thresholds']; delta?: { major: number; severe: number }; /** Your level and permanent card bonuses: part of the number, not a buff. */ plain?: { major: number; severe: number };
   onChange: (key: keyof Character['thresholds'], value: string) => void;
 }) {
   const levels = [
@@ -714,7 +714,7 @@ function DamageThresholds({ thresholds, onChange, delta: deltas = { major: 0, se
           {index < 2 && (
             <label className="damage-number-box">
               <input type="text" inputMode="numeric" pattern="[0-9]*"
-                aria-label={`${index === 0 ? 'Major' : 'Severe'} damage threshold`} {...buffProps(deltas[index === 0 ? 'major' : 'severe'] - plain, index === 0 ? 'Major threshold' : 'Severe threshold')}
+                aria-label={`${index === 0 ? 'Major' : 'Severe'} damage threshold`} {...buffProps(deltas[index === 0 ? 'major' : 'severe'] - plain[index === 0 ? 'major' : 'severe'], index === 0 ? 'Major threshold' : 'Severe threshold')}
                 value={shownNumber(thresholds[index === 0 ? 'major' : 'severe'], deltas[index === 0 ? 'major' : 'severe'], false)}
                 onChange={(event) => onChange(index === 0 ? 'major' : 'severe', baseFromShown(event.target.value, deltas[index === 0 ? 'major' : 'severe'], false))} />
             </label>
@@ -993,7 +993,7 @@ export default function App() {
   const effTotals = effectTotals(character.effects);
   const lv = levelFx(character.levelUp, Number(character.level) || 1);
   const loreExtra = (() => { const l = loreSlots(character.inventoryCards, tierForLevel(Number(character.level) || 1)); return { hp: l.hp + lv.hp, stress: l.stress + lv.stress }; })();
-  const hpBoxes = effectiveSolid(character.hpSolid, effTotals.hp + loreExtra.hp), stressBoxes = effectiveSolid(character.stressSolid, effTotals.stress + loreExtra.stress);
+  const hpBoxes = effectiveSolid(character.hpSolid, effTotals.hp + loreExtra.hp, loreExtra.hp), stressBoxes = effectiveSolid(character.stressSolid, effTotals.stress + loreExtra.stress, loreExtra.stress);
   /** Marks only count on boxes you can use right now (a crossed-out box keeps its mark hidden until the effect ends). */
   const hpMarks = character.hp.map((m, i) => m && hpBoxes.owned[i]), stressMarks = character.stress.map((m, i) => m && stressBoxes.owned[i]);
   const hpMax = ownedCount(hpBoxes.owned), stressMax = ownedCount(stressBoxes.owned);
@@ -1714,8 +1714,8 @@ export default function App() {
       <div className="character-overview">
         <div className="overview-defenses">
           <div className="defenses">
-            <StatWidget label="Evasion" value={character.evasion} onChange={(v) => update({ evasion: v })} kind="evasion" delta={effectBonus.evasion} plain={Number(character.level) >= 1 ? lv.evasion : 0} />
-            <StatWidget label="Armor" value={character.armorValue} onChange={(v) => update({ armorValue: v })} kind="armor" delta={effectBonus.armor}  />
+            <StatWidget label="Evasion" value={character.evasion} onChange={(v) => update({ evasion: v })} kind="evasion" delta={effectBonus.evasion} plain={(Number(character.level) >= 1 ? lv.evasion : 0) + (fx.base.evasion ?? 0)} />
+            <StatWidget label="Armor" value={character.armorValue} onChange={(v) => update({ armorValue: v })} kind="armor" delta={effectBonus.armor} plain={fx.base.armor ?? 0} />
             {armorSlots > 0
               ? <Track label="Armor marks" values={character.armorMarks.slice(0, armorSlots)} shape="shield"
                   onChange={(v) => update({ armorMarks: character.armorMarks.map((_, i) => i < armorSlots ? !!v[i] : false) })} />
@@ -1773,7 +1773,7 @@ export default function App() {
         <div className={`column ${tab === 'gear' ? 'mobile-hide' : ''}`}>
           <div className="vitals-anchor" ref={vitalsAnchorRef}>
           <Section title="Damage & health">
-            <DamageThresholds thresholds={character.thresholds} plain={Number(character.level) >= 1 ? lv.thresholds : 0} delta={{ major: (beastFx?.thresholds ?? 0) + (fx.total.major ?? 0) + effTotals.major, severe: (beastFx?.thresholds ?? 0) + (fx.total.severe ?? 0) + effTotals.severe }}
+            <DamageThresholds thresholds={character.thresholds} plain={{ major: (Number(character.level) >= 1 ? lv.thresholds : 0) + (fx.base.major ?? 0), severe: (Number(character.level) >= 1 ? lv.thresholds : 0) + (fx.base.severe ?? 0) }} delta={{ major: (beastFx?.thresholds ?? 0) + (fx.total.major ?? 0) + effTotals.major, severe: (beastFx?.thresholds ?? 0) + (fx.total.severe ?? 0) + effTotals.severe }}
               onChange={(key, value) => update({ thresholds: { ...character.thresholds, [key]: value } })} />
             <TakeDamage onApply={applyDamage} setup={{
               major: numOf(character.thresholds.major) + (beastFx?.thresholds ?? 0) + (fx.total.major ?? 0) + effTotals.major,

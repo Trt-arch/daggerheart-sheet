@@ -26,6 +26,11 @@ describe('Hit Point and Stress boxes', () => {
     expect(ownedCount(r.owned)).toBe(8);
     expect(r.buff.slice(6, 8)).toEqual([true, true]);
   });
+  it('permanent extra boxes (level-ups, cards) count but are not tinted as buffs', () => {
+    const r = effectiveSolid(row(12, 6), 2, 1);
+    expect(ownedCount(r.owned)).toBe(8);
+    expect(r.buff.filter(Boolean).length).toBe(1);
+  });
   it('crosses out the last solid boxes for a negative effect', () => {
     const r = effectiveSolid(row(12, 6), -2);
     expect(ownedCount(r.owned)).toBe(4);

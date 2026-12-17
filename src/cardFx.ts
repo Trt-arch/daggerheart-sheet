@@ -129,11 +129,13 @@ const add = (a: FxMod, b: FxMod): FxMod => ({
 /** Everything the cards give right now. Loadout (inventory) cards count; Vitality also counts from the vault, where it is placed for good. */
 export function cardTotals(cards: FxCard[], ctx: FxCtx) {
   let total: FxMod = {};
+  /** The part of `total` that is permanent (ancestry, community and subclass cards): base values, not buffs. */
+  let base: FxMod = {};
   const items: FxItem[] = [];
   const push = (name: string, label: string, mod: FxMod) => { total = add(total, mod); items.push({ name, label, mod }); };
   for (const card of cards) {
     if (LORE_KINDS.has(card.kind)) {
-      if ((card.location ?? 'inventory') === 'inventory') { const l = loreMod(card, ctx.tier, ctx.prof); if (describeMod(l.mod)) push(card.name, l.lines.join(', '), l.mod); }
+      if ((card.location ?? 'inventory') === 'inventory') { const l = loreMod(card, ctx.tier, ctx.prof); if (describeMod(l.mod)) { push(card.name, l.lines.join(', '), l.mod); base = add(base, l.mod); } }
       continue;
     }
     if (card.kind !== 'domain') continue;
@@ -145,7 +147,7 @@ export function cardTotals(cards: FxCard[], ctx: FxCtx) {
     for (const s of rule.switches ?? []) { const amount = card.fx?.[s.id]; if (amount) push(card.name, s.label, s.mod(amount, ctx)); }
     if (rule.vitality && card.fx?.thr) push(card.name, '+2 damage thresholds', { major: 2, severe: 2 });
   }
-  return { total, items };
+  return { total, base, items };
 }
 
 /** After a rest: switches that end at that rest are turned off. */

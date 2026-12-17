@@ -1,0 +1,20 @@
+name: Tests
+
+on:
+  push:
+    branches: [main, experimental]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - name: Type check
+        run: npx tsc --noEmit
+      - name: Rules tests (thresholds, cards, level-ups, damage)
+        run: npm test

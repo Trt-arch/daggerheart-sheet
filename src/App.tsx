@@ -659,8 +659,8 @@ function baseFromShown(typed: string, delta: number, signed: boolean) {
 /** A bonus or penalty is shown by colouring the number itself: green for a buff, red for a debuff (hover for the amount). */
 const buffProps = (delta: number, what: string) => delta ? { className: delta > 0 ? 'buffed' : 'debuffed', title: `${what}: ${delta > 0 ? '+' : '−'}${Math.abs(delta)} from your Beastform / effects` } : {};
 
-function StatWidget({ label, value, onChange, kind, delta = 0 }: {
-  label: string; value: string; onChange: (value: string) => void; kind: 'evasion' | 'armor'; delta?: number;
+function StatWidget({ label, value, onChange, kind, delta = 0, plain = 0 }: {
+  label: string; value: string; onChange: (value: string) => void; kind: 'evasion' | 'armor'; delta?: number; /** Part of delta that is permanent (level-ups), shown in the number but not tinted. */ plain?: number;
 }) {
   return <div className={`stat-widget stat-${kind}`}>
     <div className="stat-art">
@@ -678,14 +678,14 @@ function StatWidget({ label, value, onChange, kind, delta = 0 }: {
           <path className="bd-shine" d="M22 22c10 0 20-2 28-6" />
         </>}
       </svg>
-      <input aria-label={label} {...buffProps(delta, label)} inputMode="numeric" value={shownNumber(value, delta, false)} onChange={(event) => onChange(baseFromShown(event.target.value, delta, false))} />
+      <input aria-label={label} {...buffProps(delta - plain, label)} inputMode="numeric" value={shownNumber(value, delta, false)} onChange={(event) => onChange(baseFromShown(event.target.value, delta, false))} />
     </div>
     <span className="stat-ribbon">{label}</span>
   </div>;
 }
 
-function DamageThresholds({ thresholds, onChange, delta: deltas = { major: 0, severe: 0 } }: {
-  thresholds: Character['thresholds']; delta?: { major: number; severe: number };
+function DamageThresholds({ thresholds, onChange, delta: deltas = { major: 0, severe: 0 }, plain = 0 }: {
+  thresholds: Character['thresholds']; delta?: { major: number; severe: number }; /** Your level: part of the number, not a buff. */ plain?: number;
   onChange: (key: keyof Character['thresholds'], value: string) => void;
 }) {
   const levels = [
@@ -705,7 +705,7 @@ function DamageThresholds({ thresholds, onChange, delta: deltas = { major: 0, se
           {index < 2 && (
             <label className="damage-number-box">
               <input type="text" inputMode="numeric" pattern="[0-9]*"
-                aria-label={`${index === 0 ? 'Major' : 'Severe'} damage threshold`} {...buffProps(deltas[index === 0 ? 'major' : 'severe'], index === 0 ? 'Major threshold' : 'Severe threshold')}
+                aria-label={`${index === 0 ? 'Major' : 'Severe'} damage threshold`} {...buffProps(deltas[index === 0 ? 'major' : 'severe'] - plain, index === 0 ? 'Major threshold' : 'Severe threshold')}
                 value={shownNumber(thresholds[index === 0 ? 'major' : 'severe'], deltas[index === 0 ? 'major' : 'severe'], false)}
                 onChange={(event) => onChange(index === 0 ? 'major' : 'severe', baseFromShown(event.target.value, deltas[index === 0 ? 'major' : 'severe'], false))} />
             </label>
@@ -1705,7 +1705,7 @@ export default function App() {
       <div className="character-overview">
         <div className="overview-defenses">
           <div className="defenses">
-            <StatWidget label="Evasion" value={character.evasion} onChange={(v) => update({ evasion: v })} kind="evasion" delta={effectBonus.evasion}  />
+            <StatWidget label="Evasion" value={character.evasion} onChange={(v) => update({ evasion: v })} kind="evasion" delta={effectBonus.evasion} plain={Number(character.level) >= 1 ? lv.evasion : 0} />
             <StatWidget label="Armor" value={character.armorValue} onChange={(v) => update({ armorValue: v })} kind="armor" delta={effectBonus.armor}  />
             {armorSlots > 0
               ? <Track label="Armor marks" values={character.armorMarks.slice(0, armorSlots)} shape="shield"
@@ -1764,7 +1764,7 @@ export default function App() {
         <div className={`column ${tab === 'gear' ? 'mobile-hide' : ''}`}>
           <div className="vitals-anchor" ref={vitalsAnchorRef}>
           <Section title="Damage & health">
-            <DamageThresholds thresholds={character.thresholds} delta={{ major: (beastFx?.thresholds ?? 0) + (fx.total.major ?? 0) + effTotals.major, severe: (beastFx?.thresholds ?? 0) + (fx.total.severe ?? 0) + effTotals.severe }}
+            <DamageThresholds thresholds={character.thresholds} plain={Number(character.level) >= 1 ? lv.thresholds : 0} delta={{ major: (beastFx?.thresholds ?? 0) + (fx.total.major ?? 0) + effTotals.major, severe: (beastFx?.thresholds ?? 0) + (fx.total.severe ?? 0) + effTotals.severe }}
               onChange={(key, value) => update({ thresholds: { ...character.thresholds, [key]: value } })} />
             <TakeDamage onApply={applyDamage} setup={{
               major: numOf(character.thresholds.major) + (beastFx?.thresholds ?? 0) + (fx.total.major ?? 0) + effTotals.major,

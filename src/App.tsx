@@ -212,6 +212,15 @@ function weaponFromCard(card: InventoryCard): Weapon {
     damage: damage || card.damage, feature: featureText(card),
   };
 }
+/** The numbers an armor gives the sheet: "5 / 11" fills the Major and Severe thresholds, the base score fills the Armor Score. */
+function armorNumbers(armor: Character['armor'], current: Pick<Character, 'thresholds' | 'armorValue'>): Partial<Character> {
+  const patch: Partial<Character> = {};
+  const t = /(\d+)\s*[\/,\-–]\s*(\d+)/.exec(armor.thresholds);
+  if (t) patch.thresholds = { ...current.thresholds, major: t[1], severe: t[2] };
+  const score = /^\s*\+?(\d+)\s*$/.exec(armor.score);
+  if (score) patch.armorValue = score[1];
+  return patch;
+}
 function armorFromCard(card: InventoryCard): Character['armor'] {
   return { name: card.name, thresholds: detailOf(card, 'Base thresholds'), score: detailOf(card, 'Base score'), feature: featureText(card) };
 }
@@ -1344,7 +1353,7 @@ export default function App() {
   };
   const updateArmorBox = (armor: Character['armor']) => {
     const card = equippedCard('armor');
-    update({ armor, ...withCardPatch(card, card ? cardPatchFromArmor(card, character.armor, armor) : {}) });
+    update({ armor, ...(armorWorn ? armorNumbers(armor, character) : {}), ...withCardPatch(card, card ? cardPatchFromArmor(card, character.armor, armor) : {}) });
   };
   const addBaseCardToInventory = (entry: BaseCardEntry) => {
     if (character.inventoryCards.some((card) => card.catalogId === entry.id)) return;
@@ -1435,7 +1444,7 @@ export default function App() {
   const equipArmor = (card: InventoryCard) => update({
     inventoryCards: character.inventoryCards.map((other) =>
       other.id === card.id ? { ...other, equipped: true } : other.kind === 'armor' ? { ...other, equipped: false } : other),
-    armor: armorFromCard(card),
+    armor: armorFromCard(card), ...armorNumbers(armorFromCard(card), character),
   });
   /** Equipping a class writes its Hope feature and abilities into the sheet; a subclass adds its abilities after them. */
   const equipLore = (card: InventoryCard) => {

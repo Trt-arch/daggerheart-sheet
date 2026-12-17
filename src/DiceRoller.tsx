@@ -28,6 +28,8 @@ export type RollerProps = {
   onUsed: (request: AbilityRequest) => void;
   /** Called when an ability is used successfully, so tokens it places can be put on its card. */
   onPlace?: (request: AbilityRequest) => void;
+  /** Every roll result, for the sheet's change log. */
+  onLog?: (line: string) => void;
   /** Primary, Secondary, then Beastform and Companion (`hidden` when the character has none). */
   weapons: { label: string; name: string; damage: string; hidden?: boolean }[];
   onApply: (change: { hope: number; stress: number; hp: number }) => void;
@@ -138,6 +140,7 @@ export default function DiceRoller(props: RollerProps) {
   const [successPay, setSuccessPay] = useState<{ hope: number; stress: number; hp: number; status: 'ask' | 'paid' | 'failed' | 'short' } | null>(null);
   const [result, setResult] = useState<Duality | null>(null);
   const [history, setHistory] = useState<string[]>([]);
+  const pushLog = (line: string) => { pushLog(line); latest.current.onLog?.(line); };
   const [weaponIndex, setWeaponIndex] = useState(0);
   const [critDamage, setCritDamage] = useState(false);
   const [damage, setDamage] = useState<{ dice: number[]; sides: number; flat: number; crit: number; total: number; note: string } | null>(null);
@@ -261,7 +264,7 @@ export default function DiceRoller(props: RollerProps) {
         hope: net - (payNow ? due.hope : 0), stress: -next.stressChange + (payNow ? due.stress : 0), hp: payNow ? due.hp : 0,
       };
       if (change.hope || change.stress || change.hp) latest.current.onApply(change);
-      setHistory((h) => [`${next.title}: ${total}${next.success === undefined ? '' : next.success ? ' vs ' + next.difficulty + ' — success' : ' vs ' + next.difficulty + ' — failure'} ${crit ? '(critical)' : outcome === 'hope' ? '(Hope)' : '(Fear)'}`, ...h].slice(0, 3));
+      pushLog(`${next.title}: ${total}${next.success === undefined ? '' : next.success ? ' vs ' + next.difficulty + ' — success' : ' vs ' + next.difficulty + ' — failure'} ${crit ? '(critical)' : outcome === 'hope' ? '(Hope)' : '(Fear)'}`);
     });
   };
 
@@ -293,7 +296,7 @@ export default function DiceRoller(props: RollerProps) {
       } else if (successPay && successPay.status === 'failed' && winsNow === undefined) setSuccessPay({ ...successPay, status: 'ask' });
       void due;
       if (dh || ds || dhp) latest.current.onApply({ hope: dh, stress: ds, hp: dhp });
-      setHistory((h) => [`${next.title}: ${total} (rerolled ${which === 'extra' ? (old.extraSign === -1 ? 'disadvantage' : 'advantage') : which}) ${crit ? '(critical)' : outcome === 'hope' ? '(Hope)' : '(Fear)'}`, ...h].slice(0, 3));
+      pushLog(`${next.title}: ${total} (rerolled ${which === 'extra' ? (old.extraSign === -1 ? 'disadvantage' : 'advantage') : which}) ${crit ? '(critical)' : outcome === 'hope' ? '(Hope)' : '(Fear)'}`);
     }, which);
   };
 
@@ -313,7 +316,7 @@ export default function DiceRoller(props: RollerProps) {
       const dice = set.dice.map((v, i) => i === index ? value : v);
       apply(dice);
       const sum = dice.reduce((a, b) => a + b, 0);
-      setHistory((h) => [target === 'free' ? `${dice.length}d${set.sides}: ${dice.join(' + ')} = ${sum} (rerolled)` : `Damage: ${sum + damage!.flat + damage!.crit} (rerolled)`, ...h].slice(0, 3));
+      pushLog(target === 'free' ? `${dice.length}d${set.sides}: ${dice.join(' + ')} = ${sum} (rerolled)` : `Damage: ${sum + damage!.flat + damage!.crit} (rerolled)`);
     }, index);
   };
 
@@ -325,7 +328,7 @@ export default function DiceRoller(props: RollerProps) {
     playRoll(reduced ? 250 : 1100, Math.min(freeCount, 6));
     animate('damage', () => setFree({ dice: dice.map(() => roll(freeSides)), sides: freeSides }), () => {
       setFree({ dice, sides: freeSides }); setFreeSpin((n) => n + 1);
-      setHistory((h) => [`${freeCount}d${freeSides}: ${dice.join(' + ')} = ${dice.reduce((a, b) => a + b, 0)}`, ...h].slice(0, 3));
+      pushLog(`${freeCount}d${freeSides}: ${dice.join(' + ')} = ${dice.reduce((a, b) => a + b, 0)}`);
     });
   };
 
@@ -343,7 +346,7 @@ export default function DiceRoller(props: RollerProps) {
     playRoll(reduced ? 250 : 1100, count);
     animate('damage', () => setDamage({ dice: dice.map(() => roll(parsed.sides)), sides: parsed.sides, flat, crit, total: 0, note: parsed.note }), () => {
       setDamage({ dice, sides: parsed.sides, flat, crit, total, note: parsed.note });
-      setHistory((h) => [`${weapon.name || weapon.label} damage: ${total}${parsed.note ? ' ' + parsed.note : ''}`, ...h].slice(0, 3));
+      pushLog(`${weapon.name || weapon.label} damage: ${total}${parsed.note ? ' ' + parsed.note : ''}`);
     });
   };
 
@@ -362,7 +365,7 @@ export default function DiceRoller(props: RollerProps) {
     if (ability.limit) props.onUsed(ability);
     props.onPlace?.(ability);
     setUsedNote(paid ? `Paid ${paid}.` : 'Used.');
-    setHistory((h) => [`${ability.name}: used${paid ? ' (' + paid + ')' : ''}`, ...h].slice(0, 3));
+    pushLog(`${ability.name}: used${paid ? ' (' + paid + ')' : ''}`);
   };
 
   const rollAbilityDamage = () => {
@@ -377,7 +380,7 @@ export default function DiceRoller(props: RollerProps) {
     playRoll(reduced ? 250 : 1100, count);
     animate('damage', () => setDamage({ dice: dice.map(() => roll(spec.sides)), sides: spec.sides, flat, crit, total: 0, note: spec.note }), () => {
       setDamage({ dice, sides: spec.sides, flat, crit, total, note: spec.note });
-      setHistory((h) => [`${ability?.name} damage: ${total}${spec.note ? ' ' + spec.note : ''}`, ...h].slice(0, 3));
+      pushLog(`${ability?.name} damage: ${total}${spec.note ? ' ' + spec.note : ''}`);
     });
   };
 
@@ -463,7 +466,7 @@ export default function DiceRoller(props: RollerProps) {
           {successPay?.status === 'short' && <p className="roller-note">Not enough resources left to pay the success cost.</p>}
           {attack && !ability && <div className="roller-hitmiss">
             <button type="button" className="roller-go hit" onClick={() => { const crit = !!result.crit; setAttack(null); setCritDamage(crit); setTab('damage'); setDamage(null); rollDamage(crit); }}>Hit: roll damage</button>
-            <button type="button" className="roller-go miss" onClick={() => { const w = weapons[attack.slot]; setHistory((h) => [`${w?.name || w?.label || 'Weapon'} attack: miss`, ...h].slice(0, 3)); onClose(); }}>Miss</button>
+            <button type="button" className="roller-go miss" onClick={() => { const w = weapons[attack.slot]; pushLog(`${w?.name || w?.label || 'Weapon'} attack: miss`); onClose(); }}>Miss</button>
           </div>}
         </div> : <div className="roller-result idle">{dualityRolling ? 'Rolling…' : 'Choose a trait and roll.'}</div>}
         {ability?.damage && !rolling && (noRoll ? !!usedNote : !!result && result.success !== false) && <button type="button" className="roller-go secondary" onClick={rollAbilityDamage}>

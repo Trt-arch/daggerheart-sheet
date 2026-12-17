@@ -6,6 +6,7 @@ import ConfirmButton from './ConfirmButton';
 import PinnedDeck from './PinnedDeck';
 import DiceRoller from './DiceRoller';
 import RestPanel from './RestPanel';
+import ChangeLog, { loadLog, saveLog, type LogEntry } from './ChangeLog';
 import TakeDamage, { type DamageResult } from './TakeDamage';
 import Effects, { EffectList, clearEffectsOnRest, effectTotals, type Effect } from './Effects';
 import TokenBar from './TokenBar';
@@ -1010,6 +1011,22 @@ export default function App() {
   /** What a trait gets from the Beastform and from domain cards. */
   const traitFx = (t: Trait) => (beastFx?.traits[t] ?? 0) + (fx.total.traits?.[t] ?? 0) + (effTotals.traits[t] ?? 0);
   const effectBonus = (() => { const t = effTotals; return { evasion: t.evasion + (beastFx?.evasion ?? 0) + (fx.total.evasion ?? 0), armor: t.armor + (fx.total.armor ?? 0) }; })();
+  /** The change log: every difference in Hope, Stress, Hit Points, Armor or level (and every roll), kept per character on this device. */
+  const [logEntries, setLogEntries] = useState<LogEntry[]>(() => loadLog(store.activeId));
+  const logOwner = useRef(store.activeId);
+  const logPrev = useRef<{ hope: number; stress: number; hp: number; armor: number; level: string } | null>(null);
+  const addLog = (lines: string[]) => { if (!lines.length) return; const t = Date.now(); setLogEntries((list) => { const next = [...lines.map((text, i) => ({ t: t - i, text })).reverse(), ...list].slice(0, 300); saveLog(logOwner.current, next); return next; }); };
+  useEffect(() => {
+    if (logOwner.current !== character.id) { logOwner.current = character.id; logPrev.current = null; setLogEntries(loadLog(character.id)); return; }
+    const now = { hope: character.hope.filter(Boolean).length, stress: markedCount(stressMarks), hp: markedCount(hpMarks), armor: character.armorMarks.slice(0, armorSlots).filter(Boolean).length, level: character.level };
+    const was = logPrev.current; logPrev.current = now;
+    if (!was) return;
+    const lines: string[] = [];
+    const d = (label: string, a: number, b: number, unit = '') => { if (a !== b) lines.push(`${label}: ${a} → ${b} (${b > a ? '+' : '−'}${Math.abs(b - a)})${unit}`); };
+    d('Hope', was.hope, now.hope); d('Stress marked', was.stress, now.stress); d('Hit Points marked', was.hp, now.hp); d('Armor Slots marked', was.armor, now.armor);
+    if (was.level !== now.level) lines.push(`Level: ${was.level || '–'} → ${now.level || '–'}`);
+    addLog(lines);
+  }, [character.id, character.hope, stressMarks.join(), hpMarks.join(), character.armorMarks, character.level]);
   const armorSlots = Math.max(0, Math.min(12, (Math.floor(Number(character.armorValue.trim().replace(/^\+/, ''))) || 0) + effectBonus.armor));
   // "If you mark your last Hit Point, you automatically drop out" of the Beastform.
   const hpMarkedCount = markedCount(hpMarks);
@@ -1625,6 +1642,7 @@ export default function App() {
         </button>
         <button type="button" className="icon-btn" onClick={undo} disabled={!historySize.undo} aria-label="Undo" title="Undo (Ctrl+Z)">↶</button>
         <button type="button" className="icon-btn" onClick={redo} disabled={!historySize.redo} aria-label="Redo" title="Redo (Ctrl+Shift+Z)">↷</button>
+        <ChangeLog entries={logEntries} onClear={() => { setLogEntries([]); saveLog(logOwner.current, []); }} />
         <button type="button" className={fileHandle && !fileReady ? 'attention' : ''} onClick={() => setBackupOpen(true)} title={fileHandle && !fileReady ? 'Backup file paused: click to continue' : 'Automatic backups'}>Backups{fileHandle && !fileReady ? ' !' : ''}</button>
         <button onClick={() => { downloadJson(`${safeFilename(character.name)}.json`, { format: 'daggerheart-character', version: 1, character }); markExported(); }}>Export character</button>
         <button onClick={() => { downloadJson('daggerheart-library.json', store); markExported(); }}>Export library</button>
@@ -1880,7 +1898,7 @@ export default function App() {
         hpFree: hpMax - markedCount(hpMarks),
       }}
       ability={rollerAbility} onClearAbility={() => setRollerAbility(null)}
-      onPlace={placeTokensOnUse}
+      onPlace={placeTokensOnUse} onLog={(line) => addLog([line])}
       onUsed={(request) => { const card = character.inventoryCards.find((other) => other.id === request.cardId); if (card) setAbilityUsed(card, request.name, true); }}
       onApply={({ hope, stress, hp }) => {
         const count = (values: boolean[]) => values.filter(Boolean).length;

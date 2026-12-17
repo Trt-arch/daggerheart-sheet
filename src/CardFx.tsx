@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { CARD_FX, VITALITY, describeMod, type FxCtx, type FxCost } from './cardFx';
+import { CARD_FX, VITALITY, loreMod, describeMod, type FxCtx, type FxCost } from './cardFx';
 import './cardFx.css';
 
-type Card = { id: string; name: string; fx?: Record<string, number>; usedAbilities?: string[] };
+type Card = { id: string; name: string; kind?: string; catalogFeatures?: { name: string; text: string }[]; catalogSections?: { tier: string; features: { name: string; text: string }[] }[]; fx?: Record<string, number>; usedAbilities?: string[] };
 export type FxHandlers = {
   ctx: FxCtx;
   /** Turns a switch on (amount) or off (0). The sheet pays the cost; returns false when it cannot be paid. */
@@ -13,9 +13,13 @@ const costText = (c?: FxCost) => c ? [c.hope ? `${c.hope} Hope` : '', c.stress ?
 
 /** The automatic effect and the switches of a domain card that changes your numbers. */
 export default function CardFx({ card, ctx, onSwitch, onVitality }: { card: Card } & FxHandlers) {
-  const rule = CARD_FX[card.name];
+  const rule = card.kind === 'domain' || !card.kind ? CARD_FX[card.name] : undefined;
   const [ask, setAsk] = useState<Record<string, number>>({});
-  if (!rule) return null;
+  if (!rule) {
+    const l = card.kind ? loreMod({ ...card, kind: card.kind }, ctx.tier, ctx.prof) : null;
+    const text = l ? describeMod(l.mod) : '';
+    return text ? <div className="card-fx" aria-label="Card effect"><p className="fx-auto on" title={l!.lines.join(', ')}><b>Active</b> {text}</p></div> : null;
+  }
   const stop = { onClick: (e: React.MouseEvent) => e.stopPropagation(), onMouseDown: (e: React.MouseEvent) => e.stopPropagation(), draggable: false } as const;
   const p = rule.passive?.(ctx);
   const chosen = VITALITY.filter((v) => card.fx?.[v.id]).length;

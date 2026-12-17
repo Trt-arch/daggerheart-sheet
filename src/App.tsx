@@ -11,7 +11,7 @@ import Effects, { EffectList, clearEffectsOnRest, effectTotals, type Effect } fr
 import TokenBar from './TokenBar';
 import { clickOwned, defaultSolid, effectiveSolid, markFirst, markedCount, ownedCount } from './vitals';
 import { restTokens, tokenRule, resolveToken, type TokenCtx } from './tokens';
-import { CARD_FX, cardTotals, clearFxOnRest, type FxCtx } from './cardFx';
+import { CARD_FX, cardTotals, clearFxOnRest, loreSlots, type FxCtx } from './cardFx';
 import CardFx, { type FxHandlers } from './CardFx';
 import Forms, { tierForLevel, beastEffect, companionStats, normalizeBeast, normalizeCompanion, type Beast, type Companion } from './Forms';
 import BackupPanel from './BackupPanel';
@@ -981,7 +981,8 @@ export default function App() {
   const beastFx = beastEffect(character.beast);
   /** Only solid-bordered boxes are yours: their number is your Hit Point and Stress limit. */
   const effTotals = effectTotals(character.effects);
-  const hpBoxes = effectiveSolid(character.hpSolid, effTotals.hp), stressBoxes = effectiveSolid(character.stressSolid, effTotals.stress);
+  const loreExtra = loreSlots(character.inventoryCards, tierForLevel(Number(character.level) || 1));
+  const hpBoxes = effectiveSolid(character.hpSolid, effTotals.hp + loreExtra.hp), stressBoxes = effectiveSolid(character.stressSolid, effTotals.stress + loreExtra.stress);
   /** Marks only count on boxes you can use right now (a crossed-out box keeps its mark hidden until the effect ends). */
   const hpMarks = character.hp.map((m, i) => m && hpBoxes.owned[i]), stressMarks = character.stress.map((m, i) => m && stressBoxes.owned[i]);
   const hpMax = ownedCount(hpBoxes.owned), stressMax = ownedCount(stressBoxes.owned);
@@ -991,7 +992,7 @@ export default function App() {
     traits: Object.fromEntries(TRAITS.map((t) => [t, numOf(character.traits[t]) + (beastFx?.traits[t] ?? 0)])) as Record<Trait, number>,
     tier: tierForLevel(Number(character.level) || 1), armorWorn, stressMarked: markedCount(stressMarks), stressSlots: stressMax,
     domainCount: (d) => character.inventoryCards.filter((c) => c.kind === 'domain' && (c.location ?? 'inventory') === 'inventory' && (c.catalogMeta?.domain ?? '').toLowerCase() === d.toLowerCase()).length,
-    baseMajor: numOf(character.thresholds.major), baseSevere: numOf(character.thresholds.severe), baseArmor: numOf(character.armorValue),
+    baseMajor: numOf(character.thresholds.major), baseSevere: numOf(character.thresholds.severe), baseArmor: numOf(character.armorValue), prof: character.proficiency.filter(Boolean).length,
   };
   const fx = cardTotals(character.inventoryCards, fxCtx);
   /** What a trait gets from the Beastform and from domain cards. */

@@ -11,10 +11,12 @@ export type FxCost = { hope?: number; stress?: number; armor?: number };
 export type FxMod = {
   evasion?: number; armor?: number; major?: number; severe?: number; traits?: Partial<Record<Trait, number>>;
   /** Added to your Proficiency for damage dice. */ prof?: number; /** Added to damage rolls. */ damage?: number; /** Added to attack rolls. */ attack?: number; /** Added to Spellcast Rolls. */ spell?: number;
+  /** Extra Hit Point / Stress slots. */ hp?: number; stress?: number;
 };
 export type FxCtx = {
   traits: Record<Trait, number>; tier: number; armorWorn: boolean; stressMarked: number; stressSlots: number;
   domainCount: (domain: string) => number; baseMajor: number; baseSevere: number; baseArmor: number;
+  /** Weapon Proficiency marked on the sheet. */ prof: number;
 };
 export type FxSwitch = {
   id: string; label: string; hint: string; pay?: FxCost; limit?: 'rest' | 'long';
@@ -70,12 +72,57 @@ export const VITALITY = [
   { id: 'stress', label: 'One Stress slot' }, { id: 'hp', label: 'One Hit Point slot' }, { id: 'thr', label: '+2 to your damage thresholds' },
 ];
 
-type FxCard = { name: string; kind: string; location?: string; fx?: Record<string, number> };
+type LoreFeature = { name: string; text: string };
+type FxCard = { name: string; kind: string; location?: string; fx?: Record<string, number>; catalogFeatures?: LoreFeature[]; catalogSections?: { tier: string; features: LoreFeature[] }[] };
+const LORE_KINDS = new Set(['ancestry', 'community', 'subclass']);
+const TIER_NEEDED: Record<string, number> = { foundation: 1, specialization: 3, mastery: 4 };
+const strip = (v: string) => v.replace(/\*\*(.+?)\*\*/g, '$1').replace(/(^|[\s(])_(.+?)_(?=[\s).,;:!?]|$)/g, '$1$2');
+
+/**
+ * Ancestry, community and subclass cards also change your numbers: "Gain a permanent +1 bonus to your Evasion", "an additional Hit Point slot",
+ * "a bonus to your damage thresholds equal to your Proficiency". Those sentences are read straight from the card text (so homebrew cards work too);
+ * sentences that depend on a moment ("when", "while", "once per rest") are left to the player. Subclass abilities count from their tier.
+ */
+export function loreMod(card: FxCard, tier: number, prof: number): { mod: FxMod; lines: string[] } {
+  let mod: FxMod = {};
+  const lines: string[] = [];
+  if (!LORE_KINDS.has(card.kind)) return { mod, lines };
+  const feats: LoreFeature[] = [...(card.catalogFeatures ?? [])];
+  for (const sec of card.catalogSections ?? []) if ((TIER_NEEDED[sec.tier.trim().toLowerCase()] ?? 1) <= tier) feats.push(...sec.features);
+  for (const f of feats) {
+    for (const sentence of strip(f.text).split(/(?<=[.!?])\s+/)) {
+      if (/\b(when|while|if|once|until|during|whenever)\b/i.test(sentence)) continue;
+      let m: FxMod = {};
+      const eq = /bonus to your damage thresholds equal to your Proficiency/i.test(sentence);
+      const perm = /permanent \+(\d+) bonus to (?:your )?([^.]*)/i.exec(sentence);
+      if (eq) m = { major: prof, severe: prof };
+      else if (perm) {
+        const n = Number(perm[1]), t = perm[2];
+        if (/damage thresholds/i.test(t)) { m.major = n; m.severe = n; } else if (/severe/i.test(t)) m.severe = n; else if (/major/i.test(t)) m.major = n;
+        if (/evasion/i.test(t)) m.evasion = n;
+        if (/armor score/i.test(t)) m.armor = n;
+        if (/proficiency/i.test(t)) m.prof = n;
+        const traits = FX_TRAITS.filter((x) => new RegExp('\\b' + x + '\\b', 'i').test(t));
+        if (traits.length) m.traits = Object.fromEntries(traits.map((x) => [x, n])) as Partial<Record<Trait, number>>;
+      } else if (/additional Hit Point slot/i.test(sentence)) m = { hp: 1 };
+      else if (/additional Stress slot/i.test(sentence)) m = { stress: 1 };
+      else continue;
+      if (describeMod(m)) { mod = add(mod, m); lines.push(f.name); }
+    }
+  }
+  return { mod, lines };
+}
+/** Hit Point and Stress slots from these cards, kept apart so the sheet can size its boxes before the other bonuses are worked out. */
+export function loreSlots(cards: FxCard[], tier: number): { hp: number; stress: number } {
+  let hp = 0, stress = 0;
+  for (const c of cards) { if ((c.location ?? 'inventory') !== 'inventory') continue; const { mod } = loreMod(c, tier, 0); hp += mod.hp ?? 0; stress += mod.stress ?? 0; }
+  return { hp, stress };
+}
 export type FxItem = { name: string; label: string; mod: FxMod };
 
 const add = (a: FxMod, b: FxMod): FxMod => ({
   evasion: (a.evasion ?? 0) + (b.evasion ?? 0), armor: (a.armor ?? 0) + (b.armor ?? 0), major: (a.major ?? 0) + (b.major ?? 0), severe: (a.severe ?? 0) + (b.severe ?? 0),
-  prof: (a.prof ?? 0) + (b.prof ?? 0), damage: (a.damage ?? 0) + (b.damage ?? 0), attack: (a.attack ?? 0) + (b.attack ?? 0), spell: (a.spell ?? 0) + (b.spell ?? 0),
+  hp: (a.hp ?? 0) + (b.hp ?? 0), stress: (a.stress ?? 0) + (b.stress ?? 0), prof: (a.prof ?? 0) + (b.prof ?? 0), damage: (a.damage ?? 0) + (b.damage ?? 0), attack: (a.attack ?? 0) + (b.attack ?? 0), spell: (a.spell ?? 0) + (b.spell ?? 0),
   traits: Object.fromEntries(FX_TRAITS.map((t) => [t, (a.traits?.[t] ?? 0) + (b.traits?.[t] ?? 0)]).filter(([, v]) => v)) as Partial<Record<Trait, number>>,
 });
 
@@ -85,6 +132,10 @@ export function cardTotals(cards: FxCard[], ctx: FxCtx) {
   const items: FxItem[] = [];
   const push = (name: string, label: string, mod: FxMod) => { total = add(total, mod); items.push({ name, label, mod }); };
   for (const card of cards) {
+    if (LORE_KINDS.has(card.kind)) {
+      if ((card.location ?? 'inventory') === 'inventory') { const l = loreMod(card, ctx.tier, ctx.prof); if (describeMod(l.mod)) push(card.name, l.lines.join(', '), l.mod); }
+      continue;
+    }
     if (card.kind !== 'domain') continue;
     const rule = CARD_FX[card.name];
     if (!rule) continue;
@@ -113,5 +164,5 @@ export function clearFxOnRest<T extends FxCard>(cards: T[], kind: 'short' | 'lon
 export function describeMod(m: FxMod): string {
   const s = (n: number) => (n > 0 ? '+' : '−') + Math.abs(n);
   return [m.evasion && `${s(m.evasion)} Evasion`, m.armor && `${s(m.armor)} Armor`, m.major && `${s(m.major)} Major`, m.severe && `${s(m.severe)} Severe`,
-    ...FX_TRAITS.filter((t) => m.traits?.[t]).map((t) => `${s(m.traits![t]!)} ${t}`), m.prof && `${s(m.prof)} Proficiency`, m.damage && `${s(m.damage)} damage`, m.attack && `${s(m.attack)} attack rolls`, m.spell && `${s(m.spell)} Spellcast`].filter(Boolean).join(' · ');
+    ...FX_TRAITS.filter((t) => m.traits?.[t]).map((t) => `${s(m.traits![t]!)} ${t}`), m.prof && `${s(m.prof)} Proficiency`, m.damage && `${s(m.damage)} damage`, m.attack && `${s(m.attack)} attack rolls`, m.spell && `${s(m.spell)} Spellcast`, m.hp && `${s(m.hp)} Hit Point slot`, m.stress && `${s(m.stress)} Stress slot`].filter(Boolean).join(' · ');
 }

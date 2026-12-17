@@ -1903,7 +1903,7 @@ export default function App() {
       spellcastTrait={character.spellcastTrait}
       resources={{
         hope: character.hope.filter(Boolean).length,
-        stressFree: stressMax - markedCount(stressMarks),
+        stressFree: stressMax - markedCount(stressMarks), stressMarked: markedCount(stressMarks),
         hpFree: hpMax - markedCount(hpMarks),
       }}
       ability={rollerAbility} onClearAbility={() => setRollerAbility(null)}

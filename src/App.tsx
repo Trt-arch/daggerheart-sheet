@@ -763,7 +763,7 @@ function cardClassName(card: InventoryCard) {
   const domain = card.kind === 'domain' ? (card.catalogMeta?.domain ?? '').toLowerCase().replace(/[^a-z]/g, '') : '';
   const klass = card.kind === 'class' ? card.name : card.kind === 'subclass' ? (card.catalogMeta?.className ?? '') : '';
   const slug = klass.toLowerCase().replace(/[^a-z]/g, '');
-  return 'inventory-card inventory-card-' + card.kind + (card.catalogId ? ' inventory-card-catalog' : '') + (domain ? ' domain-' + domain : '') + (slug ? ' class-' + slug : '');
+  return 'inventory-card inventory-card-' + card.kind + (card.catalogId ? ' inventory-card-catalog' : '') + (domain ? ' domain-' + domain : '') + (slug ? ' class-' + slug : '') + (card.kind === 'subclass' && card.catalogId ? ' sub-' + card.name.toLowerCase().replace(/[^a-z]/g, '') : '');
 }
 
 function cardTypeLabelFor(card: InventoryCard): string {

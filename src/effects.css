@@ -210,6 +210,34 @@ html:has(.inventory-scrim, .backup-scrim) { overflow: hidden; }
 .inventory-card.class-brawler { --kind-icon: url('./assets/class-brawler.svg'); }
 .inventory-card.class-witch { --kind-icon: url('./assets/class-witch.svg'); }
 
+/* One emblem for each of the 26 subclasses (original line icons); other subclasses keep their class symbol */
+.inventory-card.sub-executionersguild { --kind-icon: url('./assets/sub-executionersguild.svg'); }
+.inventory-card.sub-poisonersguild { --kind-icon: url('./assets/sub-poisonersguild.svg'); }
+.inventory-card.sub-troubadour { --kind-icon: url('./assets/sub-troubadour.svg'); }
+.inventory-card.sub-wordsmith { --kind-icon: url('./assets/sub-wordsmith.svg'); }
+.inventory-card.sub-juggernaut { --kind-icon: url('./assets/sub-juggernaut.svg'); }
+.inventory-card.sub-martialartist { --kind-icon: url('./assets/sub-martialartist.svg'); }
+.inventory-card.sub-wardenoftheelements { --kind-icon: url('./assets/sub-wardenoftheelements.svg'); }
+.inventory-card.sub-wardenofrenewal { --kind-icon: url('./assets/sub-wardenofrenewal.svg'); }
+.inventory-card.sub-stalwart { --kind-icon: url('./assets/sub-stalwart.svg'); }
+.inventory-card.sub-vengeance { --kind-icon: url('./assets/sub-vengeance.svg'); }
+.inventory-card.sub-beastbound { --kind-icon: url('./assets/sub-beastbound.svg'); }
+.inventory-card.sub-wayfinder { --kind-icon: url('./assets/sub-wayfinder.svg'); }
+.inventory-card.sub-nightwalker { --kind-icon: url('./assets/sub-nightwalker.svg'); }
+.inventory-card.sub-syndicate { --kind-icon: url('./assets/sub-syndicate.svg'); }
+.inventory-card.sub-divinewielder { --kind-icon: url('./assets/sub-divinewielder.svg'); }
+.inventory-card.sub-wingedsentinel { --kind-icon: url('./assets/sub-wingedsentinel.svg'); }
+.inventory-card.sub-elementalorigin { --kind-icon: url('./assets/sub-elementalorigin.svg'); }
+.inventory-card.sub-primalorigin { --kind-icon: url('./assets/sub-primalorigin.svg'); }
+.inventory-card.sub-pactoftheendless { --kind-icon: url('./assets/sub-pactoftheendless.svg'); }
+.inventory-card.sub-pactofthewrathful { --kind-icon: url('./assets/sub-pactofthewrathful.svg'); }
+.inventory-card.sub-callofthebrave { --kind-icon: url('./assets/sub-callofthebrave.svg'); }
+.inventory-card.sub-calloftheslayer { --kind-icon: url('./assets/sub-calloftheslayer.svg'); }
+.inventory-card.sub-hedgewitch { --kind-icon: url('./assets/sub-hedgewitch.svg'); }
+.inventory-card.sub-moonwitch { --kind-icon: url('./assets/sub-moonwitch.svg'); }
+.inventory-card.sub-schoolofknowledge { --kind-icon: url('./assets/sub-schoolofknowledge.svg'); }
+.inventory-card.sub-schoolofwar { --kind-icon: url('./assets/sub-schoolofwar.svg'); }
+
 .inventory-card-ability::after, .inventory-card-class::after, .inventory-card-subclass::after {
   content: ''; position: absolute; right: 8px; bottom: 8px; width: 62px; height: 62px; background: var(--tint); opacity: .42; pointer-events: none;
   -webkit-mask: var(--kind-icon) center / contain no-repeat; mask: var(--kind-icon) center / contain no-repeat;

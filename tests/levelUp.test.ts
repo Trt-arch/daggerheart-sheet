@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { emptyLevelUpProgress, levelFx, normalizeLevelUpProgress } from '../src/levelUp';
+import { emptyLevelUpProgress, levelChores, levelFx, normalizeLevelUpProgress, pendingChores } from '../src/levelUp';
 
 describe('level and level-up sheet', () => {
   it('adds the level to thresholds and Proficiency at levels 2, 5 and 8', () => {
@@ -23,5 +23,15 @@ describe('level and level-up sheet', () => {
   it('repairs odd saved data', () => {
     const p = normalizeLevelUpProgress({ tier2: { checks: { hp: 99, nonsense: 3 } } });
     expect(p.tier2.checks).toEqual({ hp: 2 });
+  });
+  it('asks for a new Experience at levels 2, 5 and 8, and for clearing trait marks from level 5', () => {
+    expect(levelChores(1)).toEqual([]);
+    expect(levelChores(2).map((c) => c.id)).toEqual(['l2-exp']);
+    expect(levelChores(5).map((c) => c.id)).toEqual(['l2-exp', 'l5-exp', 'l5-traits']);
+    expect(levelChores(8)).toHaveLength(5);
+  });
+  it('remembers finished chores', () => {
+    const p = normalizeLevelUpProgress({ done: { 'l2-exp': true, junk: 'yes' } });
+    expect(pendingChores(p, 5).map((c) => c.id)).toEqual(['l5-exp', 'l5-traits']);
   });
 });

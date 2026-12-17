@@ -1,7 +1,7 @@
 export type LevelUpTierKey = 'tier2' | 'tier3' | 'tier4';
 /** Number of ticked boxes per option id (e.g. { traits: 2, proficiency: 2 }). */
 export type LevelUpTierProgress = { checks: Record<string, number> };
-export type LevelUpProgress = Record<LevelUpTierKey, LevelUpTierProgress>;
+export type LevelUpProgress = Record<LevelUpTierKey, LevelUpTierProgress> & { /** Level-up chores already done, by id ("l5-exp"). */ done?: Record<string, boolean> };
 
 export type LevelUpOption = {
   id: string;
@@ -71,7 +71,7 @@ const OPTION_BY_ID = new Map(LEVEL_UP_TIERS.flatMap((tier) => tier.options).map(
 export const emptyLevelUpTier = (): LevelUpTierProgress => ({ checks: {} });
 
 export function emptyLevelUpProgress(): LevelUpProgress {
-  return { tier2: emptyLevelUpTier(), tier3: emptyLevelUpTier(), tier4: emptyLevelUpTier() };
+  return { tier2: emptyLevelUpTier(), tier3: emptyLevelUpTier(), tier4: emptyLevelUpTier(), done: {} };
 }
 
 /** Accepts the current shape and the older one ({ selectedOptions: string[] }) saved by earlier versions. */
@@ -99,6 +99,7 @@ export function normalizeLevelUpProgress(value: unknown): LevelUpProgress {
     tier2: normalizeTier(source.tier2),
     tier3: normalizeTier(source.tier3),
     tier4: normalizeTier(source.tier4),
+    done: Object.fromEntries(Object.entries((source as { done?: Record<string, unknown> }).done ?? {}).filter(([, v]) => v === true)) as Record<string, boolean>,
   };
 }
 
@@ -134,3 +135,13 @@ export function levelFx(progress: LevelUpProgress, level: number) {
     prof: [2, 5, 8].filter((l) => lvl >= l).length + profOptions,
   };
 }
+
+export type LevelChore = { id: string; level: number; kind: 'experience' | 'traits'; text: string };
+/** What the sheet asks you to do when you reach levels 2, 5 and 8: a new Experience at +2, and (from level 5) clearing the trait marks. */
+export function levelChores(level: number): LevelChore[] {
+  return [2, 5, 8].filter((l) => level >= l).flatMap((l): LevelChore[] => [
+    { id: `l${l}-exp`, level: l, kind: 'experience', text: 'Gain an additional Experience at +2.' },
+    ...(l >= 5 ? [{ id: `l${l}-traits`, level: l, kind: 'traits' as const, text: 'Clear all marks on your character traits.' }] : []),
+  ]);
+}
+export const pendingChores = (progress: LevelUpProgress, level: number) => levelChores(level).filter((c) => !progress.done?.[c.id]);

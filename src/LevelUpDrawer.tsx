@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  LEVEL_UP_FOOTER, LEVEL_UP_TIERS, isCrossedOut, toggleBox,
+  LEVEL_UP_FOOTER, LEVEL_UP_TIERS, isCrossedOut, pendingChores, toggleBox,
   type LevelUpProgress, type LevelUpTierKey,
 } from './levelUp';
 import './levelUpDrawer.css';
@@ -11,6 +11,8 @@ type Props = {
   progress: LevelUpProgress;
   onChange: (next: LevelUpProgress) => void;
   onClose: () => void;
+  /** Does a level-up chore on the sheet (adds the Experience or clears the trait marks). */
+  onChore: (kind: 'experience' | 'traits') => void;
 };
 
 const tierForLevel = (level: string): LevelUpTierKey => {
@@ -18,7 +20,8 @@ const tierForLevel = (level: string): LevelUpTierKey => {
   return value >= 8 ? 'tier4' : value >= 5 ? 'tier3' : 'tier2';
 };
 
-export default function LevelUpDrawer({ characterName, level, progress, onChange, onClose }: Props) {
+export default function LevelUpDrawer({ characterName, level, progress, onChange, onClose, onChore }: Props) {
+  const chores = pendingChores(progress, Number.parseInt(level, 10) || 0);
   const [activeTier, setActiveTier] = useState<LevelUpTierKey>(() => tierForLevel(level));
   const closeRef = useRef<HTMLButtonElement>(null);
   const tier = LEVEL_UP_TIERS.find((item) => item.key === activeTier) ?? LEVEL_UP_TIERS[0];
@@ -50,6 +53,18 @@ export default function LevelUpDrawer({ characterName, level, progress, onChange
           </div>
           <button type="button" ref={closeRef} className="inventory-close" aria-label="Close level up" onClick={onClose}>×</button>
         </header>
+
+        {chores.length > 0 && <section className="lu-chores" aria-label="Level-up chores">
+          <h3>To do for your level</h3>
+          {chores.map((c) => <div className="lu-chore" key={c.id}>
+            <span><b>Level {c.level}</b> {c.text}</span>
+            <button type="button" onClick={() => {
+              onChore(c.kind);
+              onChange({ ...progress, done: { ...(progress.done ?? {}), [c.id]: true } });
+            }}>{c.kind === 'experience' ? 'Add it' : 'Clear marks'}</button>
+            <button type="button" className="quiet" title="I already did this by hand" onClick={() => onChange({ ...progress, done: { ...(progress.done ?? {}), [c.id]: true } })}>Done</button>
+          </div>)}
+        </section>}
 
         <div className="inventory-drawer-tools">
           <nav className="inventory-view-tabs" role="group" aria-label="Level-up tiers">

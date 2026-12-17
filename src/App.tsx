@@ -29,7 +29,7 @@ import './readability.css';
 import './goldRows.css';
 import './designPass.css';
 import './themes.css';
-import { emptyLevelUpProgress, levelFx, normalizeLevelUpProgress, type LevelUpProgress } from './levelUp';
+import { emptyLevelUpProgress, levelFx, normalizeLevelUpProgress, pendingChores, type LevelUpProgress } from './levelUp';
 
 type Trait = 'Agility' | 'Strength' | 'Finesse' | 'Instinct' | 'Presence' | 'Knowledge';
 type Weapon = { name: string; traitRange: string; damage: string; feature: string; primary: boolean; secondary: boolean };
@@ -1707,6 +1707,7 @@ export default function App() {
           <button type="button" className="levelup-trigger" onClick={() => setLevelUpOpen(true)} aria-label="Open level-up options" title="Level up">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" /></svg>
             <span>Level up</span>
+            {pendingChores(character.levelUp, Number(character.level) || 0).length > 0 && <i className="lu-pending" aria-label="Level-up chores waiting" />}
           </button>
         </div>
       </div>
@@ -1957,7 +1958,14 @@ export default function App() {
       onChange={(journal) => update({ journal })} onClose={() => setJournalOpen(false)} />}
 
     {levelUpOpen && <LevelUpDrawer characterName={character.name} level={character.level} progress={character.levelUp}
-      onChange={(levelUp) => update({ levelUp })} onClose={() => setLevelUpOpen(false)} />}
+      onChange={(levelUp) => update({ levelUp })} onClose={() => setLevelUpOpen(false)}
+      onChore={(kind) => {
+        if (kind === 'traits') { update({ traitMarks: Object.fromEntries(TRAITS.map((t) => [t, false])) as Character['traitMarks'] }); tell('Trait marks cleared.'); return; }
+        const free = character.experiences.findIndex((x) => !x.name.trim() && !x.modifier.trim());
+        const row = { name: 'New Experience', modifier: '+2' };
+        update({ experiences: free >= 0 ? character.experiences.map((x, i) => i === free ? { ...x, ...row } : x) : [...character.experiences, row] });
+        tell('New Experience added at +2: rename it on the sheet.');
+      }} />}
 
     <footer className="app-footer">
       <span>Unofficial fan-made character sheet · Not affiliated with Darrington Press or Critical Role.</span>

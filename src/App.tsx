@@ -6,6 +6,7 @@ import ConfirmButton from './ConfirmButton';
 import PinnedDeck from './PinnedDeck';
 import DiceRoller from './DiceRoller';
 import RestPanel from './RestPanel';
+import TakeDamage, { type DamageResult } from './TakeDamage';
 import Effects, { EffectList, clearEffectsOnRest, effectTotals, type Effect } from './Effects';
 import TokenBar from './TokenBar';
 import { clickOwned, defaultSolid, effectiveSolid, markFirst, markedCount, ownedCount } from './vitals';
@@ -1246,6 +1247,22 @@ export default function App() {
   };
   const startBeastAttack = () => { if (beastFx) { openAttack(2, beastFx.attackTrait, false); setRollerBeast(true); } };
   /** Pays Hope, Stress or an Armor Slot on the sheet for an ability. Returns false (and says why) when there is not enough. */
+  /** A hit lands: mark the Hit Points, spend an Armor Slot if chosen, and handle Fragile / the last Hit Point. */
+  const applyDamage = (r: DamageResult) => {
+    const marks = [...character.armorMarks];
+    if (r.useArmor) { const free = marks.findIndex((m, i) => i < armorSlots && !m); if (free >= 0) marks[free] = true; }
+    const marked = hpMarks.filter(Boolean).length;
+    const next = Math.min(hpMax, marked + r.marks);
+    const patch: Partial<Character> = { hp: markFirst(hpMarks, hpBoxes.owned, next), ...(r.useArmor ? { armorMarks: marks } : {}) };
+    if (r.fragileDrop && character.beast?.active) patch.beast = { ...character.beast, active: false, evolve: '', profBonus: 0, variant: '', damageOverride: '', flags: {} };
+    update(patch);
+    const bits = [`${r.amount} ${r.severity} damage`, r.marks ? `marked ${r.marks} Hit Point${r.marks > 1 ? 's' : ''}` : 'no Hit Points marked'];
+    if (r.unyielding) bits.push(`Unyielding rolled ${r.unyielding}: ${r.unyielding >= 5 ? 'the Armor Slot is saved' : 'the slot is marked'}`);
+    else if (r.useArmor) bits.push('Armor Slot marked');
+    if (r.fragileDrop && character.beast?.active) bits.push('Fragile: you drop out of your Beastform');
+    tell(bits.join(' · ') + '.');
+    if (next >= hpMax && hpMax > 0) tell('All Hit Points are marked: make a Death Move.', 'error');
+  };
   const payCost = (cost: { hope?: number; stress?: number; armor?: number }, what: string) => {
     const count = (values: boolean[]) => values.filter(Boolean).length;
     const hope = cost.hope ?? 0, stress = cost.stress ?? 0, armor = cost.armor ?? 0;
@@ -1718,6 +1735,14 @@ export default function App() {
           <Section title="Damage & health">
             <DamageThresholds thresholds={character.thresholds} delta={{ major: (beastFx?.thresholds ?? 0) + (fx.total.major ?? 0) + effTotals.major, severe: (beastFx?.thresholds ?? 0) + (fx.total.severe ?? 0) + effTotals.severe }}
               onChange={(key, value) => update({ thresholds: { ...character.thresholds, [key]: value } })} />
+            <TakeDamage onApply={applyDamage} setup={{
+              major: numOf(character.thresholds.major) + (beastFx?.thresholds ?? 0) + (fx.total.major ?? 0) + effTotals.major,
+              severe: numOf(character.thresholds.severe) + (beastFx?.thresholds ?? 0) + (fx.total.severe ?? 0) + effTotals.severe,
+              hpFree: hpMax - hpMarks.filter(Boolean).length, armorScore: armorSlots,
+              armorFree: Math.max(0, armorSlots - character.armorMarks.slice(0, armorSlots).filter(Boolean).length),
+              inShell: !!(character.beast?.active && character.beast.flags?.shell), noArmor: !!character.inventoryCards.some((c) => c.name === 'Frenzy' && c.fx?.frenzy),
+              unyielding: !!(character.beast?.active && beastFx?.features.some((f) => f.name === 'Unyielding')), fragile: !!(character.beast?.active && beastFx?.features.some((f) => f.name === 'Fragile')),
+            }} />
             <ResourceTrack
               label="HEALTH"
               values={hpMarks}

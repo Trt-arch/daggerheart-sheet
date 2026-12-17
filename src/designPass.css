@@ -206,3 +206,9 @@ html[data-theme="light"] .inventory-scrim { background: rgba(0, 0, 0, .35); }
 .feature-empty { opacity: .45; font-style: italic; }
 .field.feature-edit textarea { min-height: 3.2em; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.experience-list.compact .experience-row.with-extra { grid-template-columns: minmax(0, 1fr) 76px auto; }
+.exp-extra { display: inline-flex; align-items: center; gap: 2px; }
+.exp-extra button { min-height: 0; width: 22px; height: 26px; padding: 0; border-radius: 6px; font-size: 14px; line-height: 1; }
+.exp-extra button:disabled { opacity: .35; }
+.exp-extra b { min-width: 24px; text-align: center; font-size: 13px; color: var(--muted); }
+.exp-extra b.buffed { color: #7ee08f; }

@@ -89,7 +89,7 @@ type Character = {
   traits: Record<Trait, string>; traitMarks: Record<Trait, boolean>; /** The trait Spellcast Rolls use, chosen with the star on the sheet. */ spellcastTrait: Trait | ''; armorMarks: boolean[]; proficiency: boolean[];
   thresholds: { minor: string; major: string; severe: string };
   hp: boolean[]; hpSolid: boolean[]; hpSlots: number; stress: boolean[]; stressSolid: boolean[]; hope: boolean[]; hopeFeature: string;
-  experiences: { name: string; modifier: string }[];
+  experiences: { name: string; modifier: string; /** Bonus handed out from level-ups and cards. */ extra?: number }[];
   gold: { handfuls: boolean[]; bags: boolean[]; chest: boolean };
   classFeature: string; primaryWeapon: Weapon; secondaryWeapon: Weapon;
   armor: { name: string; thresholds: string; score: string; feature: string };
@@ -996,6 +996,16 @@ export default function App() {
     baseMajor: numOf(character.thresholds.major), baseSevere: numOf(character.thresholds.severe), baseArmor: numOf(character.armorValue), prof: character.proficiency.filter(Boolean).length,
   };
   const fx = cardTotals(character.inventoryCards, fxCtx);
+  /** Experience bonuses to hand out: +1 to two Experiences per level-up pick, Clank's +1, Master of the Craft (+2 to two, or +3 to one). */
+  const expPool = (() => {
+    const sources: string[] = []; let total = 0;
+    const picks = (['tier2', 'tier3', 'tier4'] as const).reduce((n, t) => n + (character.levelUp[t].checks.experiences ?? 0), 0);
+    if (picks) { total += picks * 2; sources.push(`level-up: +1 to two Experiences ×${picks}`); }
+    const has = (name: string, kinds: string[], places: string[]) => character.inventoryCards.some((c) => c.name === name && kinds.includes(c.kind) && places.includes(c.location ?? 'inventory'));
+    if (has('Clank', ['ancestry'], ['inventory'])) { total += 1; sources.push('Clank: +1 to one'); }
+    if (has('Master of the Craft', ['domain'], ['inventory', 'vault'])) { total += 4; sources.push('Master of the Craft: +2 to two, or +3 to one'); }
+    return { total, left: total - character.experiences.reduce((n, x) => n + (x.extra ?? 0), 0), sources };
+  })();
   if (Number(character.level) >= 1) { const t = fx.total; t.evasion = (t.evasion ?? 0) + lv.evasion; t.major = (t.major ?? 0) + lv.thresholds; t.severe = (t.severe ?? 0) + lv.thresholds; t.prof = (t.prof ?? 0) + lv.prof; }
   /** What a trait gets from the Beastform and from domain cards. */
   const traitFx = (t: Trait) => (beastFx?.traits[t] ?? 0) + (fx.total.traits?.[t] ?? 0) + (effTotals.traits[t] ?? 0);
@@ -1777,12 +1787,21 @@ export default function App() {
             </div>
           </Section>
           <Section title="Experience"><div className="experience-list compact">
-            {character.experiences.map((item, i) => <div className="experience-row" key={i}>
+            {character.experiences.map((item, i) => <div className="experience-row with-extra" key={i}>
               <input className="exp-name" aria-label={`Experience ${i + 1}`} placeholder={`Experience ${i + 1}`} value={item.name}
                 onChange={(e) => update({ experiences: character.experiences.map((x, n) => n === i ? { ...x, name: e.target.value } : x) })} />
               <input className="exp-mod" aria-label={`Experience ${i + 1} modifier`} placeholder="+0" value={item.modifier}
                 onChange={(e) => update({ experiences: character.experiences.map((x, n) => n === i ? { ...x, modifier: e.target.value } : x) })} />
-            </div>)}</div></Section>
+              {expPool.total > 0 && <span className="exp-extra" title="Bonus from level-ups and cards">
+                <button type="button" aria-label={`Less bonus on Experience ${i + 1}`} disabled={(item.extra ?? 0) <= 0}
+                  onClick={() => update({ experiences: character.experiences.map((x, n) => n === i ? { ...x, extra: Math.max(0, (x.extra ?? 0) - 1) } : x) })}>−</button>
+                <b className={(item.extra ?? 0) > 0 ? 'buffed' : ''}>{(item.extra ?? 0) > 0 ? '+' + item.extra : '·'}</b>
+                <button type="button" aria-label={`More bonus on Experience ${i + 1}`} disabled={expPool.left <= 0}
+                  onClick={() => update({ experiences: character.experiences.map((x, n) => n === i ? { ...x, extra: (x.extra ?? 0) + 1 } : x) })}>+</button>
+              </span>}
+            </div>)}
+            {expPool.total > 0 && <p className="damage-hint">Bonus points to hand out: {expPool.left} of {expPool.total} left ({expPool.sources.join(', ')}).</p>}
+          </div></Section>
           <Section title="Gold">
             <div className="gold-tracks gold-layout">
               <span className="gold-row-label gold-row-1">Handfuls</span>
@@ -1845,7 +1864,7 @@ export default function App() {
 
     {rollerOpen && <DiceRoller requestedTrait={rollerTrait} onRequestHandled={() => setRollerTrait(null)} attackRequest={rollerAttack} onAttackHandled={() => setRollerAttack(null)}
       traits={rollTraits}
-      experiences={rollerCompanion && character.companion ? character.companion.exps.map((exp, i) => ({ name: exp.name, modifier: '+' + companionStats(character.companion!).expBonus(i) })) : character.experiences}
+      experiences={rollerCompanion && character.companion ? character.companion.exps.map((exp, i) => ({ name: exp.name, modifier: '+' + companionStats(character.companion!).expBonus(i) })) : character.experiences.map((x) => (x.extra ?? 0) ? { ...x, modifier: (numOf(x.modifier) + (x.extra ?? 0) >= 0 ? '+' : '') + (numOf(x.modifier) + (x.extra ?? 0)) } : x)}
       proficiency={character.proficiency.filter(Boolean).length + (fx.total.prof ?? 0) + (rollerBeast ? beastFx?.profBonus ?? 0 : 0)} damageBonus={fx.total.damage ?? 0} attackBonus={fx.total.attack ?? 0} spellBonus={fx.total.spell ?? 0}
       hopeCount={character.hope.filter(Boolean).length}
       weapons={[

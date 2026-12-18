@@ -222,3 +222,8 @@ html[data-theme="light"] .inventory-scrim { background: rgba(0, 0, 0, .35); }
 .card-art-sliders label { grid-template-columns: minmax(64px, 84px) minmax(0, 1fr); }
 .card-art-sliders input[type=range] { width: 100%; }
 .card-art-controls { flex-wrap: wrap; }
+.card-art-drag { cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; }
+.card-art-drag:active { cursor: grabbing; }
+.card-art-sliders .card-art-zoom { display: flex; align-items: center; gap: 10px; }
+.card-art-zoom span { display: inline-flex; align-items: center; gap: 4px; }
+.card-art-zoom input { width: 84px; text-align: center; }

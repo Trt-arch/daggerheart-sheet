@@ -392,6 +392,28 @@ function CardArt({ card, className = '' }: { card: Pick<InventoryCard, 'artwork'
   return <div className={'card-art-box ' + className}><img src={card.artwork} alt={card.name ? card.name + ' custom artwork' : 'Custom card artwork'} style={style} draggable={false} /></div>;
 }
 
+/** Zoom as a percentage you can type (10–500). Keeps what you are typing until you leave the box. */
+function ZoomInput({ value, onChange }: { value: number; onChange: (zoom: number) => void }) {
+  const [text, setText] = useState<string | null>(null);
+  return <label className="card-art-zoom">Zoom
+    <span><input type="number" inputMode="numeric" min={10} max={500} step={5} aria-label="Artwork zoom in percent" value={text ?? String(Math.round(value * 100))}
+      onChange={(e) => { setText(e.target.value); const n = Number(e.target.value); if (Number.isFinite(n) && n >= 10 && n <= 500) onChange(n / 100); }}
+      onBlur={() => setText(null)} /> %</span>
+  </label>;
+}
+
+/** The artwork preview: drag the picture to move it inside the card's frame. */
+function ArtDragPreview({ card, onMove }: { card: InventoryCard; onMove: (x: number, y: number) => void }) {
+  const start = useRef<{ px: number; py: number; x: number; y: number; w: number; h: number } | null>(null);
+  const clamp = (v: number) => Math.max(-100, Math.min(100, Math.round(v * 10) / 10));
+  return <div className="card-art-drag" title="Drag the picture to move it" role="img" aria-label="Artwork preview: drag to reposition"
+    onPointerDown={(e) => { const r = e.currentTarget.getBoundingClientRect(); start.current = { px: e.clientX, py: e.clientY, x: card.artX ?? 0, y: card.artY ?? 0, w: r.width, h: r.height }; e.currentTarget.setPointerCapture(e.pointerId); }}
+    onPointerMove={(e) => { const s0 = start.current; if (s0) onMove(clamp(s0.x + (e.clientX - s0.px) / s0.w * 100), clamp(s0.y + (e.clientY - s0.py) / s0.h * 100)); }}
+    onPointerUp={() => { start.current = null; }} onPointerCancel={() => { start.current = null; }}>
+    <CardArt card={card} className="card-art-live" />
+  </div>;
+}
+
 async function compressCardArtwork(file: File): Promise<string> {
   if (!file.type.startsWith('image/')) throw new Error('Choose an image file.');
   if (file.size > 12 * 1024 * 1024) throw new Error('Choose an image smaller than 12 MB.');
@@ -2258,17 +2280,15 @@ export default function App() {
                             <small>Optional · saved with this character</small>
                           </div>
                           {card.artwork && <div className="card-art-adjust">
-                            <CardArt card={card} className="card-art-live" />
+                            <ArtDragPreview card={card} onMove={(artX, artY) => updateInventoryCard(card.id, { artX, artY })} />
                             <div className="card-art-sliders">
                               <div className="card-art-fit" role="group" aria-label="Artwork fit">
                                 <button type="button" className={(card.artFit ?? 'contain') === 'contain' ? 'on' : ''} onClick={() => updateInventoryCard(card.id, { artFit: 'contain' })}>Show whole</button>
                                 <button type="button" className={card.artFit === 'cover' ? 'on' : ''} onClick={() => updateInventoryCard(card.id, { artFit: 'cover' })}>Fill frame</button>
                               </div>
-                              <label>Zoom <input type="range" min="0.5" max="3" step="0.05" value={card.artZoom ?? 1} onChange={(event) => updateInventoryCard(card.id, { artZoom: Number(event.target.value) })} /></label>
-                              <label>Left / right <input type="range" min="-60" max="60" step="1" value={card.artX ?? 0} onChange={(event) => updateInventoryCard(card.id, { artX: Number(event.target.value) })} /></label>
-                              <label>Up / down <input type="range" min="-60" max="60" step="1" value={card.artY ?? 0} onChange={(event) => updateInventoryCard(card.id, { artY: Number(event.target.value) })} /></label>
+                              <ZoomInput value={card.artZoom ?? 1} onChange={(artZoom) => updateInventoryCard(card.id, { artZoom })} />
                               <button type="button" className="card-art-reset" onClick={() => updateInventoryCard(card.id, { artFit: undefined, artZoom: undefined, artX: undefined, artY: undefined })}>Reset</button>
-                              <small>Preview shows how the card looks on the sheet and in the inventory.</small>
+                              <small>Drag the picture to move it inside the frame. The preview shows how the card looks on the sheet.</small>
                             </div>
                           </div>}
                           <div className="card-art-controls">

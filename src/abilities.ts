@@ -1,17 +1,20 @@
 /** Finds the usable abilities in a domain card and what each one costs, rolls and damages. */
 /** `onSuccess` costs are only paid when the ability's roll succeeds ("On a success, spend a Hope…"). */
 export type AbilityCost = { kind: 'hope' | 'stress' | 'hp'; n: number; leading: boolean; onSuccess: boolean };
+/** Something the ability gives back to you: "spend 3 Hope to clear 2 Armor Slots". Only what you clear on yourself is listed; allies are your table's business. */
+export type AbilityClear = { kind: 'stress' | 'armor' | 'hp'; n: number };
 export type AbilityDamage = { count: number; sides: number; flat: number; note: string; useProficiency: boolean };
 /** How often an ability can be used: once per rest, per long rest, per day or per session. */
 export type AbilityLimit = 'rest' | 'longRest' | 'day' | 'session';
 export type Ability = {
-  name: string; text: string; raw: string; costs: AbilityCost[]; spellcast: boolean; difficulty?: number; damage?: AbilityDamage; limit?: AbilityLimit;
+  name: string; text: string; raw: string; costs: AbilityCost[]; /** What it clears on you when used. */ clears: AbilityClear[]; /** True when it also clears things on allies, which the sheet cannot do for you. */ clearsAllies?: boolean; spellcast: boolean; difficulty?: number; damage?: AbilityDamage; limit?: AbilityLimit;
 };
 /** What the roller shows after you click an ability. */
 export type AbilityRequest = Ability & { key: number; card: string; cardId: string };
 
 const plain = (text: string) => text.replace(/\*\*/g, '').replace(/(^|[\s(])_([^_\n]+)_/g, '$1$2');
-const amount = (word: string) => /^\d+$/.test(word) ? Number(word) : 1;
+const WORDS: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4 };
+const amount = (word: string) => /^\d+$/.test(word) ? Number(word) : WORDS[word.toLowerCase()] ?? 1;
 
 export function analyse(name: string, rawText: string): Ability {
   const text = plain(rawText).trim();
@@ -31,12 +34,24 @@ export function analyse(name: string, rawText: string): Ability {
   add(/\bspend\s+(a|an|one|\d+)\s+hope\b/gi, 'hope');
   add(/\bmark\s+(a|an|one|\d+)\s+stress\b/gi, 'stress');
   add(/\bmark\s+(a|an|one|\d+)\s+hit\s+points?\b/gi, 'hp');
+  // "Spend 3 Hope to clear 2 Armor Slots" / "clear a Hit Point on an ally": what comes back, and to whom
+  const clears: AbilityClear[] = []; let clearsAllies = false;
+  for (const sentence of text.split(/(?<=[.!?])\s+/)) {
+    if (!/\bspend\b/i.test(sentence)) continue;
+    const m = /\bclear(?:s)?\s+(a|an|one|two|three|four|\d+)\s+(?:additional\s+)?(armor slots?|stress|hit points?)/i.exec(sentence);
+    if (!m) continue;
+    const kind: AbilityClear['kind'] = /armor/i.test(m[2]) ? 'armor' : /stress/i.test(m[2]) ? 'stress' : 'hp';
+    const others = /\b(ally|allies|them|target|they)\b/i.test(sentence);
+    if (others && !/\byou and\b|\byourself\b/i.test(sentence)) { clearsAllies = true; continue; }
+    if (others) clearsAllies = true;
+    clears.push({ kind, n: amount(m[1]) });
+  }
   const limit: AbilityLimit | undefined = /once per long rest/i.test(text) ? 'longRest'
     : /once per (?:short )?rest|once between rests/i.test(text) ? 'rest' : /once per day|once a day/i.test(text) ? 'day' : /once per session/i.test(text) ? 'session' : undefined;
   const spell = /spellcast\s+roll(?:\s*\((\d+)\))?/i.exec(text);
   const dmg = /(\d*)d(\d+)\s*(?:\+\s*(\d+))?\s*(physical|magic|phy|mag)?\s*damage/i.exec(text);
   return {
-    name, text, raw: rawText.trim(), limit, costs, spellcast: !!spell, difficulty: spell?.[1] ? Number(spell[1]) : undefined,
+    name, text, raw: rawText.trim(), limit, costs, clears, clearsAllies, spellcast: !!spell, difficulty: spell?.[1] ? Number(spell[1]) : undefined,
     damage: dmg ? {
       count: dmg[1] ? Number(dmg[1]) : 1, sides: Number(dmg[2]), flat: dmg[3] ? Number(dmg[3]) : 0,
       note: dmg[4] ? (/^p/i.test(dmg[4]) ? 'physical' : 'magic') : '', useProficiency: /using your proficiency/i.test(text),

@@ -1,0 +1,20 @@
+/* Guardian: Unstoppable. Fire along the screen edges while it is active; it never blocks a click. */
+.unstoppable-fire { position: fixed; inset: 0; pointer-events: none; z-index: 40; overflow: hidden;
+  box-shadow: inset 0 0 90px 12px rgba(255, 96, 16, .34), inset 0 0 220px 30px rgba(255, 40, 0, .16); animation: us-glow 2.4s ease-in-out infinite alternate; }
+.unstoppable-fire i { position: absolute; bottom: -34px; width: 15vw; min-width: 150px; height: 46vh; max-height: 420px; left: calc(var(--n) * 12.5vw - 3vw);
+  background: radial-gradient(ellipse 50% 70% at 50% 100%, rgba(255, 238, 120, .9) 0%, rgba(255, 150, 20, .75) 34%, rgba(230, 50, 0, .45) 62%, rgba(230, 50, 0, 0) 80%);
+  filter: blur(7px); transform-origin: 50% 100%; mix-blend-mode: screen; opacity: .85; animation: us-flame var(--d) ease-in-out var(--delay) infinite alternate; }
+.unstoppable-fire i:nth-child(1) { --n: 0; --d: 1.1s; --delay: -.2s } .unstoppable-fire i:nth-child(2) { --n: 1; --d: 1.5s; --delay: -.7s }
+.unstoppable-fire i:nth-child(3) { --n: 2; --d: 1.2s; --delay: -.4s } .unstoppable-fire i:nth-child(4) { --n: 3; --d: 1.7s; --delay: -1s }
+.unstoppable-fire i:nth-child(5) { --n: 4; --d: 1.3s; --delay: -.1s } .unstoppable-fire i:nth-child(6) { --n: 5; --d: 1.6s; --delay: -.9s }
+.unstoppable-fire i:nth-child(7) { --n: 6; --d: 1.15s; --delay: -.5s } .unstoppable-fire i:nth-child(8) { --n: 7; --d: 1.45s; --delay: -.3s }
+@keyframes us-flame { 0% { transform: scale(.85, .7) skewX(-5deg); opacity: .6 } 50% { transform: scale(1.05, 1) skewX(4deg); opacity: .95 } 100% { transform: scale(.9, .82) skewX(-3deg); opacity: .75 } }
+@keyframes us-glow { from { opacity: .75 } to { opacity: 1 } }
+@media (prefers-reduced-motion: reduce) { .unstoppable-fire, .unstoppable-fire i { animation: none } }
+.unstoppable-panel { margin-top: 10px; padding: 10px 12px; border: 1px solid var(--line, #8884); border-radius: 10px; display: grid; gap: 6px; }
+.unstoppable-panel.on { border-color: #ff7a1a; box-shadow: 0 0 14px rgba(255, 110, 20, .55); }
+.unstoppable-panel p { margin: 0; font-size: .85rem; }
+.unstoppable-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.unstoppable-head span { font-size: .8rem; opacity: .8; }
+.unstoppable-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.hope-clear { margin-top: 8px; }

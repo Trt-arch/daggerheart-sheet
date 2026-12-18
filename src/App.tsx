@@ -29,6 +29,7 @@ import './readability.css';
 import './goldRows.css';
 import './designPass.css';
 import './themes.css';
+import './unstoppable.css';
 import { emptyLevelUpProgress, levelFx, normalizeLevelUpProgress, pendingChores, type LevelUpProgress } from './levelUp';
 
 type Trait = 'Agility' | 'Strength' | 'Finesse' | 'Instinct' | 'Presence' | 'Knowledge';
@@ -94,7 +95,7 @@ type Character = {
   gold: { handfuls: boolean[]; bags: boolean[]; chest: boolean };
   classFeature: string; primaryWeapon: Weapon; secondaryWeapon: Weapon;
   armor: { name: string; thresholds: string; score: string; feature: string };
-  inventory: string[]; inventoryWeapons: Weapon[]; inventoryCards: InventoryCard[]; levelUp: LevelUpProgress; journal: Journal;
+  inventory: string[]; inventoryWeapons: Weapon[]; inventoryCards: InventoryCard[]; levelUp: LevelUpProgress; /** Guardian: the Unstoppable state. */ unstoppable?: { on: boolean; die: number; used: boolean }; journal: Journal;
   /** Order of the pinned cards on the sheet (card ids), and whether they are grouped by type. */
   pinnedOrder: string[]; pinnedGrouped: boolean; inventoryGrouped?: boolean; /** Character portrait (square WebP data URL). */ portrait?: string;
   /** Conditions and temporary effects (Hidden, a Shield spell, …) that may change Evasion and Armor. */ effects?: Effect[];
@@ -495,6 +496,7 @@ function parseStore(raw: string | null): Store {
       hpSlots: 12,
       stress: Array.from({ length: 12 }, (_, index) => item.stress[index] ?? false),
       stressSolid: defaultSolid(Array.from({ length: 12 }, (_, index) => item.stressSolid?.[index] ?? false)),
+      unstoppable: item.unstoppable && typeof item.unstoppable === 'object' ? { on: !!item.unstoppable.on, die: Math.max(1, Math.min(12, Number(item.unstoppable.die) || 1)), used: !!item.unstoppable.used } : undefined,
       levelUp: normalizeLevelUpProgress(item.levelUp),
       journal: normalizeJournal(item.journal),
       pinnedOrder: Array.isArray(item.pinnedOrder) ? item.pinnedOrder.filter((id): id is string => typeof id === 'string') : [],
@@ -1021,11 +1023,12 @@ export default function App() {
   const hpMax = ownedCount(hpBoxes.owned), stressMax = ownedCount(stressBoxes.owned);
   const numOf = (v: string) => Number(String(v).trim().replace(/^\+/, '')) || 0;
   const armorWorn = character.armor.name.trim() !== '' || character.inventoryCards.some((c) => c.kind === 'armor' && c.equipped);
+  const levelSet = Number(character.level) >= 1;
   const fxCtx: FxCtx = {
     traits: Object.fromEntries(TRAITS.map((t) => [t, numOf(character.traits[t]) + (beastFx?.traits[t] ?? 0)])) as Record<Trait, number>,
     tier: tierForLevel(Number(character.level) || 1), armorWorn, stressMarked: markedCount(stressMarks), stressSlots: stressMax,
     domainCount: (d) => character.inventoryCards.filter((c) => c.kind === 'domain' && (c.location ?? 'inventory') === 'inventory' && (c.catalogMeta?.domain ?? '').toLowerCase() === d.toLowerCase()).length,
-    baseMajor: numOf(character.thresholds.major), baseSevere: numOf(character.thresholds.severe), baseArmor: numOf(character.armorValue), prof: character.proficiency.filter(Boolean).length,
+    baseMajor: numOf(character.thresholds.major), baseSevere: numOf(character.thresholds.severe), baseArmor: numOf(character.armorValue), prof: levelSet ? lv.prof : character.proficiency.filter(Boolean).length,
   };
   const fx = cardTotals(character.inventoryCards, fxCtx);
   /** Experience bonuses to hand out: +1 to two Experiences per level-up pick, Clank's +1, Master of the Craft (+2 to two, or +3 to one). */
@@ -1038,7 +1041,7 @@ export default function App() {
     if (has('Master of the Craft', ['domain'], ['inventory', 'vault'])) { total += 4; sources.push('Master of the Craft: +2 to two, or +3 to one'); }
     return { total, left: total - character.experiences.reduce((n, x) => n + (x.extra ?? 0), 0), sources };
   })();
-  if (Number(character.level) >= 1) { const t = fx.total; t.evasion = (t.evasion ?? 0) + lv.evasion; t.major = (t.major ?? 0) + lv.thresholds; t.severe = (t.severe ?? 0) + lv.thresholds; t.prof = (t.prof ?? 0) + lv.prof; }
+  if (Number(character.level) >= 1) { const t = fx.total; t.evasion = (t.evasion ?? 0) + lv.evasion; t.major = (t.major ?? 0) + lv.thresholds; t.severe = (t.severe ?? 0) + lv.thresholds; }
   /** What a trait gets from the Beastform and from domain cards. */
   const traitFx = (t: Trait) => (beastFx?.traits[t] ?? 0) + (fx.total.traits?.[t] ?? 0) + (effTotals.traits[t] ?? 0);
   const effectBonus = (() => { const t = effTotals; return { evasion: t.evasion + (beastFx?.evasion ?? 0) + (fx.total.evasion ?? 0), armor: t.armor + (fx.total.armor ?? 0) }; })();
@@ -1531,7 +1534,58 @@ export default function App() {
       return { ...item, [key]: solid, [marks]: markFirst(m, solid, markedCount(m)) };
     }) }));
   };
-  const fxHandlers = { ctx: fxCtx, onSwitch: onFxSwitch, onVitality };
+  /** Clears marked Armor Slots (after the Hope for it was paid). */
+  const clearArmor = (n: number) => {
+    const marked = character.armorMarks.slice(0, armorSlots).filter(Boolean).length;
+    const left = Math.max(0, marked - n);
+    update({ armorMarks: character.armorMarks.map((m, i) => i < left) });
+    return marked - left;
+  };
+  const onSpecial = (card: { id: string; name: string; fx?: Record<string, number> }, id: 'stitch' | 'resplendent', amount: number) => {
+    if (id === 'stitch') {
+      const marked = character.armorMarks.slice(0, armorSlots).filter(Boolean).length;
+      if (!marked) { tell('No Armor Slots are marked.', 'error'); return; }
+      const n = Math.min(amount, marked);
+      if (!payCost({ hope: n }, card.name)) return;
+      clearArmor(n); tell(`${card.name}: spent ${n} Hope and cleared ${n} Armor Slot${n > 1 ? 's' : ''}.`);
+      return;
+    }
+    if (card.fx?.resplendent) { tell(`${card.name}: Resplendent was already used this scene.`, 'error'); return; }
+    if (!character.armorMarks.slice(0, armorSlots).some(Boolean)) { tell('No Armor Slots are marked.', 'error'); return; }
+    clearArmor(1); setCard(card.id, (c) => ({ ...c, fx: { ...(c.fx ?? {}), resplendent: 1 } })); tell(`${card.name}: Resplendent cleared an Armor Slot.`);
+  };
+  // Guardian: Unstoppable (once per long rest). The die grows when you deal damage and drops away when it would pass its maximum.
+  const hasUnstoppable = /unstoppable/i.test(`${character.classFeature} ${character.hopeFeature}`) || /guardian/i.test(character.classSubclass);
+  const unstoppableMax = (() => {
+    let sides = 4;
+    for (const m of (character.classFeature ?? '').matchAll(/At level (\d+), your Unstoppable Die increases to an? \**d(\d+)/gi)) if (Number(character.level) >= Number(m[1])) sides = Math.max(sides, Number(m[2]));
+    return sides;
+  })();
+  const unstoppable = character.unstoppable ?? { on: false, die: 1, used: false };
+  const setUnstoppable = (next: { on: boolean; die: number; used: boolean }) => update({ unstoppable: next });
+  const growUnstoppable = () => {
+    if (!unstoppable.on) return;
+    if (unstoppable.die + 1 > unstoppableMax) { setUnstoppable({ ...unstoppable, on: false, die: 1 }); tell('The Unstoppable Die ran out: you are no longer Unstoppable.'); }
+    else setUnstoppable({ ...unstoppable, die: unstoppable.die + 1 });
+  };
+  /** "Spend 3 Hope to clear 2 Stress/Armor Slots/Hit Points" found in the class texts: one button each. */
+  const hopeClears = [character.hopeFeature, character.classFeature].flatMap((text) => (text ?? '').split(/\n+/)).map((line) => analyse('Hope feature', line))
+    .filter((a) => a.clears.length > 0 && a.costs.some((c) => c.kind === 'hope'));
+  const useHopeClear = (a: Ability) => {
+    const hope = a.costs.filter((c) => c.kind === 'hope').reduce((n, c) => n + c.n, 0);
+    const marked = (kind: 'armor' | 'stress' | 'hp') => kind === 'armor' ? character.armorMarks.slice(0, armorSlots).filter(Boolean).length : markedCount(kind === 'stress' ? stressMarks : hpMarks);
+    if (!a.clears.some((c) => marked(c.kind) > 0)) { tell('Nothing to clear: no matching marks.', 'error'); return; }
+    if (!payCost({ hope }, a.text.slice(0, 40))) return;
+    const patch: Partial<Character> = {};
+    for (const c of a.clears) {
+      if (c.kind === 'armor') { const left = Math.max(0, marked('armor') - c.n); patch.armorMarks = character.armorMarks.map((_, i) => i < left); }
+      else if (c.kind === 'stress') patch.stress = markFirst(stressMarks, stressBoxes.owned, Math.max(0, marked('stress') - c.n));
+      else patch.hp = markFirst(hpMarks, hpBoxes.owned, Math.max(0, marked('hp') - c.n));
+    }
+    update(patch);
+    tell(`Spent ${hope} Hope: ${a.clears.map((c) => `cleared ${c.n} ${c.kind === 'armor' ? 'Armor Slot' : c.kind === 'stress' ? 'Stress' : 'Hit Point'}${c.n > 1 && c.kind !== 'stress' ? 's' : ''}`).join(', ')}.`);
+  };
+  const fxHandlers = { ctx: fxCtx, onSwitch: onFxSwitch, onVitality, onSpecial };
   const setAbilityUsed = (card: InventoryCard, name: string, used: boolean) => update({
     inventoryCards: character.inventoryCards.map((other) => other.id !== card.id ? other : {
       ...other, usedAbilities: used ? [...new Set([...(other.usedAbilities ?? []), name])] : (other.usedAbilities ?? []).filter((entry) => entry !== name),
@@ -1599,6 +1653,7 @@ export default function App() {
         hpSlots: 12,
         stress: Array.from({ length: 12 }, (_, index) => item.stress[index] ?? false),
         stressSolid: defaultSolid(Array.from({ length: 12 }, (_, index) => item.stressSolid?.[index] ?? false)),
+        unstoppable: item.unstoppable && typeof item.unstoppable === 'object' ? { on: !!item.unstoppable.on, die: Math.max(1, Math.min(12, Number(item.unstoppable.die) || 1)), used: !!item.unstoppable.used } : undefined,
         levelUp: normalizeLevelUpProgress(item.levelUp),
         journal: normalizeJournal(item.journal),
       pinnedOrder: Array.isArray(item.pinnedOrder) ? item.pinnedOrder.filter((id): id is string => typeof id === 'string') : [],
@@ -1620,6 +1675,7 @@ export default function App() {
   };
 
   return <main className="app">
+    {unstoppable.on && <div className="unstoppable-fire" aria-hidden="true"><i /><i /><i /><i /><i /><i /><i /><i /></div>}
     <VitalsStrip show={!vitalsInView && (scrolledDown || tab === 'gear') && !inventoryOpen && !journalOpen && !levelUpOpen} name={character.name}
       hp={hpMarks} stress={stressMarks} hope={character.hope} hpSolid={hpBoxes.owned} stressSolid={stressBoxes.owned}
       onHp={(hp) => update({ hp })} onStress={(stress) => update({ stress })} onHope={(hope) => update({ hope })} />
@@ -1803,7 +1859,7 @@ export default function App() {
               severe: numOf(character.thresholds.severe) + (beastFx?.thresholds ?? 0) + (fx.total.severe ?? 0) + effTotals.severe,
               hpFree: hpMax - hpMarks.filter(Boolean).length, armorScore: armorSlots,
               armorFree: Math.max(0, armorSlots - character.armorMarks.slice(0, armorSlots).filter(Boolean).length),
-              inShell: !!(character.beast?.active && character.beast.flags?.shell), noArmor: !!character.inventoryCards.some((c) => c.name === 'Frenzy' && c.fx?.frenzy),
+              unstoppable: unstoppable.on, inShell: !!(character.beast?.active && character.beast.flags?.shell), noArmor: !!character.inventoryCards.some((c) => c.name === 'Frenzy' && c.fx?.frenzy),
               unyielding: !!(character.beast?.active && beastFx?.features.some((f) => f.name === 'Unyielding')), fragile: !!(character.beast?.active && beastFx?.features.some((f) => f.name === 'Fragile')),
             }} />
             <ResourceTrack
@@ -1833,6 +1889,7 @@ export default function App() {
               <div className="hope-feature">
                 <span className="feature-label">Hope feature</span>
                 <FeatureText label="Hope feature" center value={character.hopeFeature} onChange={(v) => update({ hopeFeature: v })} placeholder="Equip a class card to fill this in, or click to write your own." />
+                {hopeClears.map((a, i) => <button key={i} type="button" className="fx-btn hope-clear" onClick={() => useHopeClear(a)}>Spend {a.costs.filter((c) => c.kind === 'hope').reduce((n, c) => n + c.n, 0)} Hope · clear {a.clears.map((c) => `${c.n} ${c.kind === 'armor' ? 'Armor Slot' + (c.n > 1 ? 's' : '') : c.kind === 'stress' ? 'Stress' : 'Hit Point' + (c.n > 1 ? 's' : '')}`).join(' + ')}</button>)}
               </div>
             </div>
           </Section>
@@ -1870,7 +1927,18 @@ export default function App() {
               </div>
             </div>
           </Section>
-          <Section title="Class feature"><FeatureText label="Class feature" value={character.classFeature} onChange={(v) => update({ classFeature: v })} placeholder="Equip a class and subclass card to fill this in, or click to write your own." /></Section>
+          <Section title="Class feature"><FeatureText label="Class feature" value={character.classFeature} onChange={(v) => update({ classFeature: v })} placeholder="Equip a class and subclass card to fill this in, or click to write your own." />
+            {hasUnstoppable && <div className={'unstoppable-panel' + (unstoppable.on ? ' on' : '')} aria-label="Unstoppable">
+              <div className="unstoppable-head"><strong>Unstoppable</strong><span>{unstoppable.on ? `d${unstoppableMax} showing ${unstoppable.die}` : unstoppable.used ? 'Used since your last long rest' : 'Ready'}</span></div>
+              {unstoppable.on ? <>
+                <p>+{unstoppable.die} to damage rolls · physical damage drops one severity step · cannot be Restrained or Vulnerable.</p>
+                <div className="unstoppable-actions">
+                  <button type="button" className="fx-btn" onClick={growUnstoppable}>I dealt damage: die +1</button>
+                  <button type="button" className="fx-btn" onClick={() => setUnstoppable({ ...unstoppable, on: false, die: 1 })}>End (scene over)</button>
+                </div>
+              </> : <button type="button" className="fx-btn" disabled={unstoppable.used} onClick={() => setUnstoppable({ on: true, die: 1, used: true })}>Become Unstoppable (once per long rest)</button>}
+            </div>}
+          </Section>
         </div>
 
         <div className={`column ${tab === 'core' ? 'mobile-hide' : ''}`}>
@@ -1889,8 +1957,8 @@ export default function App() {
               )}
             </Section>
           <Section title="Active weapons">
-            <Track label="Weapon proficiency" values={character.proficiency} onChange={(v) => update({ proficiency: v })} shape="circle" />
-            {lv.prof > 0 && Number(character.level) >= 1 && <p className="damage-hint">Your level adds +{lv.prof} Proficiency to rolls; mark only the extra circles you gain by other means.</p>}
+            <Track label="Weapon proficiency" values={levelSet ? character.proficiency.map((_, i) => i < Math.min(character.proficiency.length, lv.prof + (fx.total.prof ?? 0))) : character.proficiency} onChange={(v) => { if (!levelSet) update({ proficiency: v }); }} shape="circle" />
+            <p className="damage-hint">{levelSet ? `Proficiency ${lv.prof + (fx.total.prof ?? 0)}: set by your level and level-up picks. Clear your level to mark the circles by hand.` : 'Set your level and Proficiency follows it. Until then, mark the circles by hand.'}</p>
             {(['primary', 'secondary'] as const).map((slot) => <div className="equipped-row" key={slot}>
               <EquippedCard kind="weapon" card={equippedCard('weapon', slot)} onAttack={() => startAttack(slot)} empty={`Equip a weapon as ${slot} from your inventory`} onOpen={() => setInventoryOpen(true)} onUnequip={unequipCard} />
               <WeaponEditor title={slot === 'primary' ? 'Primary weapon' : 'Secondary weapon'} weapon={character[slot === 'primary' ? 'primaryWeapon' : 'secondaryWeapon']} onChange={(v) => updateWeapon(slot === 'primary' ? 'primaryWeapon' : 'secondaryWeapon', v)} />
@@ -1915,7 +1983,7 @@ export default function App() {
     {rollerOpen && <DiceRoller requestedTrait={rollerTrait} onRequestHandled={() => setRollerTrait(null)} attackRequest={rollerAttack} onAttackHandled={() => setRollerAttack(null)}
       traits={rollTraits}
       experiences={rollerCompanion && character.companion ? character.companion.exps.map((exp, i) => ({ name: exp.name, modifier: '+' + companionStats(character.companion!).expBonus(i) })) : character.experiences.map((x) => (x.extra ?? 0) ? { ...x, modifier: (numOf(x.modifier) + (x.extra ?? 0) >= 0 ? '+' : '') + (numOf(x.modifier) + (x.extra ?? 0)) } : x)}
-      proficiency={character.proficiency.filter(Boolean).length + (fx.total.prof ?? 0) + (rollerBeast ? beastFx?.profBonus ?? 0 : 0)} damageBonus={fx.total.damage ?? 0} attackBonus={fx.total.attack ?? 0} spellBonus={fx.total.spell ?? 0}
+      proficiency={(levelSet ? lv.prof : character.proficiency.filter(Boolean).length) + (fx.total.prof ?? 0) + (rollerBeast ? beastFx?.profBonus ?? 0 : 0)} damageBonus={(fx.total.damage ?? 0) + (unstoppable.on ? unstoppable.die : 0)} onDamageDealt={growUnstoppable} attackBonus={fx.total.attack ?? 0} spellBonus={fx.total.spell ?? 0}
       hopeCount={character.hope.filter(Boolean).length}
       weapons={[
         { label: 'Primary', name: character.primaryWeapon.name, damage: character.primaryWeapon.damage },
@@ -1932,13 +2000,14 @@ export default function App() {
       ability={rollerAbility} onClearAbility={() => setRollerAbility(null)}
       onPlace={placeTokensOnUse} onLog={(line) => addLog([line])}
       onUsed={(request) => { const card = character.inventoryCards.find((other) => other.id === request.cardId); if (card) setAbilityUsed(card, request.name, true); }}
-      onApply={({ hope, stress, hp }) => {
+      onApply={({ hope, stress, hp, armor }) => {
         const count = (values: boolean[]) => values.filter(Boolean).length;
         const fill = (values: boolean[], n: number, cap = values.length) => values.map((_, i) => i < Math.max(0, Math.min(cap, n)));
         update({
           ...(hope ? { hope: fill(character.hope, count(character.hope) + hope) } : {}),
-          ...(stress ? { stress: markFirst(stressMarks, stressBoxes.owned, Math.min(stressMax, count(stressMarks) + stress)) } : {}),
-          ...(hp ? { hp: markFirst(hpMarks, hpBoxes.owned, Math.min(hpMax, count(hpMarks) + hp)) } : {}),
+          ...(stress ? { stress: markFirst(stressMarks, stressBoxes.owned, Math.max(0, Math.min(stressMax, count(stressMarks) + stress))) } : {}),
+          ...(hp ? { hp: markFirst(hpMarks, hpBoxes.owned, Math.max(0, Math.min(hpMax, count(hpMarks) + hp))) } : {}),
+          ...(armor ? { armorMarks: fill(character.armorMarks, count(character.armorMarks.slice(0, armorSlots)) + armor, armorSlots) } : {}),
         });
       }}
       onClose={() => { setRollerOpen(false); setRollerAbility(null); setRollerCompanion(false); if (rollerBeast && (character.beast?.profBonus || character.beast?.damageOverride)) update({ beast: { ...character.beast!, profBonus: 0, damageOverride: '', variant: '' } }); setRollerBeast(false); }} />}
@@ -1964,6 +2033,7 @@ export default function App() {
           ...(change.hope ? { hope: fill(character.hope, count(character.hope) + change.hope) } : {}),
           inventoryCards: clearFxOnRest(restTokens(clearUsed(character.inventoryCards, kind === 'short' ? 'short' : 'long'), kind, tokenCtx), kind),
           effects: clearEffectsOnRest(character.effects, kind),
+          ...(character.unstoppable ? { unstoppable: { on: false, die: 1, used: kind === 'short' ? character.unstoppable.used : false } } : {}),
           // A companion that dropped out of the scene is back after a long rest with 1 Stress cleared.
           ...(kind !== 'short' && character.companion && character.companion.stressMarked >= companionStats(character.companion).slots ? { companion: { ...character.companion, stressMarked: companionStats(character.companion).slots - 1 } } : {}),
         });

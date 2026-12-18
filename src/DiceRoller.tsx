@@ -26,13 +26,15 @@ export type RollerProps = {
   ability: AbilityRequest | null;
   onClearAbility: () => void;
   onUsed: (request: AbilityRequest) => void;
+  /** Called once a damage roll lands (Guardian's Unstoppable Die grows). */
+  onDamageDealt?: () => void;
   /** Called when an ability is used successfully, so tokens it places can be put on its card. */
   onPlace?: (request: AbilityRequest) => void;
   /** Every roll result, for the sheet's change log. */
   onLog?: (line: string) => void;
   /** Primary, Secondary, then Beastform and Companion (`hidden` when the character has none). */
   weapons: { label: string; name: string; damage: string; hidden?: boolean }[];
-  onApply: (change: { hope: number; stress: number; hp: number }) => void;
+  onApply: (change: { hope: number; stress: number; hp: number; armor?: number }) => void;
   onClose: () => void;
 };
 
@@ -359,6 +361,7 @@ export default function DiceRoller(props: RollerProps) {
     animate('damage', () => setDamage({ dice: dice.map(() => roll(parsed.sides)), sides: parsed.sides, flat, crit, total: 0, note: parsed.note }), () => {
       setDamage({ dice, sides: parsed.sides, flat, crit, total, note: parsed.note });
       pushLog(`${weapon.name || weapon.label} damage: ${total}${parsed.note ? ' ' + parsed.note : ''}`);
+      if (total > 0) latest.current.onDamageDealt?.();
     });
   };
 
@@ -372,12 +375,15 @@ export default function DiceRoller(props: RollerProps) {
 
   const useAbilityOnly = () => {
     if (!ability || cantPay || usedNote) return;
-    if (need('hope') || need('stress') || need('hp')) props.onApply({ hope: -need('hope'), stress: need('stress'), hp: need('hp') });
+    const gain = (kind: 'stress' | 'armor' | 'hp') => ability.clears.filter((c) => c.kind === kind).reduce((n, c) => n + c.n, 0);
+    if (need('hope') || need('stress') || need('hp') || ability.clears.length) props.onApply({ hope: -need('hope'), stress: need('stress') - gain('stress'), hp: need('hp') - gain('hp'), armor: -gain('armor') });
+    const cleared = [gain('stress') ? `${gain('stress')} Stress` : '', gain('armor') ? `${gain('armor')} Armor Slot${gain('armor') > 1 ? 's' : ''}` : '', gain('hp') ? `${gain('hp')} Hit Point${gain('hp') > 1 ? 's' : ''}` : ''].filter(Boolean).join(', ');
     const paid = [need('hope') ? `${need('hope')} Hope` : '', need('stress') ? `${need('stress')} Stress` : '', need('hp') ? `${need('hp')} Hit Point` : ''].filter(Boolean).join(', ');
     if (ability.limit) props.onUsed(ability);
     props.onPlace?.(ability);
-    setUsedNote(paid ? `Paid ${paid}.` : 'Used.');
-    pushLog(`${ability.name}: used${paid ? ' (' + paid + ')' : ''}`);
+    const note = [paid ? `Paid ${paid}.` : '', cleared ? `Cleared ${cleared}.` : '', ability.clearsAllies ? 'Clear the allies yourself.' : ''].filter(Boolean).join(' ');
+    setUsedNote(note || 'Used.');
+    pushLog(`${ability.name}: used${paid ? ' (' + paid + ')' : ''}${cleared ? ', cleared ' + cleared : ''}`);
   };
 
   const rollAbilityDamage = () => {
@@ -393,6 +399,7 @@ export default function DiceRoller(props: RollerProps) {
     animate('damage', () => setDamage({ dice: dice.map(() => roll(spec.sides)), sides: spec.sides, flat, crit, total: 0, note: spec.note }), () => {
       setDamage({ dice, sides: spec.sides, flat, crit, total, note: spec.note });
       pushLog(`${ability?.name} damage: ${total}${spec.note ? ' ' + spec.note : ''}`);
+      if (total > 0) latest.current.onDamageDealt?.();
     });
   };
 

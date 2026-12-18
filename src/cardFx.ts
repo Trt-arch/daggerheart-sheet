@@ -154,6 +154,7 @@ export function cardTotals(cards: FxCard[], ctx: FxCtx) {
 export function clearFxOnRest<T extends FxCard>(cards: T[], kind: 'short' | 'long' | 'full'): T[] {
   return cards.map((card) => {
     const rule = CARD_FX[card.name];
+    if (card.fx?.resplendent) { const { resplendent: _gone, ...rest } = card.fx; card = { ...card, fx: rest }; } // once per scene: ready again after a rest
     if (!rule?.switches || !card.fx) return card;
     const gone = rule.switches.filter((s) => card.fx![s.id] && (s.ends === 'rest' || (s.ends === 'long' && kind !== 'short'))).map((s) => s.id);
     if (!gone.length) return card;

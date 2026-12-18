@@ -6,7 +6,7 @@ export type DamageSetup = {
   major: number; severe: number; hpFree: number; armorFree: number; armorScore: number;
   /** Beastform Armored Shell: physical damage is reduced by the Armor Score. */ inShell: boolean;
   /** Frenzy: Armor Slots cannot be used. */ noArmor: boolean;
-  unyielding: boolean; fragile: boolean;
+  unyielding: boolean; fragile: boolean; /** Guardian Unstoppable: physical damage drops one severity step. */ unstoppable?: boolean;
 };
 export type DamageResult = { marks: number; useArmor: boolean; unyielding?: number; amount: number; severity: string; fragileDrop: boolean };
 
@@ -20,6 +20,7 @@ export function resolveDamage(raw: number, kind: 'physical' | 'magic', o: { resi
   if (o.resist) { amount = Math.ceil(amount / 2); steps.push(`Resistance halves it to ${amount}`); }
   if (s.inShell && kind === 'physical' && s.armorScore > 0) { amount = Math.max(0, amount - s.armorScore); steps.push(`Armored Shell absorbs ${s.armorScore}: ${amount}`); }
   let level = severity(amount, s.major, s.severe);
+  if (s.unstoppable && kind === 'physical' && level > 0) { level -= 1; steps.push('Unstoppable lowers physical damage by one threshold'); }
   const base = level;
   const canArmor = o.armor && !o.direct && !s.noArmor && s.armorFree > 0 && level > 0;
   if (canArmor) { level -= 1; steps.push('An Armor Slot lowers the severity by one'); }

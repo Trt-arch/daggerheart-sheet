@@ -132,7 +132,8 @@ export function levelFx(progress: LevelUpProgress, level: number) {
   const profOptions = (['tier2', 'tier3', 'tier4'] as LevelUpTierKey[]).filter((t) => (progress[t].checks.proficiency ?? 0) >= 2).length;
   return {
     thresholds: lvl, evasion: sum('evasion'), hp: sum('hp'), stress: sum('stress'),
-    prof: [2, 5, 8].filter((l) => lvl >= l).length + profOptions,
+    /** Proficiency is 1 at level 1, 2 at levels 2-4, 3 at 5-7, 4 at 8-10, plus +1 for each completed Proficiency pick. */
+    prof: lvl >= 1 ? 1 + [2, 5, 8].filter((l) => lvl >= l).length + profOptions : 0,
   };
 }
 

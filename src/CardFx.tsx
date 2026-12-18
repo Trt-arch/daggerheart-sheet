@@ -8,13 +8,30 @@ export type FxHandlers = {
   /** Turns a switch on (amount) or off (0). The sheet pays the cost; returns false when it cannot be paid. */
   onSwitch: (card: Card, switchId: string, amount: number) => void;
   onVitality: (card: Card, id: string, on: boolean) => void;
+  /** One-off sheet actions of cards without a rule table: Armor Stitcher (Hope for Armor Slots) and Gilded Sunplate's Resplendent. */
+  onSpecial?: (card: Card, id: 'stitch' | 'resplendent', amount: number) => void;
 };
 const costText = (c?: FxCost) => c ? [c.hope ? `${c.hope} Hope` : '', c.stress ? `${c.stress} Stress` : '', c.armor ? 'an Armor Slot' : ''].filter(Boolean).join(' + ') : '';
 
 /** The automatic effect and the switches of a domain card that changes your numbers. */
-export default function CardFx({ card, ctx, onSwitch, onVitality }: { card: Card } & FxHandlers) {
+export default function CardFx({ card, ctx, onSwitch, onVitality, onSpecial }: { card: Card } & FxHandlers) {
   const rule = card.kind === 'domain' || !card.kind ? CARD_FX[card.name] : undefined;
   const [ask, setAsk] = useState<Record<string, number>>({});
+  const [stitch, setStitch] = useState(1);
+  if (!rule && onSpecial && card.name === 'Armor Stitcher') {
+    return <div className="card-fx" aria-label="Card effect" onClick={(e) => e.stopPropagation()} onMouseDown={(e) => e.stopPropagation()}>
+      <div className="fx-switch"><button type="button" className="fx-btn" onClick={() => onSpecial(card, 'stitch', stitch)}>Spend {stitch} Hope · clear {stitch} Armor Slot{stitch > 1 ? 's' : ''}</button>
+        <input type="number" aria-label="Hope to spend" min={1} max={12} value={stitch} onChange={(e) => setStitch(Math.max(1, Math.min(12, Number(e.target.value) || 1)))} />
+        <small>Spends the Hope and clears that many marked Armor Slots.</small></div>
+    </div>;
+  }
+  if (!rule && onSpecial && card.name === 'Gilded Sunplate') {
+    const used = !!card.fx?.resplendent;
+    return <div className="card-fx" aria-label="Card effect" onClick={(e) => e.stopPropagation()} onMouseDown={(e) => e.stopPropagation()}>
+      <div className={'fx-switch' + (used ? ' on' : '')}><button type="button" className="fx-btn" disabled={used} onClick={() => onSpecial(card, 'resplendent', 1)}>{used ? 'Resplendent used this scene' : 'Resplendent: clear an Armor Slot'}</button>
+        <small>Once per scene, when you spend Hope. Ready again after a rest.</small></div>
+    </div>;
+  }
   if (!rule) {
     const l = card.kind ? loreMod({ ...card, kind: card.kind }, ctx.tier, ctx.prof) : null;
     const text = l ? describeMod(l.mod) : '';

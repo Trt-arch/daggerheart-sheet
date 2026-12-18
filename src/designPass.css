@@ -212,3 +212,13 @@ html[data-theme="light"] .inventory-scrim { background: rgba(0, 0, 0, .35); }
 .exp-extra button:disabled { opacity: .35; }
 .exp-extra b { min-width: 24px; text-align: center; font-size: 13px; color: var(--muted); }
 .exp-extra b.buffed { color: #7ee08f; }
+
+/* Editing a card: the card takes the whole row so the form has room, and nothing inside it can be wider than the card */
+.pinned-card.editing { grid-column: 1 / -1; width: 100%; max-width: 720px; box-sizing: border-box; }
+.pinned-card.editing .inventory-card-editor { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.pinned-card.editing .inventory-card-editor * { min-width: 0; box-sizing: border-box; }
+.pinned-card.editing .inventory-card-editor input:not([type=range]):not([type=checkbox]):not([type=file]), .pinned-card.editing .inventory-card-editor textarea { width: 100%; }
+.card-art-adjust { grid-template-columns: minmax(110px, 180px) minmax(0, 1fr); }
+.card-art-sliders label { grid-template-columns: minmax(64px, 84px) minmax(0, 1fr); }
+.card-art-sliders input[type=range] { width: 100%; }
+.card-art-controls { flex-wrap: wrap; }

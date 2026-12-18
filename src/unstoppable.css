@@ -11,10 +11,16 @@
 @keyframes us-flame { 0% { transform: scale(.85, .7) skewX(-5deg); opacity: .6 } 50% { transform: scale(1.05, 1) skewX(4deg); opacity: .95 } 100% { transform: scale(.9, .82) skewX(-3deg); opacity: .75 } }
 @keyframes us-glow { from { opacity: .75 } to { opacity: 1 } }
 @media (prefers-reduced-motion: reduce) { .unstoppable-fire, .unstoppable-fire i { animation: none } }
-.unstoppable-panel { margin-top: 10px; padding: 10px 12px; border: 1px solid var(--line, #8884); border-radius: 10px; display: grid; gap: 6px; }
-.unstoppable-panel.on { border-color: #ff7a1a; box-shadow: 0 0 14px rgba(255, 110, 20, .55); }
-.unstoppable-panel p { margin: 0; font-size: .85rem; }
-.unstoppable-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+/* Sheet action buttons share the look of "Take damage". */
+.sheet-action { padding: 5px 14px; border-radius: 14px; border: 1px solid var(--ac-dim, #86734f88); background: #1b1f26; color: var(--gold-bright, #e2c78f); font: inherit; font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; cursor: pointer; }
+.sheet-action:hover:not(:disabled) { background: #2a2018; border-color: var(--gold, #c9a24f); }
+.sheet-action:disabled { opacity: .45; cursor: default; }
+.sheet-action.hope-clear { display: block; margin: 10px auto 0; }
+.unstoppable-panel { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--ac-dim, #86734f55); display: grid; justify-items: center; gap: 8px; text-align: center; }
+.unstoppable-panel.on { border-top-color: #ff7a1a; }
+.unstoppable-panel.on .unstoppable-head strong { color: #ffb066; text-shadow: 0 0 10px rgba(255, 110, 20, .7); }
+.unstoppable-panel p { margin: 0; font-size: .85rem; color: var(--muted, #9aa3ad); }
+.unstoppable-head { display: grid; gap: 2px; justify-items: center; }
+.unstoppable-head strong { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--gold-bright, #e2c78f); }
 .unstoppable-head span { font-size: .8rem; opacity: .8; }
-.unstoppable-actions { display: flex; gap: 6px; flex-wrap: wrap; }
-.hope-clear { margin-top: 8px; }
+.unstoppable-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }

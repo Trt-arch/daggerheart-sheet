@@ -1889,7 +1889,7 @@ export default function App() {
               <div className="hope-feature">
                 <span className="feature-label">Hope feature</span>
                 <FeatureText label="Hope feature" center value={character.hopeFeature} onChange={(v) => update({ hopeFeature: v })} placeholder="Equip a class card to fill this in, or click to write your own." />
-                {hopeClears.map((a, i) => <button key={i} type="button" className="fx-btn hope-clear" onClick={() => useHopeClear(a)}>Spend {a.costs.filter((c) => c.kind === 'hope').reduce((n, c) => n + c.n, 0)} Hope · clear {a.clears.map((c) => `${c.n} ${c.kind === 'armor' ? 'Armor Slot' + (c.n > 1 ? 's' : '') : c.kind === 'stress' ? 'Stress' : 'Hit Point' + (c.n > 1 ? 's' : '')}`).join(' + ')}</button>)}
+                {hopeClears.map((a, i) => <button key={i} type="button" className="sheet-action hope-clear" onClick={() => useHopeClear(a)}>Spend {a.costs.filter((c) => c.kind === 'hope').reduce((n, c) => n + c.n, 0)} Hope · clear {a.clears.map((c) => `${c.n} ${c.kind === 'armor' ? 'Armor Slot' + (c.n > 1 ? 's' : '') : c.kind === 'stress' ? 'Stress' : 'Hit Point' + (c.n > 1 ? 's' : '')}`).join(' + ')}</button>)}
               </div>
             </div>
           </Section>
@@ -1933,10 +1933,10 @@ export default function App() {
               {unstoppable.on ? <>
                 <p>+{unstoppable.die} to damage rolls · physical damage drops one severity step · cannot be Restrained or Vulnerable.</p>
                 <div className="unstoppable-actions">
-                  <button type="button" className="fx-btn" onClick={growUnstoppable}>I dealt damage: die +1</button>
-                  <button type="button" className="fx-btn" onClick={() => setUnstoppable({ ...unstoppable, on: false, die: 1 })}>End (scene over)</button>
+                  <button type="button" className="sheet-action" onClick={growUnstoppable}>I dealt damage: die +1</button>
+                  <button type="button" className="sheet-action" onClick={() => setUnstoppable({ ...unstoppable, on: false, die: 1 })}>End (scene over)</button>
                 </div>
-              </> : <button type="button" className="fx-btn" disabled={unstoppable.used} onClick={() => setUnstoppable({ on: true, die: 1, used: true })}>Become Unstoppable (once per long rest)</button>}
+              </> : <button type="button" className="sheet-action" disabled={unstoppable.used} onClick={() => setUnstoppable({ on: true, die: 1, used: true })}>Become Unstoppable (once per long rest)</button>}
             </div>}
           </Section>
         </div>

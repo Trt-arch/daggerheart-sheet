@@ -225,5 +225,4 @@ html[data-theme="light"] .inventory-scrim { background: rgba(0, 0, 0, .35); }
 .card-art-drag { cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; }
 .card-art-drag:active { cursor: grabbing; }
 .card-art-sliders .card-art-zoom { display: flex; align-items: center; gap: 10px; }
-.card-art-zoom span { display: inline-flex; align-items: center; gap: 4px; }
-.card-art-zoom input { width: 84px; text-align: center; }
+.card-art-sliders p.card-art-zoom { margin: 0; color: var(--muted); } .card-art-zoom b { color: #ece9e2; }

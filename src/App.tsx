@@ -30,6 +30,7 @@ import './goldRows.css';
 import './designPass.css';
 import './themes.css';
 import './unstoppable.css';
+import FireOverlay from './FireOverlay';
 import { emptyLevelUpProgress, levelFx, normalizeLevelUpProgress, pendingChores, type LevelUpProgress } from './levelUp';
 
 type Trait = 'Agility' | 'Strength' | 'Finesse' | 'Instinct' | 'Presence' | 'Knowledge';
@@ -1675,7 +1676,7 @@ export default function App() {
   };
 
   return <main className="app">
-    {unstoppable.on && <div className="unstoppable-fire" aria-hidden="true"><i /><i /><i /><i /><i /><i /><i /><i /></div>}
+    {unstoppable.on && <FireOverlay />}
     <VitalsStrip show={!vitalsInView && (scrolledDown || tab === 'gear') && !inventoryOpen && !journalOpen && !levelUpOpen} name={character.name}
       hp={hpMarks} stress={stressMarks} hope={character.hope} hpSolid={hpBoxes.owned} stressSolid={stressBoxes.owned}
       onHp={(hp) => update({ hp })} onStress={(stress) => update({ stress })} onHope={(hope) => update({ hope })} />

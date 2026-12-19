@@ -73,7 +73,7 @@ export function abilitiesOf(card: CardLike): Ability[] {
     const features = [...(card.catalogFeatures ?? []), ...(card.catalogSections ?? []).flatMap((section) => section.features)];
     return features.filter((feature) => feature.name.trim() && feature.text.trim()).map((feature) => analyse(feature.name.trim(), feature.text));
   }
-  if (card.kind !== 'domain' || !card.description.trim()) return [];
+  if ((card.kind !== 'domain' && card.kind !== 'ability') || !card.description.trim()) return [];
   const parts = card.description.split(/\n\s*\n/).map((part) => part.trim()).filter(Boolean);
   const named = parts.map((part) => /^_([^_\n]+?):?_\s*([\s\S]*)$/.exec(part));
   if (named.length > 1 && named.every(Boolean)) return named.map((m) => analyse(m![1].trim(), m![2]));

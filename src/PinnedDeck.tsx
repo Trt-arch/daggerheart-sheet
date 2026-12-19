@@ -22,8 +22,7 @@ type Props<T extends DeckCard> = {
 };
 
 const GROUPS = [
-  { id: 'domain', label: 'Domain cards' },
-  { id: 'ability', label: 'Abilities' },
+  { id: 'domain', label: 'Domain cards & abilities' },
   { id: 'item', label: 'Items & gear' },
   { id: 'heritage', label: 'Class & heritage' },
 ] as const;
@@ -31,8 +30,7 @@ type GroupId = typeof GROUPS[number]['id'];
 
 export function pinGroupOf(card: DeckCard): GroupId {
   const kind = card.catalogCategory ?? card.kind;
-  if (kind === 'domain') return 'domain';
-  if (kind === 'ability') return 'ability';
+  if (kind === 'domain' || kind === 'ability') return 'domain'; // abilities earned in play sit with the domain cards
   if (['item', 'consumable', 'weapon', 'armor', 'artifact'].includes(kind)) return 'item';
   return 'heritage';
 }

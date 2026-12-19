@@ -226,3 +226,5 @@ html[data-theme="light"] .inventory-scrim { background: rgba(0, 0, 0, .35); }
 .card-art-drag:active { cursor: grabbing; }
 .card-art-sliders .card-art-zoom { display: flex; align-items: center; gap: 10px; }
 .card-art-sliders p.card-art-zoom { margin: 0; color: var(--muted); } .card-art-zoom b { color: #ece9e2; }
+
+.custom-card-menu-symbol.ability { color: #cdbcf0; border-color: #7a66a8; background: #2a2340; }

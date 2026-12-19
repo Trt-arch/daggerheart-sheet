@@ -879,7 +879,7 @@ function CardFace({ card, part = 'all', onAbility, onToggleUsed, tokens, fx: fxP
       : card.catalogDetails.map((detail, index) => <div className="base-card-detail" key={detail.label + '-' + index}><strong>{detail.label}:</strong> {detail.value}</div>))}
     {part === 'rest' && (card.kind === 'weapon' || card.kind === 'armor') && card.catalogDetails?.map((detail, index) => <div className="base-card-detail" key={detail.label + '-' + index}><strong>{detail.label}:</strong> {detail.value}</div>)}
     {showTop && part === 'all' && card.catalogDetails?.map((detail, index) => <div className="base-card-detail" key={detail.label + '-' + index}><strong>{detail.label}:</strong> {detail.value}</div>)}
-    {showMore && card.description && !((card.kind === 'weapon' || card.kind === 'armor') && card.catalogFeatures?.length) && (card.kind === 'domain' && onAbility && abilitiesOf(card).length
+    {showMore && card.description && !((card.kind === 'weapon' || card.kind === 'armor') && card.catalogFeatures?.length) && ((card.kind === 'domain' || card.kind === 'ability') && onAbility && abilitiesOf(card).length
       ? <AbilityList card={card} onAbility={onAbility} onToggleUsed={onToggleUsed} />
       : <p className="base-card-description"><CardText value={card.description} /></p>)}
     {showTop && card.catalogMeta?.personalities?.length ? <div className="base-card-tags">{card.catalogMeta.personalities.map((tag) => <span key={tag}>{tag}</span>)}</div> : null}
@@ -1072,6 +1072,7 @@ export default function App() {
   }, [hpMarkedCount, hpMax, character.beast?.active]);
   const loadoutCards = character.inventoryCards.filter((card) => card.location === 'inventory' && card.kind === 'domain');
   const loadoutCount = loadoutCards.length;
+  const abilityCount = character.inventoryCards.filter((card) => card.location === 'inventory' && card.kind === 'ability').length;
   const loadoutRecall = loadoutCards.reduce((sum, card) => sum + (card.catalogMeta?.recallCost ?? 0), 0);
   const inventoryCounts = useMemo(() => ({
     inventory: character.inventoryCards.filter((card) => (card.location ?? 'inventory') === 'inventory').length,
@@ -1085,9 +1086,16 @@ export default function App() {
     return pinned.map((card, index) => ({ card, index })).sort((a, b) =>
       (rank.get(a.card.id) ?? Infinity) - (rank.get(b.card.id) ?? Infinity) || a.index - b.index).map((entry) => entry.card);
   }, [character.inventoryCards, character.pinnedOrder]);
-  const visibleInventoryCards = character.inventoryCards.filter((card) =>
-    (card.location ?? 'inventory') === inventoryView &&
-    (inventoryFilter === 'all' || card.kind === inventoryFilter));
+  const visibleInventoryCards = (() => {
+    const list = character.inventoryCards.filter((card) =>
+      (card.location ?? 'inventory') === inventoryView &&
+      (inventoryFilter === 'all' || card.kind === inventoryFilter));
+    // Abilities earned in play are listed right after the domain cards (they do not count toward the loadout of 5).
+    const slots = list.flatMap((card, i) => card.kind === 'domain' || card.kind === 'ability' ? [i] : []);
+    const grouped = [...list.filter((c) => c.kind === 'domain'), ...list.filter((c) => c.kind === 'ability')];
+    const out = [...list]; slots.forEach((slot, n) => { out[slot] = grouped[n]; });
+    return out;
+  })();
   const visibleCatalogEntries = useMemo(() => {
     if (!catalog) return [];
     const query = catalogSearch.trim().toLowerCase();
@@ -1385,7 +1393,7 @@ export default function App() {
     if (character.inventoryCards.some((card) => card.catalogId === entry.id)) return;
     update({ inventoryCards: [...character.inventoryCards, inventoryCardFromBase(entry)] });
   };
-  const addCustomCard = (kind: 'item' | 'artifact' | 'domain' | 'consumable' | 'weapon' | 'armor') => {
+  const addCustomCard = (kind: 'ability' | 'item' | 'artifact' | 'domain' | 'consumable' | 'weapon' | 'armor') => {
     const card = createInventoryCard(kind, {
       name: '',
       subtitle: '',
@@ -2089,6 +2097,7 @@ export default function App() {
             Domain loadout <strong>{loadoutCount} / 5</strong>
             {loadoutCount > 5 ? ` · ${loadoutCount - 5} too many: move extras to the vault` : ''}
             <span>Recall cost in loadout: {loadoutRecall}</span>
+            {abilityCount > 0 && <span>{abilityCount} earned abilit{abilityCount === 1 ? 'y' : 'ies'}, not counted</span>}
           </div>}
           <nav className="inventory-view-tabs" role="group" aria-label="Inventory sections">
             <button type="button" className={inventoryView === 'inventory' ? 'active' : ''}
@@ -2114,6 +2123,7 @@ export default function App() {
                   ['item', 'Item', '◇'],
                   ['artifact', 'Magical artifact', '✧'],
                   ['domain', 'Domain card', '✦'],
+                  ['ability', 'Ability (earned in play)', '✺'],
                   ['consumable', 'Consumable', '⚗'],
                   ['weapon', 'Weapon', '⚔'],
                   ['armor', 'Armor', '⬡'],

@@ -17,7 +17,7 @@ import CardFx, { type FxHandlers } from './CardFx';
 import Forms, { tierForLevel, beastEffect, companionStats, normalizeBeast, normalizeCompanion, type Beast, type Companion } from './Forms';
 import BackupPanel from './BackupPanel';
 import { canWrite, getHandle, grant, listSnapshots, saveSnapshot, writeFile, type FileHandle } from './backup';
-import { abilitiesOf, analyse, customFeatures, clearUsed, type Ability, type AbilityLimit, type AbilityRequest } from './abilities';
+import { abilitiesOf, analyse, customFeatures, reflow, clearUsed, type Ability, type AbilityLimit, type AbilityRequest } from './abilities';
 import VitalsStrip from './VitalsStrip';
 import JournalDrawer from './JournalDrawer';
 import { BagIcon, ChestIcon, CoinsIcon } from './GoldIcons';
@@ -834,7 +834,7 @@ function AbilityList({ card, onAbility, onToggleUsed }: { card: InventoryCard } 
   const several = abilities.length > 1;
   return <div className="ability-list">{abilities.map((ability, index) => <div className="ability" key={index}>
     <AbilityHead card={card} ability={ability} label={several ? ability.name : 'Use this ability'} onAbility={onAbility} onToggleUsed={onToggleUsed} />
-    <p className="base-card-description"><CardText value={several ? ability.raw : card.description} /></p>
+    <p className="base-card-description"><CardText value={several ? ability.raw : card.catalogId ? card.description : reflow(card.description)} /></p>
   </div>)}</div>;
 }
 
@@ -882,7 +882,7 @@ function CardFace({ card, part = 'all', onAbility, onToggleUsed, tokens, fx: fxP
     {showMore && customFeatures(card) && customFeatures(card)!.map((feature, index) => <FeatureBlock key={'cf' + index} card={card} feature={feature} onAbility={card.kind === 'domain' || card.kind === 'ability' ? onAbility : undefined} onToggleUsed={onToggleUsed} />)}
     {showMore && !customFeatures(card) && card.description && !((card.kind === 'weapon' || card.kind === 'armor') && card.catalogFeatures?.length) && ((card.kind === 'domain' || card.kind === 'ability') && onAbility && abilitiesOf(card).length
       ? <AbilityList card={card} onAbility={onAbility} onToggleUsed={onToggleUsed} />
-      : <p className="base-card-description"><CardText value={card.description} /></p>)}
+      : <p className="base-card-description"><CardText value={card.catalogId ? card.description : reflow(card.description)} /></p>)}
     {showTop && card.catalogMeta?.personalities?.length ? <div className="base-card-tags">{card.catalogMeta.personalities.map((tag) => <span key={tag}>{tag}</span>)}</div> : null}
     {showMore && card.catalogFeatures?.map((feature, index) => (card.kind === 'class' || card.kind === 'subclass')
       ? <FeatureBlock key={index} card={card} feature={feature} onAbility={onAbility} onToggleUsed={onToggleUsed} />
@@ -904,7 +904,7 @@ function CardFace({ card, part = 'all', onAbility, onToggleUsed, tokens, fx: fxP
         {(card.kind === 'item' || card.kind === 'consumable') && 'Quantity: ' + card.quantity}
       </div>
     )}
-    {showMore && !customFeatures(card) && card.feature && <div className="base-card-feature"><p><CardText value={card.feature} /></p></div>}
+    {showMore && !customFeatures(card) && card.feature && <div className="base-card-feature"><p><CardText value={card.catalogId ? card.feature : reflow(card.feature)} /></p></div>}
     {showMore && (card.kind === 'weapon' || card.kind === 'armor') && card.equipped && <div className="base-card-footnote">Equipped{card.kind === 'weapon' && card.equippedSlot ? ' · ' + card.equippedSlot : ''}</div>}
     {showMore && card.catalogSource && <div className="base-card-source">{card.catalogSource.book}</div>}
   </div>

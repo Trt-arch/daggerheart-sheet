@@ -60,6 +60,23 @@ export function analyse(name: string, rawText: string): Ability {
 }
 
 /**
+ * Cleans up text pasted from a PDF or a chat, where every line was cut at a fixed width: lines that belong to the same
+ * sentence are joined, while blank lines (paragraphs) and list items ("- ", "• ", "1. ") stay on their own lines.
+ */
+export function reflow(text: string): string {
+  const out: string[] = [];
+  for (const raw of text.replace(/\r/g, '').split('\n')) {
+    const line = raw.replace(/[ \t]+/g, ' ').trim();
+    if (!line) { if (out.length && out[out.length - 1] !== '') out.push(''); continue; }
+    const item = /^(?:[-*\u2022\u2013\u2014]\s+|\d{1,2}[.)]\s+)/.test(line);
+    if (!item && out.length && out[out.length - 1] !== '') out[out.length - 1] += ' ' + line;
+    else out.push(line);
+  }
+  while (out[out.length - 1] === '') out.pop();
+  return out.join('\n').replace(/\n\n/g, '\n\n');
+}
+
+/**
  * Sorts free text typed into a custom card into named features: "Name: effect", "**Name:** effect" or "_Name:_ effect" at the
  * start of a line starts a feature; the lines after it belong to it. A plain "Name:" must look like a title (Title Case words),
  * so a sentence such as "Spend a Hope: clear a Stress" stays text. Returns null when no feature name is found.
@@ -79,7 +96,7 @@ export function splitFeatures(text: string): { name: string; text: string }[] | 
     if (out.length) out[out.length - 1].text += (out[out.length - 1].text ? '\n' : '') + line.trim();
     else out.push({ name: '', text: line.trim() });
   }
-  return named ? out : null;
+  return named ? out.map((f) => ({ ...f, text: reflow(f.text) })) : null;
 }
 
 /** The named features of a custom card (its description and its additional feature text), or null when it has none. */

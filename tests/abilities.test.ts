@@ -27,3 +27,11 @@ describe('custom card feature text', () => {
   });
   it('returns null without feature names', () => { expect(splitFeatures('Just some words.\nMore words.')).toBeNull(); });
 });
+
+import { reflow } from '../src/abilities';
+describe('pasted text with hard line breaks', () => {
+  it('joins wrapped lines, keeps paragraphs and list items', () => {
+    const t = 'Gastando 1 de Esperança, você pode\nprever o resultado.\n- Em um adversário: Preveja\nde maneira resumida\n- Em um aliado: o alvo rola\n\nSegundo parágrafo\ncontinua.';
+    expect(reflow(t)).toBe('Gastando 1 de Esperança, você pode prever o resultado.\n- Em um adversário: Preveja de maneira resumida\n- Em um aliado: o alvo rola\n\nSegundo parágrafo continua.');
+  });
+});

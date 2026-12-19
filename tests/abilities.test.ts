@@ -17,3 +17,13 @@ describe('Hope-spend abilities that clear marks', () => {
     expect(a.clearsAllies).toBe(true);
   });
 });
+
+import { splitFeatures } from '../src/abilities';
+describe('custom card feature text', () => {
+  it('sorts text into named features', () => {
+    const f = splitFeatures('Flame Step: Move to a point within Far range.\nSpend a Hope: clear a Stress.\n**Ember Skin.** Gain +1 Armor.\n_Cooldown:_ once per rest');
+    expect(f?.map((x) => x.name)).toEqual(['Flame Step', 'Ember Skin', 'Cooldown']);
+    expect(f?.[0].text).toContain('Spend a Hope: clear a Stress.'); // a sentence with a colon is not a title
+  });
+  it('returns null without feature names', () => { expect(splitFeatures('Just some words.\nMore words.')).toBeNull(); });
+});

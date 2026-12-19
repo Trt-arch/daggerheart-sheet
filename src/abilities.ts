@@ -59,7 +59,37 @@ export function analyse(name: string, rawText: string): Ability {
   };
 }
 
+/**
+ * Sorts free text typed into a custom card into named features: "Name: effect", "**Name:** effect" or "_Name:_ effect" at the
+ * start of a line starts a feature; the lines after it belong to it. A plain "Name:" must look like a title (Title Case words),
+ * so a sentence such as "Spend a Hope: clear a Stress" stays text. Returns null when no feature name is found.
+ */
+export function splitFeatures(text: string): { name: string; text: string }[] | null {
+  const out: { name: string; text: string }[] = [];
+  const head = /^\s*(?:[-*\u2022]\s+)?(?:(\*\*|_)\s*([^*_\n:]{2,48}?)\s*[:.]?\s*\1\s*[:.]?|([^*_\n:.]{2,48}?)\s*:)\s*(.*)$/;
+  let named = 0;
+  for (const line of text.replace(/\r/g, '').split('\n')) {
+    const m = head.exec(line);
+    const name = m ? (m[2] ?? m[3]).trim() : '';
+    const wrapped = !!m?.[1];
+    const words = name.split(/\s+/);
+    const titled = !!name && !/^(spend|mark|clear|roll|gain|choose|make|when|if|you|once|place|take|deal|add|use|on|after|before|while)\b/i.test(name) && words.length <= 6 && words.every((w) => w.length <= 3 || /^[A-Z0-9]/.test(w));
+    if (m && name && (wrapped || titled)) { out.push({ name, text: m[4].trim() }); named++; continue; }
+    if (!line.trim()) continue;
+    if (out.length) out[out.length - 1].text += (out[out.length - 1].text ? '\n' : '') + line.trim();
+    else out.push({ name: '', text: line.trim() });
+  }
+  return named ? out : null;
+}
+
+/** The named features of a custom card (its description and its additional feature text), or null when it has none. */
+export function customFeatures(card: { catalogId?: string; catalogFeatures?: unknown[]; catalogSections?: unknown[]; description: string; feature?: string }) {
+  if (card.catalogId || card.catalogFeatures?.length || card.catalogSections?.length) return null;
+  return splitFeatures([card.description, card.feature].filter((t) => t?.trim()).join('\n'));
+}
+
 type CardLike = {
+  catalogId?: string; feature?: string;
   name: string; kind: string; description: string;
   catalogFeatures?: { name: string; text: string }[]; catalogSections?: { tier: string; features: { name: string; text: string }[] }[];
 };
@@ -74,6 +104,8 @@ export function abilitiesOf(card: CardLike): Ability[] {
     return features.filter((feature) => feature.name.trim() && feature.text.trim()).map((feature) => analyse(feature.name.trim(), feature.text));
   }
   if ((card.kind !== 'domain' && card.kind !== 'ability') || !card.description.trim()) return [];
+  const mine = customFeatures(card);
+  if (mine) return mine.map((f) => analyse(f.name || card.name, f.text));
   const parts = card.description.split(/\n\s*\n/).map((part) => part.trim()).filter(Boolean);
   const named = parts.map((part) => /^_([^_\n]+?):?_\s*([\s\S]*)$/.exec(part));
   if (named.length > 1 && named.every(Boolean)) return named.map((m) => analyse(m![1].trim(), m![2]));

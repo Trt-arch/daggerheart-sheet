@@ -1091,9 +1091,10 @@ export default function App() {
     const list = character.inventoryCards.filter((card) =>
       (card.location ?? 'inventory') === inventoryView &&
       (inventoryFilter === 'all' || card.kind === inventoryFilter));
-    // Abilities earned in play are listed right after the domain cards (they do not count toward the loadout of 5).
-    const slots = list.flatMap((card, i) => card.kind === 'domain' || card.kind === 'ability' ? [i] : []);
-    const grouped = [...list.filter((c) => c.kind === 'domain'), ...list.filter((c) => c.kind === 'ability')];
+    // Abilities and magical artifacts (what a character gains in play) are listed together, after the domain cards.
+    const earned = (c: InventoryCard) => c.kind === 'ability' || c.kind === 'artifact';
+    const slots = list.flatMap((card, i) => card.kind === 'domain' || earned(card) ? [i] : []);
+    const grouped = [...list.filter((c) => c.kind === 'domain'), ...list.filter((c) => c.kind === 'ability'), ...list.filter((c) => c.kind === 'artifact')];
     const out = [...list]; slots.forEach((slot, n) => { out[slot] = grouped[n]; });
     return out;
   })();
